@@ -47,6 +47,19 @@ export function HomeGlyph({ className }: ShellGlyphProps) {
   );
 }
 
+/** Tray with a dip in its rim (m9.css, Side9): Inbox. */
+export function InboxGlyph({ className }: ShellGlyphProps) {
+  return (
+    <Box className={className}>
+      <path
+        d="M2.25 9.5v3a1.5 1.5 0 0 0 1.5 1.5h8.5a1.5 1.5 0 0 0 1.5-1.5v-3L11.9 3.4a1 1 0 0 0-.95-.65h-5.9a1 1 0 0 0-.95.65Z"
+        strokeLinejoin="round"
+      />
+      <path d="M2.5 9.5h3l1 1.5h3l1-1.5h3" strokeLinejoin="round" />
+    </Box>
+  );
+}
+
 /** Ring with a dot: settings. */
 export function GearGlyph({ className }: ShellGlyphProps) {
   return (

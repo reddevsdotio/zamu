@@ -201,6 +201,47 @@ export function ClockGlyph({ className }: GlyphProps) {
   );
 }
 
+/** 12×12 calendar page with two rings (m9.css, the Inbox's due row): a due date. */
+export function CalendarGlyph({ className }: GlyphProps) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 12 12"
+      width="12"
+      height="12"
+      fill="none"
+      data-glyph="calendar"
+      className={cn('shrink-0', className)}
+    >
+      <rect x="1.5" y="2.5" width="9" height="8" rx="1.8" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M1.5 5.2h9M4 1v2.4M8 1v2.4" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+/** 12×12 chevron pointing left: "Back to Inbox". */
+export function ChevronLeftGlyph({ className }: GlyphProps) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 12 12"
+      width="12"
+      height="12"
+      fill="none"
+      data-glyph="chevron-left"
+      className={cn('shrink-0', className)}
+    >
+      <path
+        d="M7.5 2.5 4 6l3.5 3.5"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 /** 8×8 arrow up and right: opens a page on another site (a request on its host). */
 export function ExternalGlyph({ className }: GlyphProps) {
   return (

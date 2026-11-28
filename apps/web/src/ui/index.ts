@@ -162,8 +162,10 @@ export {
   AlertGlyph,
   ArchiveGlyph,
   BranchGlyph,
+  CalendarGlyph,
   CaretGlyph,
   CheckGlyph,
+  ChevronLeftGlyph,
   ClockGlyph,
   CloseGlyph,
   ExternalGlyph,
@@ -197,9 +199,11 @@ export { FilterBar, type FilterBarProps, FilterValue } from './layout/FilterBar'
 export { PageHeader, type PageHeaderProps } from './layout/PageHeader';
 export { ProjectTile, type ProjectTileProps, projectHue } from './layout/ProjectTile';
 export { SettingsNav, type SettingsNavItem, type SettingsNavSection } from './layout/SettingsNav';
-export { GearGlyph, HomeGlyph, SearchGlyph, SidebarGlyph } from './layout/ShellGlyphs';
+export { GearGlyph, HomeGlyph, InboxGlyph, SearchGlyph, SidebarGlyph } from './layout/ShellGlyphs';
 export {
+  formatSidebarCount,
   Sidebar,
+  type SidebarInbox,
   type SidebarPage,
   SidebarPersonButton,
   type SidebarPersonButtonProps,
@@ -229,6 +233,14 @@ export {
   SubtaskRing,
 } from './Markers';
 export {
+  commentHitClass,
+  highlightMentions,
+  Mention,
+  MentionedPill,
+  type MentionProps,
+  mentionClass,
+} from './Mention';
+export {
   Menu,
   MenuGroup,
   type MenuGroupProps,
@@ -250,6 +262,30 @@ export {
   type TaskStatus,
   toPriority,
 } from './meta';
+export {
+  FromInboxChip,
+  type FromInboxChipProps,
+  InboxDayHeader,
+  type InboxDayHeaderProps,
+  type InboxTab,
+  InboxTabs,
+  type InboxTabsProps,
+  NOTIFICATION_KINDS,
+  type NotificationActor,
+  type NotificationGroup,
+  type NotificationGroupItem,
+  type NotificationKind,
+  NotificationRow,
+  type NotificationRowProps,
+  NotificationRowSkeleton,
+  type NotificationSentenceInput,
+  type NotificationTask,
+  type NotificationWords,
+  type NotificationWordsInput,
+  notificationSentence,
+  notificationWords,
+  UnreadDot,
+} from './Notifications';
 export {
   highlightMatch,
   MenuDivider,
@@ -350,6 +386,12 @@ export {
 } from './SegmentedControl';
 export { Select, type SelectProps } from './Select';
 export {
+  SettingSwitchList,
+  type SettingSwitchListProps,
+  SettingSwitchRow,
+  type SettingSwitchRowProps,
+} from './SettingSwitchRow';
+export {
   type SetupStep,
   SetupSteps,
   type SetupStepsProps,
@@ -375,7 +417,7 @@ export {
 export { StatStrip, type StatStripProps, StatTile, type StatTileProps } from './Stat';
 export { StatusGlyph, type StatusGlyphProps } from './StatusGlyph';
 export { StatusSquare, type StatusSquareProps } from './StatusSquare';
-export { Switch, type SwitchProps } from './Switch';
+export { Switch, type SwitchProps, SwitchTrack, type SwitchTrackProps } from './Switch';
 export { SystemActorDot } from './SystemActor';
 export { Tab, TabList, TabPanel, Tabs } from './Tabs';
 export { Tag, type TagProps } from './Tag';
