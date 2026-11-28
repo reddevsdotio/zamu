@@ -1,7 +1,8 @@
 // The address check on the add-server page and before opening a link to an unsaved server: the
 // address is normalised, then its /api/healthz has to say { app: 'zamu', version } with a version of
-// 0.13.0 or later (the first with the Inbox). A local build reports 0.0.0-dev and is accepted. A server
-// from before the version field answers { status: 'ok' } only and reads as too old.
+// 0.14.0 or later (the first that reports them; 0.13.0 added the Inbox). A local build reports 0.0.0-dev
+// and is accepted. A server from before the version field answers { status: 'ok' } only and reads as too
+// old.
 
 import { z } from 'zod';
 import { type CheckServerResult, MIN_SERVER_VERSION } from '../shared/app-api';

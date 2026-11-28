@@ -446,7 +446,7 @@ also report the workspace on screen through `workspaceChanged`. Without the brid
 
 Adding a server reads `/api/healthz`, which answers `{ status, version, app: "zamu" }`. The version comes
 from `ZAMU_VERSION` at build time (the release passes the tag) and reads `0.0.0-dev` without it. The app
-accepts 0.13.0 and later, and `0.0.0-dev`.
+accepts 0.14.0 and later, and `0.0.0-dev`.
 
 The main process polls the Inbox of the reported workspace: `GET /api/v1/inbox/count`, and when the count
 changes, `GET /api/v1/inbox?tab=unread`. It calls `session.fetch` on the server's session, so the requests

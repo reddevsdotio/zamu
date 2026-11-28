@@ -44,7 +44,7 @@ describe('link prompt', () => {
     const { user } = renderApp('/link', api);
     await user.click(await screen.findByRole('button', { name: /Add and open/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'zamu.side-projects.test runs Zamu 0.12.1. This app needs 0.13.0 or later.',
+      'zamu.side-projects.test runs Zamu 0.12.1. This app needs 0.14.0 or later.',
     );
   });
 

@@ -75,7 +75,7 @@ describe('first launch', () => {
       'projects.northwind.test{Enter}',
     );
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'projects.northwind.test runs Zamu 0.11.0. This app needs 0.13.0 or later. Ask whoever runs the server to update it; the browser keeps working meanwhile.',
+      'projects.northwind.test runs Zamu 0.11.0. This app needs 0.14.0 or later. Ask whoever runs the server to update it; the browser keeps working meanwhile.',
     );
   });
 

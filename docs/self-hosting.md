@@ -817,7 +817,7 @@ Agents normally run `zamu` on their own machine. See [agents.md](agents.md).
 
 ## Zamu for desktop
 
-[Zamu for desktop](desktop.md) needs nothing on the server beyond Zamu 0.13.0 or later. People add the
+[Zamu for desktop](desktop.md) needs nothing on the server beyond Zamu 0.14.0 or later. People add the
 server by the address they use in the browser, which is `BETTER_AUTH_URL`, and the app shows the server's
 own pages from there. Sign-in happens on that same origin, so SSO works as it does in the browser once
 `BETTER_AUTH_URL` is the public address.

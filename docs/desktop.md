@@ -4,7 +4,7 @@ Zamu for desktop is a window onto your Zamu server. It shows the server's own pa
 the browser, and adds what a browser tab can't do: OS notifications for new Inbox items, a tray icon with the
 unread count, `zamu://` task links, and several servers with their own sign-ins.
 
-The app runs on macOS, Windows and Linux. It needs a server running Zamu 0.13.0 or later.
+The app runs on macOS, Windows and Linux. It needs a server running Zamu 0.14.0 or later.
 
 ## Install
 
@@ -61,7 +61,7 @@ as `projects.example.com`. You don't need to type `https://`. A name is optional
 you can rename the server later.
 
 Before it saves anything, the app reads the server's `/api/healthz`. It tells you when the address answers
-but isn't a Zamu server, when it can't be reached, and when the server runs a Zamu older than 0.13.0 (ask
+but isn't a Zamu server, when it can't be reached, and when the server runs a Zamu older than 0.14.0 (ask
 whoever runs it to upgrade; the browser keeps working meanwhile). When the check passes, the window opens
 the server's sign-in page.
 

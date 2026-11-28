@@ -4,8 +4,9 @@ import { checkServer, isSupportedServerVersion } from './server-check';
 const answer = (body: unknown, status = 200) => vi.fn(async () => Response.json(body, { status }));
 
 describe('isSupportedServerVersion', () => {
-  it('needs 0.13.0 or later, or a local build', () => {
-    expect(isSupportedServerVersion('0.13.0')).toBe(true);
+  it('needs 0.14.0 or later, or a local build', () => {
+    expect(isSupportedServerVersion('0.14.0')).toBe(true);
+    expect(isSupportedServerVersion('0.13.0')).toBe(false);
     expect(isSupportedServerVersion('0.14.2')).toBe(true);
     expect(isSupportedServerVersion('1.0.0')).toBe(true);
     expect(isSupportedServerVersion('0.14.0-rc.1')).toBe(true);

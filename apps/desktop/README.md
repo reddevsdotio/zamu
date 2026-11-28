@@ -25,7 +25,7 @@ The main process modules:
 | Module            | What it does                                                                         |
 | ----------------- | ------------------------------------------------------------------------------------ |
 | `servers.ts`      | Saved servers in `userData/servers.json`, address normalising, one session each      |
-| `server-check.ts` | The address check: `/api/healthz` must say `app: 'zamu'` and version 0.13.0 or later |
+| `server-check.ts` | The address check: `/api/healthz` must say `app: 'zamu'` and version 0.14.0 or later |
 | `window.ts`       | The window, one view per server plus one for app pages, and the navigation guard     |
 | `poller.ts`       | Polls `/inbox/count` and `/inbox` with the server session's cookie; diff and batch   |
 | `notify.ts`       | OS notifications and what a click opens                                              |

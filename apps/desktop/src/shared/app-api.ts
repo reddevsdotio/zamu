@@ -28,8 +28,11 @@ export const APP_PAGES = {
 } as const;
 export type AppPage = (typeof APP_PAGES)[keyof typeof APP_PAGES];
 
-/** The oldest server version the app works with: 0.13.0 added the Inbox. */
-export const MIN_SERVER_VERSION = '0.13.0';
+/**
+ * The oldest server version the app works with: 0.13.0 added the Inbox, and 0.14.0 is the first whose
+ * /api/healthz says which app and version it is.
+ */
+export const MIN_SERVER_VERSION = '0.14.0';
 
 /** Why an address can't be added. */
 export type CheckServerFailure = 'unreachable' | 'not-zamu' | 'too-old';
