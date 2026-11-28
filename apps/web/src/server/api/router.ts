@@ -1,6 +1,7 @@
 // /api/v1 procedures. Each one hands the parsed input and the actor to a core service and returns
 // its result; the rules live in @zamu/core. M7: archiving, pull requests and repository settings.
-// M8: the milestone plan, waves and gate results.
+// M8: the milestone plan, waves and gate results. M9: the Inbox (notifications and their read state),
+// and the notification switches on /me.
 import {
   archivePreview,
   archiveTasks,
@@ -30,9 +31,11 @@ import {
   getMilestonePlan,
   getRepositorySettings,
   getTask,
+  inboxCount,
   linkPullRequest,
   listComments,
   listCycles,
+  listInbox,
   listLabels,
   listMembers,
   listMilestones,
@@ -40,6 +43,9 @@ import {
   listTaskActivity,
   listTasks,
   listTaskTimeline,
+  markAllRead,
+  markRead,
+  markUnread,
   newRepositoryWebhookSecret,
   putTasksInWave,
   recordGateResult,
@@ -206,6 +212,15 @@ export const router = api.router({
   home: {
     get: api.home.get.handler(({ context, input }) => getHome(context.core, context.actor, input)),
     counts: api.home.counts.handler(({ context }) => getHomeCounts(context.core, context.actor)),
+  },
+  inbox: {
+    list: api.inbox.list.handler(({ context, input }) => listInbox(context.core, context.actor, input)),
+    count: api.inbox.count.handler(({ context }) => inboxCount(context.core, context.actor)),
+    read: api.inbox.read.handler(({ context, input }) => markRead(context.core, context.actor, input)),
+    unread: api.inbox.unread.handler(({ context, input }) => markUnread(context.core, context.actor, input)),
+    readAll: api.inbox.readAll.handler(({ context, input }) =>
+      markAllRead(context.core, context.actor, input),
+    ),
   },
   members: {
     list: api.members.list.handler(({ context }) => listMembers(context.core, context.actor)),

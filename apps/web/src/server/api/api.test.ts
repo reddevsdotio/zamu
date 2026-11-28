@@ -144,6 +144,11 @@ describe('OpenAPI document', () => {
       '/api/v1/dashboard/counts',
       '/api/v1/home',
       '/api/v1/home/counts',
+      '/api/v1/inbox',
+      '/api/v1/inbox/count',
+      '/api/v1/inbox/read',
+      '/api/v1/inbox/read-all',
+      '/api/v1/inbox/unread',
       '/api/v1/me',
       '/api/v1/members',
       '/api/v1/milestones/{id}',
@@ -178,7 +183,7 @@ describe('OpenAPI document', () => {
     ]);
     // Every operation has an id, a summary and a tag; ids are unique.
     const operations = Object.values(result.body.paths).flatMap((item) => Object.values(item as object));
-    expect(operations).toHaveLength(54);
+    expect(operations).toHaveLength(59);
     const ids = operations.map((op: { operationId: string }) => op.operationId);
     expect(new Set(ids).size).toBe(ids.length);
     for (const op of operations) {
