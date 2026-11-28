@@ -14,7 +14,7 @@ function procedures(router: unknown, path: string[] = []): [string, AnyContractP
 const all = procedures(contract);
 
 describe('contract', () => {
-  it('exposes exactly the M1 to M8 routes under /api/v1', () => {
+  it('exposes exactly the M1 to M9 routes under /api/v1', () => {
     const routes = Object.fromEntries(
       all.map(([name, procedure]) => {
         const { method, path } = procedure['~orpc'].route;
@@ -75,6 +75,11 @@ describe('contract', () => {
       'dashboard.counts': 'GET /api/v1/dashboard/counts',
       'home.get': 'GET /api/v1/home',
       'home.counts': 'GET /api/v1/home/counts',
+      'inbox.list': 'GET /api/v1/inbox',
+      'inbox.count': 'GET /api/v1/inbox/count',
+      'inbox.read': 'POST /api/v1/inbox/read',
+      'inbox.unread': 'POST /api/v1/inbox/unread',
+      'inbox.readAll': 'POST /api/v1/inbox/read-all',
       'members.list': 'GET /api/v1/members',
     });
     expect(API_PREFIX).toBe('/api/v1');

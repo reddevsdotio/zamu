@@ -21,6 +21,8 @@ export const CommentId = RowId;
 export const LabelId = RowId;
 /** M8. */
 export const WaveId = RowId;
+/** M9. */
+export const NotificationId = RowId;
 
 /**
  * Timestamps travel as ISO 8601 UTC strings. Servers may hand in a Date (what Drizzle returns);
@@ -795,6 +797,64 @@ export function parseWaveReference(value: string): WaveReference {
   const match = /^[Ww]?([1-9][0-9]{0,5})$/.exec(trimmed);
   return match ? { kind: 'number', number: Number(match[1]) } : { kind: 'name', name: trimmed };
 }
+
+// ---------------------------------------------------------------------------
+// Notifications and the Inbox (M9)
+// ---------------------------------------------------------------------------
+
+/**
+ * What a notification is about. mention: a comment or note mentions the recipient. assigned: the
+ * task was assigned to them. review: the task moved to In review and waits on them. agent_finished:
+ * an agent acting for them moved it to In review or Done. check_again and due: its check-again day
+ * or due date is today (sent at 7:00, server time). Agents receive mention and assigned only.
+ */
+export const NOTIFICATION_KINDS = [
+  'mention',
+  'assigned',
+  'review',
+  'agent_finished',
+  'check_again',
+  'due',
+] as const;
+export const NotificationKind = z.enum(NOTIFICATION_KINDS);
+export type NotificationKind = z.infer<typeof NotificationKind>;
+
+/** The status a review (in_review) or agent_finished (in_review or done) notification moved the task to. */
+export const NOTIFICATION_STATUSES_TO = ['in_review', 'done'] as const;
+export const NotificationStatusTo = z.enum(NOTIFICATION_STATUSES_TO);
+export type NotificationStatusTo = z.infer<typeof NotificationStatusTo>;
+
+/** The switches in Settings › You › Notifications, keys of NotificationSettings. dates covers check again and due. */
+export const NOTIFICATION_SETTING_KEYS = ['mention', 'assigned', 'review', 'agentFinished', 'dates'] as const;
+export type NotificationSettingKey = (typeof NOTIFICATION_SETTING_KEYS)[number];
+
+/** The switch that decides whether a kind reaches a person. */
+export const NOTIFICATION_KIND_SETTINGS: Record<NotificationKind, NotificationSettingKey> = {
+  mention: 'mention',
+  assigned: 'assigned',
+  review: 'review',
+  agent_finished: 'agentFinished',
+  check_again: 'dates',
+  due: 'dates',
+};
+
+/** Notifications for the same recipient, task, actor and kind within this many minutes of the first form one group. */
+export const NOTIFICATION_GROUP_MINUTES = 30;
+/** The daily job deletes notifications older than this many days. */
+export const NOTIFICATION_RETENTION_DAYS = 90;
+/** Longest mention excerpt, in characters before the ellipsis. */
+export const MAX_NOTIFICATION_EXCERPT_LENGTH = 500;
+
+/** unread: only unread notifications (the default). all: read ones too. */
+export const INBOX_TABS = ['unread', 'all'] as const;
+export const InboxTab = z.enum(INBOX_TABS);
+export type InboxTab = z.infer<typeof InboxTab>;
+
+/** Notifications per Inbox page ("Load 50 more"), and the most a caller may ask for. */
+export const DEFAULT_INBOX_LIMIT = 50;
+export const MAX_INBOX_LIMIT = 100;
+/** Most notification ids one mark-read or mark-unread request takes. */
+export const MAX_MARK_NOTIFICATIONS = 200;
 
 // ---------------------------------------------------------------------------
 // Theme

@@ -10,6 +10,8 @@ import {
   CycleList,
   Dashboard,
   GateResult,
+  InboxMarkResult,
+  InboxPage,
   Label,
   LabelList,
   LabelWithUsage,
@@ -258,6 +260,31 @@ export const CliQueueFile = z.object({
 });
 export type CliQueueFile = z.output<typeof CliQueueFile>;
 
+// ---------------------------------------------------------------------------
+// M9: zamu open and the desktop app
+// ---------------------------------------------------------------------------
+
+/**
+ * How zamu open opened a task: in the desktop app (its marker file exists), in the browser (no
+ * app, or --browser), or not at all (--print only printed the address).
+ */
+export const CLI_OPEN_TARGETS = ['app', 'browser', 'printed'] as const;
+export const CliOpenTarget = z.enum(CLI_OPEN_TARGETS);
+export type CliOpenTarget = z.infer<typeof CliOpenTarget>;
+
+/** The desktop app writes $XDG_STATE_HOME/zamu/desktop.json on each launch (~/.local/state without it). */
+export const CLI_DESKTOP_MARKER_DIR = 'zamu';
+export const CLI_DESKTOP_MARKER_FILE_NAME = 'desktop.json';
+
+/** Contents of the desktop app's marker file. zamu open reads it to pick zamu:// over https://. */
+export const DesktopMarkerFile = z.object({
+  /** The desktop app's version. */
+  version: z.string().min(1),
+  /** The URL scheme the app registered. */
+  scheme: z.literal('zamu'),
+});
+export type DesktopMarkerFile = z.output<typeof DesktopMarkerFile>;
+
 /** Data schema for each CLI result name. */
 export const cliDataSchemas = {
   /**
@@ -465,6 +492,18 @@ export const cliDataSchemas = {
   'labels.delete': z.object({
     deleted: Label,
     usageCount: z.number().int().nonnegative(),
+  }),
+  /** zamu inbox [--all] [--limit N] (M9): one page of the caller's notifications and the unread count. */
+  inbox: InboxPage,
+  /** zamu inbox read <id...> | --all (M9): how many notifications changed to read, and their ids. */
+  'inbox.read': InboxMarkResult,
+  /**
+   * zamu open <TASK-KEY> [--browser|--print] (M9): the address opened (zamu:// for the desktop app,
+   * https:// otherwise) and how.
+   */
+  open: z.object({
+    url: z.url(),
+    opened: CliOpenTarget,
   }),
   /** Any command that fails while --json is set (printed to stdout, exit code still non-zero). */
   error: Problem,

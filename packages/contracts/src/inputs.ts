@@ -9,6 +9,7 @@ import {
   MAX_WORK_ITEM_LENGTH,
   MAX_WORK_ITEMS,
   MAX_WORK_TEXT_LENGTH,
+  NotificationSettings,
   TimelineFilter,
   WorkItemNumber,
 } from './entities';
@@ -22,20 +23,25 @@ import {
   CycleSelector,
   CycleState,
   cycleLengthDays,
+  DEFAULT_INBOX_LIMIT,
   GateResultState,
   GitConnectionId,
   GitProvider,
+  InboxTab,
   LabelColor,
   LabelId,
   MAX_CHECK_AGAIN_REASON_LENGTH,
   MAX_CYCLE_DAYS,
   MAX_GATE_DESCRIPTION_LENGTH,
   MAX_GATE_NOTE_LENGTH,
+  MAX_INBOX_LIMIT,
   MAX_LABEL_NAME_LENGTH,
+  MAX_MARK_NOTIFICATIONS,
   MAX_PLAN_URL_LENGTH,
   MAX_WAVE_NAME_LENGTH,
   MilestoneId,
   MilestoneStatus,
+  NotificationId,
   Priority,
   ProjectKeyInput,
   TaskKeyInput,
@@ -923,11 +929,69 @@ export type GetHomeInput = z.output<typeof GetHomeInput>;
 // Me
 // ---------------------------------------------------------------------------
 
-/** PATCH /me. Sessions only: API keys get 403. */
-export const UpdateMeInput = z.object({
-  theme: Theme,
-});
+/**
+ * M9: the notification switches to change; the others keep their value. Switching a kind off stops
+ * new notifications of it; switching it back on brings nothing back.
+ */
+export const NotificationSettingsPatch = NotificationSettings.partial().refine(
+  (patch) => Object.values(patch).some((value) => value !== undefined),
+  { message: 'Change at least one notification switch' },
+);
+export type NotificationSettingsPatch = z.output<typeof NotificationSettingsPatch>;
+
+/** PATCH /me: the theme, the notification switches (M9), or both. Sessions only: API keys get 403. */
+export const UpdateMeInput = z
+  .object({
+    theme: Theme.optional(),
+    notifications: NotificationSettingsPatch.optional(),
+  })
+  .refine(requireOneOf(['theme', 'notifications']), {
+    message: 'Change at least one of theme or notifications',
+  });
 export type UpdateMeInput = z.output<typeof UpdateMeInput>;
+
+// ---------------------------------------------------------------------------
+// Inbox (M9)
+// ---------------------------------------------------------------------------
+
+export const DEFAULT_INBOX_TAB = 'unread' satisfies InboxTab;
+
+/**
+ * GET /inbox?tab=unread|all&cursor&limit: the caller's notifications in the workspace, newest
+ * first. The whole input may be omitted: a bare GET reads the first 50 unread.
+ */
+export const ListInboxInput = z
+  .object({
+    tab: InboxTab.default(DEFAULT_INBOX_TAB),
+    /** Only valid with the tab it came from. */
+    cursor: z.string().min(1).max(512).optional(),
+    /** Query strings carry numbers as text, so this coerces. */
+    limit: z.coerce.number<number>().int().min(1).max(MAX_INBOX_LIMIT).default(DEFAULT_INBOX_LIMIT),
+  })
+  .prefault({});
+export type ListInboxInput = z.output<typeof ListInboxInput>;
+
+/**
+ * POST /inbox/read and POST /inbox/unread: 1 to 200 notification ids, de-duplicated. Ids of other
+ * recipients or workspaces are skipped without an error.
+ */
+export const MarkNotificationsInput = z.object({
+  ids: z
+    .array(NotificationId)
+    .min(1, 'Pick at least one notification')
+    .max(MAX_MARK_NOTIFICATIONS, `Mark ${MAX_MARK_NOTIFICATIONS} notifications or fewer at once`)
+    .transform((ids) => [...new Set(ids)]),
+});
+export type MarkNotificationsInput = z.output<typeof MarkNotificationsInput>;
+
+/**
+ * POST /inbox/read-all: marks every unread notification created before `before` (when the page
+ * loaded), so rows that arrived since stay unread.
+ */
+export const MarkAllReadInput = z.object({
+  before: z.iso.datetime({ offset: true }).transform((value) => new Date(value).toISOString()),
+});
+export type MarkAllReadInput = z.output<typeof MarkAllReadInput>;
 
 // ---------------------------------------------------------------------------
 // Comments

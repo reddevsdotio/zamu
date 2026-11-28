@@ -25,6 +25,9 @@ import {
   MilestoneId,
   MilestoneOwnedField,
   MilestoneStatus,
+  NotificationId,
+  NotificationKind,
+  NotificationStatusTo,
   Priority,
   ProjectId,
   ProjectKey,
@@ -1525,6 +1528,28 @@ export type WorkspaceContents = z.output<typeof WorkspaceContents>;
 export const AuthMethod = z.enum(['session', 'api_key']);
 export type AuthMethod = z.infer<typeof AuthMethod>;
 
+/**
+ * M9: which notification kinds reach a person, all on by default. dates covers check again and
+ * due. Agents have no switches: theirs read as all on.
+ */
+export const NotificationSettings = z.object({
+  mention: z.boolean(),
+  assigned: z.boolean(),
+  review: z.boolean(),
+  agentFinished: z.boolean(),
+  dates: z.boolean(),
+});
+export type NotificationSettings = z.output<typeof NotificationSettings>;
+
+/** What a person starts with, and what an agent always has. */
+export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
+  mention: true,
+  assigned: true,
+  review: true,
+  agentFinished: true,
+  dates: true,
+};
+
 /** The caller: who they are, in which workspace, and how far their credentials reach. */
 export const Me = z.object({
   user: z.object({
@@ -1545,6 +1570,12 @@ export const Me = z.object({
     /** Null for sessions (full member rights); the key's scope for API keys. */
     scope: ApiKeyScopeView.nullable(),
   }),
+  /**
+   * M9: the caller's notification switches. Optional in the type so shapes built before M9 stay
+   * valid; servers from 0.13.0 always send it (all on for agents), and a missing one reads as
+   * DEFAULT_NOTIFICATION_SETTINGS.
+   */
+  notifications: NotificationSettings.optional(),
 });
 export type Me = z.output<typeof Me>;
 
@@ -2077,6 +2108,94 @@ export const HomeCounts = z
     },
   );
 export type HomeCounts = z.output<typeof HomeCounts>;
+
+// ---------------------------------------------------------------------------
+// Inbox (M9): GET /inbox
+// ---------------------------------------------------------------------------
+
+/** The task a notification is about. archived: the task opens read-only. */
+export const NotificationTaskRef = z.object({
+  key: TaskKey,
+  projectKey: ProjectKey,
+  title: z.string(),
+  status: TaskStatus,
+  archived: z.boolean(),
+});
+export type NotificationTaskRef = z.output<typeof NotificationTaskRef>;
+
+/**
+ * One notification in the caller's Inbox. Rows that share a groupId fold into one ("review-bot
+ * mentioned you 3 times"): the same task, actor and kind within NOTIFICATION_GROUP_MINUTES of the
+ * group's first row. The kind decides which of the optional fields are set; the others are null.
+ */
+export const Notification = z.object({
+  id: NotificationId,
+  kind: NotificationKind,
+  createdAt: Timestamp,
+  /** Null while unread. */
+  readAt: Timestamp.nullable(),
+  /** Opaque; equal for the rows of one group, and unique for a row alone. */
+  groupId: z.string().min(1),
+  task: NotificationTaskRef,
+  /** Who made the change; null for the daily job (check_again, due) and for git moves. */
+  actor: UserRef.nullable(),
+  /** The person an agent actor acts for; null when a person acted or there is no actor. */
+  onBehalfOf: UserRef.nullable(),
+  /** review and agent_finished: the status the task moved to. */
+  statusTo: NotificationStatusTo.nullable(),
+  /** Why the system made the change: the request URL of a git move to In review. */
+  cause: z.string().nullable(),
+  /** check_again and due: the day it is about. */
+  onDate: CalendarDate.nullable(),
+  /**
+   * mention: the comment as plain text, at most MAX_NOTIFICATION_EXCERPT_LENGTH characters plus an
+   * ellipsis. Null for other kinds and once the comment is deleted.
+   */
+  excerpt: z.string().nullable(),
+  /** mention: the comment or note; the task page scrolls to it with ?comment=. */
+  commentId: CommentId.nullable(),
+  /** mention: whether a comment or a work note mentioned the recipient. */
+  commentKind: CommentKind.nullable(),
+  /** mention: the comment was deleted since; the row shows "Comment deleted" instead of the excerpt. */
+  commentDeleted: z.boolean(),
+  /** agent_finished: the first line of the task's final summary, as plain text; null without one. */
+  summaryFirstLine: z.string().nullable(),
+  /** check_again: the reason set with the day; null for other kinds or when it was cleared. */
+  checkAgainReason: z.string().nullable(),
+});
+export type Notification = z.output<typeof Notification>;
+
+/** GET /inbox: one page, newest first, and the caller's unread count in the workspace. */
+export const InboxPage = z.object({
+  items: z.array(Notification),
+  /** Pass as `cursor` to fetch the next page; null on the last page. */
+  nextCursor: z.string().nullable(),
+  /** Every unread notification of the caller in the workspace, whatever the tab and page. */
+  unread: z.number().int().nonnegative(),
+});
+export type InboxPage = z.output<typeof InboxPage>;
+
+/** GET /inbox/count: the sidebar count and the desktop app's poll. */
+export const InboxCount = z.object({
+  unread: z.number().int().nonnegative(),
+});
+export type InboxCount = z.output<typeof InboxCount>;
+
+/**
+ * POST /inbox/read, /inbox/unread and /inbox/read-all: the notifications whose read state
+ * changed. Ids of other recipients and rows already in that state are left out, so Undo after
+ * mark all read sends exactly these ids to /inbox/unread.
+ */
+export const InboxMarkResult = z
+  .object({
+    marked: z.number().int().nonnegative(),
+    ids: z.array(NotificationId),
+  })
+  .refine((result) => result.marked === result.ids.length, {
+    message: 'marked is the number of ids',
+    path: ['marked'],
+  });
+export type InboxMarkResult = z.output<typeof InboxMarkResult>;
 
 // ---------------------------------------------------------------------------
 // List wrappers

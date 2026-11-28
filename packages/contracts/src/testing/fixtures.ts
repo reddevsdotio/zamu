@@ -11,6 +11,9 @@ import type {
   CycleRollover,
   Home,
   HomeItem,
+  InboxCount,
+  InboxMarkResult,
+  InboxPage,
   Invitation,
   LabelWithUsage,
   Me,
@@ -18,6 +21,8 @@ import type {
   Milestone,
   MilestonePlan,
   MilestoneWithProgress,
+  Notification,
+  NotificationSettings,
   Project,
   ProjectWithCounts,
   PullRequestLink,
@@ -1082,3 +1087,176 @@ export const waveActivityFixture = {
     },
   ],
 } satisfies z.input<typeof Activity>;
+
+// ---------------------------------------------------------------------------
+// M9: notifications and the Inbox
+// ---------------------------------------------------------------------------
+
+export const notificationIds = {
+  mention: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4d01',
+  mentionAgain: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4d02',
+  assigned: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4d03',
+  review: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4d04',
+  agentFinished: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4d05',
+  checkAgain: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4d06',
+  due: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4d07',
+} as const;
+
+const pay142 = {
+  key: 'PAY-142',
+  projectKey: 'PAY',
+  title: 'Retry failed webhook deliveries with exponential backoff',
+  status: 'in_progress',
+  archived: false,
+} as const;
+
+/** The fields every kind leaves null unless it sets them. */
+const noDetails = {
+  actor: null,
+  onBehalfOf: null,
+  statusTo: null,
+  cause: null,
+  onDate: null,
+  excerpt: null,
+  commentId: null,
+  commentKind: null,
+  commentDeleted: false,
+  summaryFirstLine: null,
+  checkAgainReason: null,
+} as const;
+
+/** Tomás mentioning Ana in a comment on PAY-142, unread. */
+export const mentionNotificationFixture = {
+  ...noDetails,
+  id: notificationIds.mention,
+  kind: 'mention',
+  createdAt: at('2026-11-28T09:40:00.000Z'),
+  readAt: null,
+  groupId: notificationIds.mention,
+  task: pay142,
+  actor: tomas,
+  excerpt: 'Can you check the retry limit before we ship? The bank caps us at five attempts.',
+  commentId,
+  commentKind: 'comment',
+} satisfies z.input<typeof Notification>;
+
+/** A second mention by Tomás on the same task 10 minutes earlier: one group with the first. */
+export const groupedMentionNotificationFixture = {
+  ...mentionNotificationFixture,
+  id: notificationIds.mentionAgain,
+  createdAt: at('2026-11-28T09:30:00.000Z'),
+  commentId: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4ab2',
+  commentKind: 'note',
+  excerpt: null,
+  commentDeleted: true,
+} satisfies z.input<typeof Notification>;
+
+/** Ana assigning PAY-142 to Tomás, read. */
+export const assignedNotificationFixture = {
+  ...noDetails,
+  id: notificationIds.assigned,
+  kind: 'assigned',
+  createdAt: at('2026-11-27T15:00:00.000Z'),
+  readAt: at('2026-11-27T15:30:00.000Z'),
+  groupId: notificationIds.assigned,
+  task: pay142,
+  actor: ana,
+} satisfies z.input<typeof Notification>;
+
+/** A merge request moved PAY-142 to In review: no actor, the request names it. */
+export const reviewNotificationFixture = {
+  ...noDetails,
+  id: notificationIds.review,
+  kind: 'review',
+  createdAt: at('2026-11-28T08:10:00.000Z'),
+  readAt: null,
+  groupId: notificationIds.review,
+  task: { ...pay142, status: 'in_review' },
+  statusTo: 'in_review',
+  cause: 'https://git.northwind.test/northwind/payments/pull/88',
+} satisfies z.input<typeof Notification>;
+
+/** claude-dev, acting for Ana, moved PAY-142 to Done with a final summary. */
+export const agentFinishedNotificationFixture = {
+  ...noDetails,
+  id: notificationIds.agentFinished,
+  kind: 'agent_finished',
+  createdAt: at('2026-11-28T07:55:00.000Z'),
+  readAt: null,
+  groupId: notificationIds.agentFinished,
+  task: { ...pay142, status: 'done' },
+  actor: claudeDev,
+  onBehalfOf: ana,
+  statusTo: 'done',
+  summaryFirstLine: 'Retries back off from 1 to 32 seconds and stop on 4xx answers.',
+} satisfies z.input<typeof Notification>;
+
+/** The daily job: PAY-142's check-again day is today. */
+export const checkAgainNotificationFixture = {
+  ...noDetails,
+  id: notificationIds.checkAgain,
+  kind: 'check_again',
+  createdAt: at('2026-11-28T06:00:00.000Z'),
+  readAt: null,
+  groupId: notificationIds.checkAgain,
+  task: pay142,
+  onDate: '2026-11-28',
+  checkAgainReason: 'After the bank replies about the retry cap',
+} satisfies z.input<typeof Notification>;
+
+/** The daily job: an archived task is due today. */
+export const dueNotificationFixture = {
+  ...noDetails,
+  id: notificationIds.due,
+  kind: 'due',
+  createdAt: at('2026-11-28T06:00:00.000Z'),
+  readAt: null,
+  groupId: notificationIds.due,
+  task: {
+    key: 'PAY-150',
+    projectKey: 'PAY',
+    title: 'Payout fees in the docs',
+    status: 'todo',
+    archived: true,
+  },
+  onDate: '2026-11-28',
+} satisfies z.input<typeof Notification>;
+
+/** GET /inbox?tab=all: every kind, the two mentions in one group, one page. */
+export const inboxPageFixture = {
+  items: [
+    mentionNotificationFixture,
+    groupedMentionNotificationFixture,
+    reviewNotificationFixture,
+    agentFinishedNotificationFixture,
+    checkAgainNotificationFixture,
+    dueNotificationFixture,
+    assignedNotificationFixture,
+  ],
+  nextCursor: null,
+  unread: 6,
+} satisfies z.input<typeof InboxPage>;
+
+export const inboxCountFixture = { unread: 6 } satisfies z.input<typeof InboxCount>;
+
+/** POST /inbox/read-all: the six unread rows. */
+export const inboxMarkResultFixture = {
+  marked: 6,
+  ids: [
+    notificationIds.mention,
+    notificationIds.mentionAgain,
+    notificationIds.review,
+    notificationIds.agentFinished,
+    notificationIds.checkAgain,
+    notificationIds.due,
+  ],
+} satisfies z.input<typeof InboxMarkResult>;
+
+/** Ana with check-again and due notifications switched off. */
+export const notificationSettingsFixture = {
+  mention: true,
+  assigned: true,
+  review: true,
+  agentFinished: true,
+  dates: false,
+} satisfies z.input<typeof NotificationSettings>;
