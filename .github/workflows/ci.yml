@@ -86,6 +86,40 @@ jobs:
       - run: pnpm --filter web build
       - run: pnpm test
 
+  # Zamu for desktop: typechecks and tests apps/desktop, then packs the Linux app and its AppImage unsigned, with
+  # nothing published, so a pull request that breaks the package fails here. Not a required check yet; the release
+  # workflow builds every installer.
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter zamu-desktop typecheck
+      # The packaging scripts (icons, Homebrew cask), which Node runs with type stripping.
+      - run: pnpm exec tsc --noEmit -p apps/desktop/scripts
+      - run: pnpm --filter zamu-desktop test
+      # The committed icons must match their drawings in apps/desktop/build/svg.
+      - name: Check the icons are up to date
+        run: |
+          pnpm --filter zamu-desktop icons
+          git diff --exit-code -- apps/desktop/build
+      - run: pnpm --filter zamu-desktop build
+      - name: Pack the Linux app
+        working-directory: apps/desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          pnpm exec electron-builder --linux AppImage --publish never
+          ls -l dist/release
+          test -x dist/release/linux-unpacked/zamu-desktop
+          test -f dist/release/linux-unpacked/resources/app.asar
+          test -f dist/release/linux-unpacked/resources/tray/tray.png
+          test -f dist/release/latest-linux.yml
+
   # Builds the image, starts the self-hosting stack with docker compose and waits for /api/healthz.
   docker-build:
     runs-on: ubuntu-24.04
@@ -132,7 +166,10 @@ jobs:
       # The version matches @playwright/test from the lockfile.
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
+      # The desktop spec stays out of the required job until it has run green on GitHub runners for a release.
       - run: pnpm e2e
+        env:
+          E2E_SKIP_DESKTOP: "1"
       - name: Upload the Playwright report and test results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

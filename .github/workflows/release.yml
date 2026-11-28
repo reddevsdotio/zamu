@@ -1,4 +1,4 @@
-# Releases: an X.Y.Z tag (no pre-release suffix) runs CI on the tag, then:
+# Releases: an X.Y.Z tag runs CI on the tag, then:
 # - release-image pushes the image to ghcr.io/reddevsdotio/zamu (:<tag> and :latest);
 # - publish-cli publishes the CLI to npm as @reddevs/zamu with trusted publishing (OIDC, no token), unless that
 #   version is already on npm: the first publish of the package is made by hand, and a re-run skips it;
@@ -7,22 +7,37 @@
 # - publish-chart opens a pull request in reddevsdotio/helm-charts that points charts/zamu at the image just
 #   pushed, with the HELM_CHARTS_TOKEN secret, and turns on auto-merge: the chart is published once its checks
 #   pass. It never moves the chart back to an older version.
+# - github-release creates the GitHub release for the tag as a draft (unless it exists), desktop builds Zamu for
+#   desktop on macOS, Windows and Linux and uploads the packages and electron-updater's latest*.yml files to it,
+#   flatpak adds the .flatpak (allowed to fail), and publish-release publishes the draft once every desktop
+#   build is in, so the apps' updaters only ever see a complete release;
+# - update-cask writes Casks/zamu-desktop.rb in the tap for the release's dmgs, when they are notarized.
 # Deploying an instance is up to whoever runs it; this workflow deploys nothing.
+#
+# An X.Y.Z-rc.N tag is a release candidate: it pushes the image as :<tag> only and builds the desktop app into a
+# GitHub pre-release. It doesn't publish the CLI, touch the tap or update the chart.
+#
+# The Mac app is signed when the CSC_LINK and CSC_KEY_PASSWORD secrets are set (a Developer ID Application
+# certificate as base64 .p12, and its password), and notarized when APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and
+# APPLE_TEAM_ID are set as well. Without them it is built ad-hoc signed, the job summary says so, and the cask
+# is left alone. The Windows installer is unsigned (PM-54).
 #
 # workflow_dispatch builds and pushes an existing tag by hand, for example the first push that creates the ghcr
 # package. It moves :latest only for an X.Y.Z tag. For an X.Y.Z tag it also runs publish-cli and update-tap,
-# which is how a failed tap update is retried: npm already has the version, so only the tap is written. A re-run
-# of publish-chart reuses the branch and pull request of the first run.
+# which is how a failed tap update is retried: npm already has the version, so only the tap is written. The
+# desktop jobs run again for X.Y.Z and X.Y.Z-rc.N tags and replace the files already on the release. A re-run of
+# publish-chart reuses the branch and pull request of the first run.
 name: Release
 
 on:
   push:
     tags:
       - "[0-9]+.[0-9]+.[0-9]+"
+      - "[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+"
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing git tag to build and push (X.Y.Z, or X.Y.Z-suffix for a pre-release)
+        description: Existing git tag to build and push (X.Y.Z, X.Y.Z-rc.N, or X.Y.Z-suffix for a pre-release)
         type: string
         required: true
 
@@ -39,6 +54,7 @@ env:
   NPM_VERSION: 11.21.3
   TAP_REPOSITORY: reddevsdotio/homebrew-tap
   CHARTS_REPOSITORY: reddevsdotio/helm-charts
+  REPOSITORY: reddevsdotio/zamu
 
 jobs:
   # Resolves the tag (the pushed one, or the dispatch input) and checks its format before anything runs.
@@ -47,8 +63,10 @@ jobs:
     timeout-minutes: 5
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
-      # true for an X.Y.Z tag: moves :latest and publishes the CLI. false for a pre-release dispatch.
+      # true for an X.Y.Z tag: moves :latest, publishes the CLI and updates the tap and the cask.
       latest: ${{ steps.tag.outputs.latest }}
+      # true for X.Y.Z and X.Y.Z-rc.N: builds the desktop app into the GitHub release for the tag.
+      desktop: ${{ steps.tag.outputs.desktop }}
     steps:
       - name: Check the tag
         id: tag
@@ -58,15 +76,23 @@ jobs:
         run: |
           if [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             latest=true
+            desktop=true
+          elif [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$ ]]; then
+            latest=false
+            desktop=true
           elif [[ "$EVENT" == workflow_dispatch && "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z.-]+$ ]]; then
             latest=false
+            desktop=false
           else
             echo "::error::not a release tag: ${TAG}"
             exit 1
           fi
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "latest=${latest}" >> "$GITHUB_OUTPUT"
-          echo "release ${TAG} (latest: ${latest})"
+          {
+            echo "tag=${TAG}"
+            echo "latest=${latest}"
+            echo "desktop=${desktop}"
+          } >> "$GITHUB_OUTPUT"
+          echo "release ${TAG} (latest: ${latest}, desktop: ${desktop})"
 
   ci:
     needs: meta
@@ -101,6 +127,7 @@ jobs:
           context: .
           push: true
           build-args: |
+            ZAMU_VERSION=${{ needs.meta.outputs.tag }}
             ZAMU_CLI_VERSION=${{ needs.meta.outputs.tag }}
           tags: |
             ${{ env.IMAGE }}:${{ needs.meta.outputs.tag }}
@@ -399,5 +426,317 @@ jobs:
           chart=$(curl -fsSL "https://raw.githubusercontent.com/${CHARTS_REPOSITORY}/HEAD/charts/zamu/Chart.yaml" 2>/dev/null \
             | sed -nE 's/^appVersion:[[:space:]]*["'\'']?([^"'\'' #]+).*/\1/p' || true)
           message="the image ${IMAGE}:${TAG} is pushed, but the chart pull request was not opened or not set to auto-merge; charts/zamu on the default branch runs ${chart:+Zamu }${chart:-an unknown version}. Fix the cause, then re-run this job"
+          echo "::error::${message}"
+          echo "${message}." >> "$GITHUB_STEP_SUMMARY"
+
+  # Creates the GitHub release for the tag as a draft (a pre-release for X.Y.Z-rc.N) unless it exists, so the three
+  # desktop builds upload to one release instead of racing to create it.
+  github-release:
+    needs: [meta, ci]
+    if: needs.meta.outputs.desktop == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.meta.outputs.tag }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Create the draft release
+        run: |
+          if gh release view "$TAG" --repo "$REPOSITORY" --json tagName > /dev/null 2>&1; then
+            echo "The release ${TAG} exists; the desktop builds add their files to it." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          prerelease=()
+          [[ "$TAG" == *-rc.* ]] && prerelease=(--prerelease)
+          gh release create "$TAG" --repo "$REPOSITORY" --verify-tag --draft "${prerelease[@]}" \
+            --title "$TAG" --notes "What changed in ${TAG}: see CHANGELOG.md."
+          echo "Created the draft release ${TAG}." >> "$GITHUB_STEP_SUMMARY"
+
+  # Builds Zamu for desktop with electron-builder (apps/desktop/electron-builder.yml) and uploads the packages and
+  # the latest*.yml update files to the release: the dmgs and zips for arm64 and x64 from one Mac runner, the
+  # NSIS installer, and the AppImage and .deb. --publish always replaces files a previous run uploaded.
+  desktop:
+    needs: [meta, github-release]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14
+            platform: --mac
+          - os: windows-2022
+            platform: --win
+          - os: ubuntu-24.04
+            platform: --linux AppImage deb
+    env:
+      TAG: ${{ needs.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.meta.outputs.tag }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter zamu-desktop build
+      # Decides from the secrets whether the Mac app is signed and notarized, and says so in the summary.
+      - name: Check the Mac signing secrets
+        id: signing
+        if: runner.os == 'macOS'
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          signed=false
+          notarized=false
+          if [[ -n "$CSC_LINK" && -n "$CSC_KEY_PASSWORD" ]]; then
+            signed=true
+            if [[ -n "$APPLE_ID" && -n "$APPLE_APP_SPECIFIC_PASSWORD" && -n "$APPLE_TEAM_ID" ]]; then
+              notarized=true
+            fi
+          fi
+          if [[ "$signed" == true && "$notarized" == true ]]; then
+            echo "The Mac app is signed and notarized." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$signed" == true ]]; then
+            echo "::warning::APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD or APPLE_TEAM_ID is not set: the Mac app is signed but not notarized"
+            echo "The Mac app is signed but **not notarized**: APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD or APPLE_TEAM_ID is not set." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::CSC_LINK or CSC_KEY_PASSWORD is not set: the Mac app is built unsigned (ad-hoc)"
+            echo "The Mac app is **unsigned** (ad-hoc signature only): CSC_LINK or CSC_KEY_PASSWORD is not set. Gatekeeper blocks it until it is allowed in System Settings." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "signed=${signed}" >> "$GITHUB_OUTPUT"
+          echo "notarized=${notarized}" >> "$GITHUB_OUTPUT"
+      - name: Build and upload
+        working-directory: apps/desktop
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Replace files on a release published more than two hours ago too, so a re-run can fix one.
+          EP_GH_IGNORE_TIME: "true"
+          # The certificate only reaches the Mac build, and Apple's credentials only a signed one.
+          CSC_LINK: ${{ steps.signing.outputs.signed == 'true' && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ steps.signing.outputs.signed == 'true' && secrets.CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ steps.signing.outputs.notarized == 'true' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ steps.signing.outputs.notarized == 'true' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ steps.signing.outputs.notarized == 'true' && secrets.APPLE_TEAM_ID || '' }}
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ steps.signing.outputs.signed == 'true' && 'true' || 'false' }}
+          SIGNED: ${{ steps.signing.outputs.signed }}
+        run: |
+          args=(-c.extraMetadata.version="$TAG")
+          if [[ "$TAG" == *-rc.* ]]; then
+            args+=(-c.publish.releaseType=prerelease)
+          else
+            args+=(-c.publish.releaseType=release)
+          fi
+          # Unsigned Macs get an ad-hoc signature, without which Apple silicon refuses to start the app, and no
+          # hardened runtime, which needs a real identity.
+          if [[ "$RUNNER_OS" == macOS && "$SIGNED" != true ]]; then
+            args+=(-c.mac.identity=- -c.mac.hardenedRuntime=false)
+          fi
+          read -ra platform <<< "$PLATFORM"
+          pnpm exec electron-builder "${platform[@]}" --publish always "${args[@]}"
+      - name: List the packages
+        if: always()
+        working-directory: apps/desktop
+        run: |
+          [[ -d dist/release ]] || exit 0
+          {
+            echo "### ${RUNNER_OS} packages"
+            echo
+            for file in dist/release/*; do
+              case "$file" in
+                *.dmg | *.zip | *.exe | *.AppImage | *.deb | *.yml)
+                  echo "- ${file#dist/release/} ($(wc -c < "$file" | tr -d ' ') bytes)" ;;
+              esac
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # The .flatpak bundle, apart from the desktop job because it installs the Freedesktop runtime and SDK and can take
+  # a while. It may fail without failing the release: the job summary says what happened, and a re-run of the
+  # workflow (or this job) adds it later. It uploads with gh instead of electron-builder, so it never touches the
+  # latest-linux.yml the AppImage's updater reads.
+  flatpak:
+    needs: [meta, github-release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    continue-on-error: true
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.meta.outputs.tag }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.meta.outputs.tag }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # flatpak-builder sandboxes the build with bubblewrap, which needs the unprivileged user namespaces
+      # Ubuntu 24.04 restricts by default.
+      - name: Install flatpak and flatpak-builder
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - run: pnpm --filter zamu-desktop build
+      # electron-builder installs the runtime, SDK and Electron base app it needs into the user installation.
+      - name: Build the flatpak
+        working-directory: apps/desktop
+        run: pnpm exec electron-builder --linux flatpak --publish never -c.extraMetadata.version="$TAG"
+      - name: Upload the flatpak
+        working-directory: apps/desktop/dist/release
+        run: |
+          gh release upload "$TAG" ./*.flatpak --repo "$REPOSITORY" --clobber
+          for file in ./*.flatpak; do
+            echo "Added ${file#./} ($(stat -c %s "$file") bytes) to the release ${TAG}." >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Say that the flatpak is missing
+        if: failure() || cancelled()
+        run: |
+          echo "::warning::the flatpak build failed; the release ${TAG} has no .flatpak. Re-run this job to add it."
+          echo "The flatpak build **failed**, so the release ${TAG} has no .flatpak; the other packages are not affected. Re-run this job to add it." >> "$GITHUB_STEP_SUMMARY"
+
+  # Publishes the draft once every desktop build is in. GitHub's "latest" release (what the apps' updaters read)
+  # moves only for an X.Y.Z tag newer than every published release, so a patch on an older line can't take it.
+  publish-release:
+    needs: [meta, desktop]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.meta.outputs.tag }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Publish the release
+        run: |
+          draft=$(gh release view "$TAG" --repo "$REPOSITORY" --json isDraft --jq .isDraft)
+          if [[ "$draft" != true ]]; then
+            echo "The release ${TAG} was already published; left as it is." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          latest=false
+          if [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            newest=$(gh release list --repo "$REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 100 \
+              --json tagName --jq '.[].tagName' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+            if [[ -z "$newest" || "$(printf '%s\n' "$newest" "$TAG" | sort -V | tail -n 1)" == "$TAG" ]]; then
+              latest=true
+            fi
+          fi
+          gh release edit "$TAG" --repo "$REPOSITORY" --draft=false --latest="$latest"
+          echo "Published the release ${TAG} (latest: ${latest})." >> "$GITHUB_STEP_SUMMARY"
+
+  # Writes Casks/zamu-desktop.rb in the tap for the two dmgs on the release, then pushes, as update-tap does for
+  # the formula: on a rejected push it pulls and writes again, and it never replaces a newer version with an
+  # older one. A Mac build that isn't notarized never reaches the cask.
+  update-cask:
+    needs: [meta, publish-release]
+    if: needs.meta.outputs.latest == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ needs.meta.outputs.tag }}
+    steps:
+      - name: Check the tap token and the notarization secrets
+        id: check
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          NOTARIZED: ${{ secrets.CSC_LINK != '' && secrets.CSC_KEY_PASSWORD != '' && secrets.APPLE_ID != '' && secrets.APPLE_APP_SPECIFIC_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
+        run: |
+          if [[ "$NOTARIZED" != true ]]; then
+            echo "::warning::the Mac signing and notarization secrets are not all set, so the dmgs of ${TAG} are not notarized and the cask is not updated"
+            echo "The dmgs of ${TAG} are not notarized (signing secrets missing), so the cask was left alone." >> "$GITHUB_STEP_SUMMARY"
+            echo "write=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ -z "$TAP_TOKEN" ]]; then
+            echo "::error::the HOMEBREW_TAP_TOKEN secret is not set; it needs Contents read and write on ${TAP_REPOSITORY}"
+            exit 1
+          fi
+          echo "write=true" >> "$GITHUB_OUTPUT"
+      # Only the cask template, its script and .nvmrc.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.check.outputs.write == 'true'
+        with:
+          ref: refs/tags/${{ needs.meta.outputs.tag }}
+          path: zamu
+          persist-credentials: false
+          sparse-checkout: |
+            apps/desktop/scripts
+            docker/homebrew
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.check.outputs.write == 'true'
+        with:
+          node-version-file: zamu/.nvmrc
+      # The same addresses the cask builds from its version.
+      - name: Download the dmgs and hash them
+        id: dmgs
+        if: steps.check.outputs.write == 'true'
+        run: |
+          for arch in arm64 x64; do
+            url="https://github.com/${REPOSITORY}/releases/download/${TAG}/Zamu-${TAG}-${arch}.dmg"
+            curl -fsSL --retry 5 -o "${RUNNER_TEMP}/zamu-${arch}.dmg" "$url"
+            echo "${arch}=$(sha256sum "${RUNNER_TEMP}/zamu-${arch}.dmg" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.check.outputs.write == 'true'
+        with:
+          repository: ${{ env.TAP_REPOSITORY }}
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+      - name: Write, commit and push the cask
+        if: steps.check.outputs.write == 'true'
+        working-directory: tap
+        env:
+          ARM64_SHA256: ${{ steps.dmgs.outputs.arm64 }}
+          X64_SHA256: ${{ steps.dmgs.outputs.x64 }}
+        run: |
+          cask=Casks/zamu-desktop.rb
+          branch=$(git symbolic-ref --short HEAD)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            if (( attempt > 1 )); then
+              echo "the push was rejected (attempt $((attempt - 1))); pulling ${branch} and writing the cask again"
+              sleep $((attempt * 5))
+              git fetch --depth=1 origin "$branch"
+              git reset --hard FETCH_HEAD
+            fi
+            current=$(sed -nE 's|^  version "([0-9]+\.[0-9]+\.[0-9]+)"$|\1|p' "$cask" 2>/dev/null || true)
+            if [[ -n "$current" && "$current" != "$TAG" && "$(printf '%s\n' "$current" "$TAG" | sort -V | tail -n 1)" == "$current" ]]; then
+              echo "::warning::the tap already has zamu-desktop ${current}, which is newer than ${TAG}; the cask is left at ${current}"
+              echo "The tap already has zamu-desktop ${current}, newer than ${TAG}; left at ${current}." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            node ../zamu/apps/desktop/scripts/homebrew-cask.ts --version "$TAG" \
+              --arm64-sha256 "$ARM64_SHA256" --x64-sha256 "$X64_SHA256" --out "$cask"
+            if [[ -z "$(git status --porcelain -- "$cask")" ]]; then
+              echo "The tap already has zamu-desktop ${TAG}." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            git add -- "$cask"
+            git commit --quiet -m "zamu-desktop ${TAG}"
+            if git push origin "HEAD:${branch}"; then
+              echo "The tap now installs zamu-desktop ${TAG}." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo "::error::the push to ${TAP_REPOSITORY} was rejected five times"
+          exit 1
+      - name: Say what the tap has
+        if: failure()
+        run: |
+          tap=$(curl -fsSL "https://raw.githubusercontent.com/${TAP_REPOSITORY}/HEAD/Casks/zamu-desktop.rb" 2>/dev/null \
+            | sed -nE 's|^  version "([0-9]+\.[0-9]+\.[0-9]+)"$|\1|p' || true)
+          message="The release ${TAG} is published, but the cask was not updated: the tap has ${tap:+zamu-desktop }${tap:-no cask}. Fix the cause, then re-run this job"
           echo "::error::${message}"
           echo "${message}." >> "$GITHUB_STEP_SUMMARY"
