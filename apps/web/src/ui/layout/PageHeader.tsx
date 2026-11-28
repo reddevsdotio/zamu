@@ -12,10 +12,16 @@ export interface PageHeaderProps {
   className?: string;
 }
 
-/** 64px header with a hairline bottom border. */
+/**
+ * 64px header with a hairline bottom border. data-view-header: in the Windows desktop app the header keeps
+ * the window buttons' corner free (M9).
+ */
 export function PageHeader({ title, subtitle, actions, children, className }: PageHeaderProps) {
   return (
-    <header className={cn('flex h-16 shrink-0 items-center gap-3 border-b border-line px-6', className)}>
+    <header
+      data-view-header
+      className={cn('flex h-16 shrink-0 items-center gap-3 border-b border-line px-6', className)}
+    >
       {children ?? (
         <div className="min-w-0">
           <h1 className="m-0 truncate text-xl font-semibold">{title}</h1>

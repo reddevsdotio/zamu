@@ -9,7 +9,9 @@ import {
 } from '@tanstack/react-router';
 import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { UPDATE_DISMISSED_KEY } from '~/features/desktop';
+import { installFakeDesktop, uninstallFakeDesktop } from '~/features/desktop/fake-bridge';
 import { resetPaletteForTests } from '~/features/palette/registry';
 import { viewStorageKey } from '~/features/tasks/list-memory';
 import { testWorkspace } from '~/lib/testing';
@@ -19,7 +21,8 @@ import { UIProvider } from '~/ui';
 import { AppShell } from './AppShell';
 
 // The signed-in shell against a small fake API: the sidebar (projects, pages, count, collapse), its
-// menus, the palette's built-ins and the G keys.
+// menus, the palette's built-ins and the G keys. M9 R2: the same shell inside the desktop app, against a
+// fake window.zamuDesktop.
 
 configure({ asyncUtilTimeout: 3000 });
 vi.setConfig({ testTimeout: 20_000 });
@@ -517,5 +520,128 @@ describe('palette built-ins and G keys', () => {
     // Away from a project, G then L uses the last one.
     await user.keyboard('gl');
     await waitFor(() => expect(router.state.location.pathname).toBe('/w/acme/p/HBR'));
+  });
+});
+
+describe('inside the desktop app (M9 R2)', () => {
+  afterEach(() => {
+    uninstallFakeDesktop();
+    window.sessionStorage.clear();
+  });
+
+  const openPersonMenu = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await within(sidebar()).findByRole('button', { name: 'Ana Ruiz: account menu' }));
+    return screen.findByRole('dialog', { name: 'Account' });
+  };
+
+  it('the person menu lists the servers, the active one checked, and switches to another', async () => {
+    const desktop = installFakeDesktop();
+    const user = userEvent.setup();
+    renderShell('/w/acme');
+    await screen.findByText('home page');
+    const account = await openPersonMenu(user);
+    const servers = within(account).getByRole('menu', { name: 'Servers' });
+    const group = within(servers).getByRole('group', { name: 'Server' });
+    await waitFor(() =>
+      expect(
+        within(group)
+          .getAllByRole('menuitem')
+          .map((item) => item.textContent),
+      ).toEqual(['NNorthwindprojects.northwind.test, current', 'LLocal⌘2', 'Add a server…']),
+    );
+    expect(within(account).getByRole('menuitem', { name: /App settings/ })).toHaveTextContent('⌘,');
+    // The active server: nothing to switch to.
+    await user.click(within(group).getByRole('menuitem', { name: /Northwind/ }));
+    expect(desktop.calls.filter(([name]) => name === 'switchServer')).toEqual([]);
+    await user.click(within(await openPersonMenu(user)).getByRole('menuitem', { name: /Local/ }));
+    expect(desktop.calls).toContainEqual(['switchServer', 'local']);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Account' })).not.toBeInTheDocument());
+  });
+
+  it('Add a server… and App settings open the app’s own pages; Windows reads Ctrl', async () => {
+    const desktop = installFakeDesktop({ platform: 'win' });
+    const user = userEvent.setup();
+    renderShell('/w/acme');
+    await screen.findByText('home page');
+    let account = await openPersonMenu(user);
+    expect(await within(account).findByRole('menuitem', { name: /Local/ })).toHaveTextContent('Ctrl+2');
+    await user.click(within(account).getByRole('menuitem', { name: 'Add a server…' }));
+    expect(desktop.calls).toContainEqual(['addServer']);
+    account = await openPersonMenu(user);
+    const settings = within(account).getByRole('menuitem', { name: /App settings/ });
+    expect(settings).toHaveTextContent('Ctrl+,');
+    await user.click(settings);
+    expect(desktop.calls).toContainEqual(['openSettings']);
+  });
+
+  it('shows the update card once the app has downloaded one; Restart now and On next launch', async () => {
+    const desktop = installFakeDesktop();
+    const user = userEvent.setup();
+    renderShell('/w/acme');
+    await screen.findByText('home page');
+    expect(within(sidebar()).queryByRole('region')).not.toBeInTheDocument();
+    act(() => desktop.fireUpdate('0.15.0'));
+    const card = await within(sidebar()).findByRole('region', { name: 'Zamu 0.15.0 is ready' });
+    await user.click(within(card).getByRole('button', { name: 'Restart now' }));
+    expect(desktop.calls).toContainEqual(['restartToUpdate']);
+    await user.click(within(card).getByRole('button', { name: 'On next launch' }));
+    expect(within(sidebar()).queryByRole('region')).not.toBeInTheDocument();
+    expect(window.sessionStorage.getItem(UPDATE_DISMISSED_KEY)).toBe('0.15.0');
+  });
+
+  it('reports the workspace on every route change', async () => {
+    const desktop = installFakeDesktop();
+    const user = userEvent.setup();
+    const { router } = renderShell('/w/acme');
+    await screen.findByText('home page');
+    await user.keyboard('gi');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/w/acme/inbox'));
+    await waitFor(() =>
+      expect(desktop.calls.filter(([name]) => name === 'workspaceChanged')).toEqual([
+        ['workspaceChanged', 'acme'],
+        ['workspaceChanged', 'acme'],
+      ]),
+    );
+  });
+
+  it('leaves out Download the desktop app and ⇧O, lists the app’s keys, and adds the window chrome', async () => {
+    installFakeDesktop();
+    const user = userEvent.setup();
+    renderShell('/w/acme');
+    await screen.findByText('home page');
+    await user.keyboard('{Control>}k{/Control}');
+    const palette = await screen.findByRole('dialog', { name: 'Command palette' });
+    await user.type(within(palette).getByRole('combobox'), 'desktop');
+    await waitFor(() => expect(within(palette).queryAllByRole('option')).not.toHaveLength(0));
+    expect(within(palette).queryByRole('option', { name: /Download the desktop app/ })).toBeNull();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await user.keyboard('?');
+    const list = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
+    const app = within(list).getByRole('region', { name: 'Desktop app' });
+    expect(app).toHaveTextContent('Switch to saved server 1 to 9');
+    expect(app).toHaveTextContent('App settings');
+    expect(list).not.toHaveTextContent('Open the task in the desktop app');
+
+    const styles = [...document.head.querySelectorAll('style')].map((style) => style.textContent ?? '');
+    expect(styles.some((css) => css.includes('[data-window-drag]'))).toBe(true);
+  });
+
+  it('without the app the menu, the card and the palette stay as in a browser', async () => {
+    const user = userEvent.setup();
+    renderShell('/w/acme');
+    await screen.findByText('home page');
+    const account = await openPersonMenu(user);
+    expect(within(account).queryByRole('menu', { name: 'Servers' })).not.toBeInTheDocument();
+    expect(within(account).queryByRole('menuitem', { name: /App settings/ })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(within(sidebar()).queryByRole('region')).not.toBeInTheDocument();
+    await user.keyboard('{Control>}k{/Control}');
+    const palette = await screen.findByRole('dialog', { name: 'Command palette' });
+    await user.type(within(palette).getByRole('combobox'), 'desktop');
+    expect(
+      await within(palette).findByRole('option', { name: /Download the desktop app/ }),
+    ).toBeInTheDocument();
   });
 });

@@ -1,6 +1,7 @@
 import { createContext, Fragment, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+import { useDesktop } from '~/features/desktop';
 import { Dialog, DialogHeader, Kbd, Modal } from '~/ui';
-import { SHORTCUT_GROUPS, SHORTCUT_NOTES, type ShortcutRow } from './shortcut-list';
+import { SHORTCUT_NOTES, type ShortcutRow, shortcutGroups } from './shortcut-list';
 
 // The keyboard shortcut list: ? anywhere, Keyboard shortcuts in the person menu and the palette.
 
@@ -47,6 +48,7 @@ function Keys({ row }: { row: ShortcutRow }) {
 }
 
 export function ShortcutsDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const groups = shortcutGroups(useDesktop()?.platform);
   return (
     <Modal
       isOpen={isOpen}
@@ -60,7 +62,7 @@ export function ShortcutsDialog({ isOpen, onClose }: { isOpen: boolean; onClose:
         <div className="min-h-0 overflow-auto px-4 pt-2 pb-4">
           <p className="m-0 mb-3 text-sm text-fg-3">On Windows and Linux, ⌘ is Ctrl.</p>
           <div className="columns-2 gap-8">
-            {SHORTCUT_GROUPS.map((group) => (
+            {groups.map((group) => (
               <section
                 key={group.id}
                 aria-labelledby={`shortcuts-${group.id}`}

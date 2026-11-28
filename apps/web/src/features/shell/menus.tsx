@@ -1,5 +1,5 @@
-import type { Theme, WorkspaceRef } from '@zamu/contracts';
-import { useState } from 'react';
+import type { DesktopServer, Theme, WorkspaceRef, ZamuDesktopBridge } from '@zamu/contracts';
+import { useEffect, useState } from 'react';
 import {
   Button as AriaButton,
   Menu as AriaMenu,
@@ -7,10 +7,12 @@ import {
   DialogTrigger,
   MenuTrigger,
 } from 'react-aria-components';
+import { desktopKey } from '~/features/desktop';
 import { WorkspaceTile } from '~/features/workspaces/WorkspaceTile';
 import {
   Avatar,
   CheckGlyph,
+  cn,
   GearGlyph,
   type MemberKind,
   Menu,
@@ -27,7 +29,9 @@ import {
 } from '~/ui';
 
 // The sidebar's menus (frames 004, 005, 008, 009): the workspace switcher, the "+" of the Projects
-// heading, and the person menu with the theme switch. Choosing another workspace opens its Home.
+// heading, and the person menu with the theme switch. Choosing another workspace opens its Home. M9, in the
+// desktop app (frames 060, 066): the person menu starts with the app's saved servers and ends its actions
+// with App settings.
 
 export interface WorkspaceMenuProps {
   /** The workspace the page is in. */
@@ -200,9 +204,17 @@ export interface PersonMenuProps {
   myKeysHref: string;
   onShortcuts: () => void;
   onSignOut: () => void;
+  /**
+   * M9: the desktop app's bridge. With it the menu lists the app's servers (the active one checked, the
+   * others with their ⌘1 to ⌘9 key), Add a server… and App settings.
+   */
+  desktop?: ZamuDesktopBridge | null;
 }
 
-/** The person menu: name and email, the System / Light / Dark switch, My API keys, shortcuts, Sign out. */
+/**
+ * The person menu: name and email, in the desktop app the servers, then the System / Light / Dark switch,
+ * My API keys, shortcuts, App settings in the desktop app, Sign out.
+ */
 export function PersonMenu({
   user,
   subtitle,
@@ -211,13 +223,22 @@ export function PersonMenu({
   myKeysHref,
   onShortcuts,
   onSignOut,
+  desktop,
 }: PersonMenuProps) {
   const collapsed = useSidebarCollapsed();
   const [isOpen, setOpen] = useState(false);
+  const servers = useDesktopServers(desktop ?? null, isOpen);
   const run = (id: string) => {
     setOpen(false);
     if (id === 'shortcuts') onShortcuts();
     if (id === 'sign-out') onSignOut();
+    if (id === 'app-settings') desktop?.openSettings();
+  };
+  const runServer = (id: string) => {
+    setOpen(false);
+    if (id === 'add-server') return desktop?.addServer();
+    const server = servers?.find((item) => `server:${item.id}` === id);
+    if (server && !server.active) desktop?.switchServer(server.id);
   };
   const line = subtitle ?? user.email ?? undefined;
   return (
@@ -226,7 +247,8 @@ export function PersonMenu({
       <Popover
         placement={collapsed ? 'right bottom' : 'top start'}
         offset={8}
-        className="w-65 min-w-0 overflow-visible"
+        // The desktop app's server rows carry the address: the menu is wider there (frame 060).
+        className={cn(desktop ? 'w-80' : 'w-65', 'min-w-0 overflow-visible')}
       >
         <Dialog aria-label="Account" className="flex flex-col p-1.5 outline-none">
           <div className="flex min-h-12 items-center gap-2.25 px-2">
@@ -237,6 +259,25 @@ export function PersonMenu({
             </div>
           </div>
           <MenuSeparator />
+          {desktop ? (
+            <>
+              <AriaMenu
+                aria-label="Servers"
+                onAction={(key) => runServer(String(key))}
+                className="flex flex-col gap-px outline-none"
+              >
+                <MenuGroup title="Server" aria-label="Server">
+                  {(servers ?? []).map((server) => (
+                    <ServerItem key={server.id} server={server} platform={desktop.platform} />
+                  ))}
+                  <MenuItem id="add-server" lead={<PlusGlyph />}>
+                    Add a server…
+                  </MenuItem>
+                </MenuGroup>
+              </AriaMenu>
+              <MenuSeparator />
+            </>
+          ) : null}
           <div className="flex min-h-10 items-center justify-between gap-3 px-2">
             <span>Theme</span>
             <SegmentedControl aria-label="Theme" items={THEME_ITEMS} value={theme} onChange={onThemeChange} />
@@ -252,6 +293,11 @@ export function PersonMenu({
             <MenuItem id="shortcuts" kbd="?">
               Keyboard shortcuts
             </MenuItem>
+            {desktop ? (
+              <MenuItem id="app-settings" kbd={desktopKey(desktop.platform, ',')}>
+                App settings
+              </MenuItem>
+            ) : null}
             <MenuSeparator />
             <MenuItem id="sign-out">Sign out</MenuItem>
           </AriaMenu>
@@ -259,4 +305,68 @@ export function PersonMenu({
       </Popover>
     </DialogTrigger>
   );
+}
+
+/** The desktop app's servers, read each time the menu opens (they change in the app's settings). */
+function useDesktopServers(bridge: ZamuDesktopBridge | null, isOpen: boolean): DesktopServer[] | undefined {
+  const [servers, setServers] = useState<DesktopServer[]>();
+  useEffect(() => {
+    if (!bridge || !isOpen) return;
+    let live = true;
+    bridge.servers().then(
+      (items) => {
+        if (live) setServers(items);
+      },
+      () => {
+        // The app could not answer: the menu keeps the last list it had.
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [bridge, isOpen]);
+  return servers;
+}
+
+/** A saved server (frame 060): its tile, name, the address and a check on the active one, else its key. */
+function ServerItem({
+  server,
+  platform,
+}: {
+  server: DesktopServer;
+  platform: ZamuDesktopBridge['platform'];
+}) {
+  const host = hostOf(server.url);
+  return (
+    <MenuItem
+      id={`server:${server.id}`}
+      textValue={server.name}
+      lead={<WorkspaceTile name={server.name} slug={server.url} current={server.active} size={18} />}
+      kbd={
+        !server.active && server.shortcut != null ? desktopKey(platform, String(server.shortcut)) : undefined
+      }
+    >
+      <span className="flex items-center gap-2">
+        <span className="min-w-0 flex-1 truncate">{server.name}</span>
+        {server.active ? (
+          <>
+            {host !== server.name ? <span className="truncate text-xs text-fg-3">{host}</span> : null}
+            <span className="text-accent-text">
+              <CheckGlyph />
+              <span className="sr-only">, current</span>
+            </span>
+          </>
+        ) : null}
+      </span>
+    </MenuItem>
+  );
+}
+
+/** projects.northwind.test from https://projects.northwind.test; the address itself if it isn't one. */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
 }

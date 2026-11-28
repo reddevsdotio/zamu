@@ -12,6 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearCommentDrafts } from '~/features/comments/CommentComposer';
 import { LANDING_HIT_MS, resetTimelinePreferences } from '~/features/comments/TaskTimeline';
+import { installFakeDesktop, uninstallFakeDesktop } from '~/features/desktop/fake-bridge';
 import { createFakeInbox, type FakeInbox, notification } from '~/features/inbox/fixtures';
 import { resetPaletteForTests, useRegisteredCommands } from '~/features/palette/registry';
 import { DesktopAppToast, setDesktopOpenDepsForTests } from '~/features/shell/desktop-app';
@@ -26,7 +27,7 @@ import { TaskPage } from './TaskPage';
 // The task view's M9 parts (frames 029–030, 035–040): opened from the Inbox with ?n= it marks that
 // notification read once, shows "Back to Inbox" and Esc goes back there; ?comment= lands on the comment,
 // rings it for three seconds and marks it "You were mentioned"; the more menu, ⇧O and the palette open
-// the task in the desktop app.
+// the task in the desktop app, except inside the desktop app (M9 R2), where none of them shows.
 
 configure({ asyncUtilTimeout: 5000 });
 vi.setConfig({ testTimeout: 30_000 });
@@ -136,6 +137,7 @@ beforeEach(() => {
 
 afterEach(() => {
   setDesktopOpenDepsForTests(null);
+  uninstallFakeDesktop();
   vi.useRealTimers();
 });
 
@@ -221,5 +223,28 @@ describe('open in desktop app', () => {
     expect(screen.getByRole('status', { name: 'commands' })).toHaveTextContent(
       'Open PAY-1 in the desktop app',
     );
+  });
+});
+
+describe('inside the desktop app (M9 R2)', () => {
+  it('leaves out Open in desktop app, the download line, ⇧O, the palette command and the toast', async () => {
+    installFakeDesktop();
+    renderTask('/w/acme/p/PAY/PAY-1');
+    await screen.findByRole('heading', { level: 1 });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    const menu = await screen.findByRole('menu', { name: 'More' });
+    expect(within(menu).getByRole('menuitem', { name: /Copy key/ })).toBeInTheDocument();
+    expect(within(menu).queryByRole('menuitem', { name: /Open in desktop app/ })).toBeNull();
+    expect(within(menu).queryByRole('menuitem', { name: /Download/ })).toBeNull();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    await user.keyboard('{Shift>}O{/Shift}');
+    expect(opened).toEqual([]);
+    act(() => {
+      for (const run of timers) run();
+    });
+    expect(screen.queryByText(/Nothing opened\?/)).toBeNull();
+    expect(screen.getByRole('status', { name: 'commands' })).not.toHaveTextContent('in the desktop app');
   });
 });

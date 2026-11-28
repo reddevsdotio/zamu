@@ -29,9 +29,12 @@ COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --offline --store-dir /pnpm/store
 
-# The version `zamu --version` prints inside the image; empty outside a release build.
+# The version /api/healthz reports and the one `zamu --version` prints inside the image; empty outside a
+# release build (both then read 0.0.0-dev).
+ARG ZAMU_VERSION=
 ARG ZAMU_CLI_VERSION=
-RUN pnpm --filter web build && ZAMU_CLI_VERSION=${ZAMU_CLI_VERSION} pnpm --filter @zamu/cli build
+RUN ZAMU_VERSION=${ZAMU_VERSION} pnpm --filter web build \
+ && ZAMU_CLI_VERSION=${ZAMU_CLI_VERSION} pnpm --filter @zamu/cli build
 
 # Self-contained production trees. The web server is bundled by Nitro into apps/web/.output.
 # The worker (and the migrate role, which reuses its dependencies) runs TypeScript through tsx.

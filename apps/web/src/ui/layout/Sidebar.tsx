@@ -22,6 +22,10 @@ import { GearGlyph, HomeGlyph, InboxGlyph, SearchGlyph } from './ShellGlyphs';
  *
  * Collapsed (52px, the 1024 frames and `[`): icons only, names in tooltips, no sections or pages.
  * Presentation only: the shell passes the data, links and menus.
+ *
+ * M9, Zamu for desktop: the desktop app's update card sits above Workspace settings (frames 094, 096; not
+ * while collapsed), and an empty first element is the window's drag area over the macOS traffic lights.
+ * It stays hidden in a browser; features/desktop's chrome shows it under html[data-desktop="mac"].
  */
 
 const CollapsedContext = createContext(false);
@@ -90,6 +94,8 @@ export interface SidebarProps {
   settings: { href: string; isCurrent?: boolean; label?: string };
   /** The person menu: SidebarPersonButton inside its trigger. */
   person: ReactNode;
+  /** M9: the desktop app's UpdateCard, above Workspace settings. Not drawn while collapsed. */
+  update?: ReactNode;
   className?: string;
 }
 
@@ -131,6 +137,7 @@ export function Sidebar({
   projectsAction,
   settings,
   person,
+  update,
   className,
 }: SidebarProps) {
   const homeCount = home.count ?? 0;
@@ -145,6 +152,7 @@ export function Sidebar({
           className,
         )}
       >
+        <div aria-hidden data-window-drag="sidebar" className="hidden" />
         {workspace}
         <CollapsedTip label="Search or jump to">
           <AriaButton
@@ -203,6 +211,7 @@ export function Sidebar({
           </ul>
         </div>
         <div className="mt-auto flex shrink-0 flex-col gap-0.5 pt-2">
+          {collapsed ? null : update}
           <CollapsedTip label={settings.label ?? 'Workspace settings'}>
             <Link
               href={settings.href}

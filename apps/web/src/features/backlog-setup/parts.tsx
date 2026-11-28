@@ -31,7 +31,7 @@ export function SetupFrame({
 }: SetupFrameProps) {
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label={title}>
-      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-line px-6">
+      <header data-view-header className="flex h-16 shrink-0 items-center gap-3 border-b border-line px-6">
         <div className="min-w-0">
           <h1 className="m-0 truncate text-xl leading-tight font-semibold tracking-[-0.01em]">{title}</h1>
           <div className="mt-0.75 truncate text-xs text-fg-2">

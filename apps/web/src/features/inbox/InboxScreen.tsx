@@ -409,7 +409,10 @@ export function InboxScreen({ tab }: InboxScreenProps) {
 
   return (
     <div className="flex h-dvh min-h-0 min-w-0 flex-1 flex-col bg-bg text-fg">
-      <header className="relative z-3 flex h-13 shrink-0 items-center gap-2 border-b border-line-soft pr-3.5 pl-4.5">
+      <header
+        data-view-header
+        className="relative z-3 flex h-13 shrink-0 items-center gap-2 border-b border-line-soft pr-3.5 pl-4.5"
+      >
         <h1 className="m-0 mr-3.5 font-serif text-xl font-medium">Inbox</h1>
         <InboxTabs value={tab} onChange={setTab} unreadCount={count ?? 0} />
         <span className="min-w-2 flex-1" />

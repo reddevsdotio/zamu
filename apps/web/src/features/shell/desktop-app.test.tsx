@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { installFakeDesktop, uninstallFakeDesktop } from '~/features/desktop/fake-bridge';
 import {
   DESKTOP_DOWNLOAD_URL,
   DesktopAppToast,
@@ -33,6 +34,7 @@ beforeEach(() => {
 
 afterEach(() => {
   setDesktopOpenDepsForTests(null);
+  uninstallFakeDesktop();
   act(() => hideNothingOpened());
 });
 
@@ -78,6 +80,14 @@ describe('open in desktop app', () => {
     render(<DesktopAppToast />);
     openInDesktopApp('https://projects.northwind.test/w/acme/p/PAY/PAY-142');
     focused = false;
+    elapse();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('never shows the toast inside the desktop app', () => {
+    installFakeDesktop();
+    render(<DesktopAppToast />);
+    openInDesktopApp('https://projects.northwind.test/w/acme/p/PAY/PAY-142');
     elapse();
     expect(screen.queryByRole('status')).toBeNull();
   });

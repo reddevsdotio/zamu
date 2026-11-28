@@ -68,6 +68,8 @@ export function Modal({
   return (
     <ModalOverlay
       {...props}
+      // The desktop app's window chrome keeps the window from dragging under an open modal.
+      data-modal-overlay
       isDismissable={isDismissable}
       className={cn('fixed inset-0 z-50', scrim === 'default' && 'bg-scrim')}
     >

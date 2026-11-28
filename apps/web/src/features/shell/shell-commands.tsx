@@ -21,7 +21,7 @@ import {
 // The palette's built-in commands: pages, projects and their pages, the person's other workspaces,
 // create (tasks, projects, workspaces), theme, sidebar, shortcuts, and (M7, frame 086) "Show archived
 // tasks in <project>" for the project on screen. M9: Go to Inbox (G then I), Notification settings and
-// Download the desktop app.
+// Download the desktop app (left out inside the desktop app).
 
 export interface ShellCommandsInput {
   /** The workspace's slug: every page the commands open is under /w/<slug>/. */
@@ -47,6 +47,8 @@ export interface ShellCommandsInput {
   openShortcuts: () => void;
   /** Opens an address outside the app in a new tab (the desktop app's download page). */
   openExternal?: (href: string) => void;
+  /** M9: the page runs inside the desktop app, which leaves out Download the desktop app. */
+  inDesktopApp?: boolean;
 }
 
 const PAGE_LABELS: Record<ProjectPage, string> = {
@@ -322,7 +324,8 @@ export function buildShellCommands(input: ShellCommandsInput): Command[] {
       },
     },
   );
-  return commands;
+  // Inside the desktop app there is nothing to download.
+  return input.inDesktopApp ? commands.filter((command) => command.id !== 'app.desktop-download') : commands;
 }
 
 function openInNewTab(href: string) {
@@ -355,6 +358,7 @@ export function useShellCommands(input: ShellCommandsInput): void {
     sidebarCollapsed,
     otherWorkspaces,
     canCreateWorkspace,
+    inDesktopApp,
   } = input;
   const ref = useRef(input);
   ref.current = input;
@@ -383,6 +387,7 @@ export function useShellCommands(input: ShellCommandsInput): void {
       sidebarCollapsed,
       otherWorkspaces,
       canCreateWorkspace,
+      inDesktopApp,
     ],
   );
   useRegisterCommands(commands);

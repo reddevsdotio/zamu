@@ -1,6 +1,9 @@
 // The keyboard shortcut list (?), from .agent/design/m5/shortcuts.md and the M6 additions in
 // .agent/design/m6/shortcuts.md (M6, M7 and M8 sections), and the M9 keys of .agent/design/m9/README.md
-// (the Inbox, Open in desktop app). On Windows and Linux ⌘ reads Ctrl.
+// (the Inbox, Open in desktop app, the desktop app's own keys). On Windows and Linux ⌘ reads Ctrl.
+
+import type { DesktopPlatform } from '@zamu/contracts';
+import { desktopKey } from '~/features/desktop/bridge';
 
 export interface ShortcutRow {
   /** Chips in order. */
@@ -167,3 +170,26 @@ export const SHORTCUT_NOTES: readonly string[] = [
   'Single keys do nothing while you type in a field. Esc leaves the field first.',
   'Changed in 0.7.0: P sets the priority (it no longer opens New project), G then M opens Milestones, and Home replaces the dashboard and My tasks (G then H).',
 ];
+
+/**
+ * The list as the page shows it. Inside the desktop app (`platform` set) ⇧O has nothing to open, and the
+ * app's own keys join the list: the servers (⌘1 to ⌘9), App settings, closing and quitting.
+ */
+export function shortcutGroups(platform?: DesktopPlatform | null): readonly ShortcutGroup[] {
+  if (!platform) return SHORTCUT_GROUPS;
+  const key = (k: string) => desktopKey(platform, k);
+  const groups = SHORTCUT_GROUPS.map((group) =>
+    group.id === 'task' ? { ...group, rows: group.rows.filter((row) => row.keys[0] !== '⇧O') } : group,
+  );
+  const desktop: ShortcutGroup = {
+    id: 'desktop',
+    title: 'Desktop app',
+    rows: [
+      { keys: [key('1'), key('9')], join: 'to', action: 'Switch to saved server 1 to 9' },
+      { keys: [key(',')], action: 'App settings' },
+      { keys: [key('W')], action: 'Close the window and keep running' },
+      { keys: [key('Q')], action: 'Quit' },
+    ],
+  };
+  return [groups[0] as ShortcutGroup, desktop, ...groups.slice(1)];
+}
