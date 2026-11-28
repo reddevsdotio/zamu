@@ -24,6 +24,16 @@ export function connectionsHref(workspace: WorkspaceUrlSlug): string {
   return workspacePath(workspace, '/settings/connections');
 }
 
+/** M9: the Inbox, the viewer's notifications. */
+export function inboxHref(workspace: WorkspaceUrlSlug): string {
+  return workspacePath(workspace, '/inbox');
+}
+
+/** M9: Settings › You › Notifications. */
+export function notificationSettingsHref(workspace: WorkspaceUrlSlug): string {
+  return workspacePath(workspace, '/settings/notifications');
+}
+
 /** A project's pages, as linked from the sidebar and the palette. */
 export type ProjectPage = 'list' | 'board' | 'milestones' | 'cycles' | 'settings';
 
@@ -55,6 +65,11 @@ export function taskHref(workspace: WorkspaceUrlSlug, taskKey: string): string {
 export function isHomePath(pathname: string): boolean {
   const inner = pathInWorkspace(pathname);
   return inner === '/' || inner === '';
+}
+
+/** Whether the URL is the workspace's Inbox. */
+export function isInboxPath(pathname: string): boolean {
+  return /^\/inbox\/?$/.test(pathInWorkspace(pathname));
 }
 
 /** Whether the URL is one of the workspace's settings pages. */

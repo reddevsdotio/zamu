@@ -6,7 +6,9 @@ export {
   isPeekOpen,
   movePeek,
   openPeek,
+  type PeekNotification,
   type PeekRequest,
+  setPeekNotification,
   togglePeek,
   usePeek,
 } from './store';

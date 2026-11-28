@@ -281,3 +281,29 @@ export function visibleStatuses(filters: TaskListFilters): TaskStatus[] {
 
 /** Columns folded on a fresh board: Done and Canceled. */
 export const BOARD_FOLDED: readonly TaskStatus[] = ['done', 'canceled'];
+
+// ---------------------------------------------------------------------------
+// The task view (M9)
+// ---------------------------------------------------------------------------
+
+/**
+ * URL state of the task view: /p/PAY/PAY-142?n=<notification>&comment=<comment>. ?n= says the task was
+ * opened from the Inbox (or the desktop app): the page marks that notification read once and shows
+ * "Back to Inbox". ?comment= scrolls to that comment and marks it for a moment.
+ */
+export interface TaskPageSearch {
+  n?: string;
+  comment?: string;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** validateSearch for the task view: keeps ?n= and ?comment= when they are ids, drops the rest. */
+export function parseTaskPageSearch(search: Record<string, unknown>): TaskPageSearch {
+  const result: TaskPageSearch = {};
+  if (typeof search.n === 'string' && UUID.test(search.n)) result.n = search.n.toLowerCase();
+  if (typeof search.comment === 'string' && UUID.test(search.comment)) {
+    result.comment = search.comment.toLowerCase();
+  }
+  return result;
+}

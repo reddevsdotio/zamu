@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { asWorkspaceSlug } from '~/lib/workspace-paths';
 import {
   homeHref,
+  inboxHref,
   isHomePath,
+  isInboxPath,
   isSettingsPath,
+  notificationSettingsHref,
   projectHref,
   projectKeyFromPath,
   projectPageFromLocation,
@@ -21,6 +24,15 @@ describe('workspace pages', () => {
     expect(isHomePath('/w/acme/p/PAY')).toBe(false);
     expect(isSettingsPath('/w/acme/settings/members')).toBe(true);
     expect(isSettingsPath('/w/acme/p/PAY/settings')).toBe(false);
+  });
+
+  it('links the Inbox and its settings, and tells the Inbox apart (M9)', () => {
+    expect(inboxHref(asWorkspaceSlug('acme'))).toBe('/w/acme/inbox');
+    expect(notificationSettingsHref(asWorkspaceSlug('acme'))).toBe('/w/acme/settings/notifications');
+    expect(isInboxPath('/w/acme/inbox')).toBe(true);
+    expect(isInboxPath('/w/acme/inbox/')).toBe(true);
+    expect(isInboxPath('/w/acme/p/INBOX')).toBe(false);
+    expect(isHomePath('/w/acme/inbox')).toBe(false);
   });
 
   it('reads the project and view of a list or board link', () => {

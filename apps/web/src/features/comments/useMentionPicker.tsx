@@ -32,7 +32,8 @@ export type ComposerTextAreaAttributes = Pick<
   'aria-activedescendant' | 'aria-controls' | 'aria-expanded' | 'aria-autocomplete' | 'role'
 >;
 
-export const MENTION_FOOTER = 'No notifications yet. A mention links to the member.';
+/** M9: under the picker's list. */
+export const MENTION_FOOTER = 'Mentioned members get a notification.';
 
 export interface MentionCandidate extends PickerItem {
   name: string;
@@ -185,6 +186,7 @@ export function useMentionPicker({
       onActiveChange={setActiveId}
       onSelect={insert}
       emptyText="No member matches"
+      footer={MENTION_FOOTER}
       className={overlayClassName}
     />
   ) : null;

@@ -24,7 +24,18 @@ import {
 } from '~/features/tasks/mirror';
 import { meQuery, timelineQuery } from '~/features/tasks/queries';
 import { useApi } from '~/lib/workspace';
-import { Avatar, Banner, Button, cn, NoteItem, Popover, Skeleton, SourceTag } from '~/ui';
+import {
+  Avatar,
+  Banner,
+  Button,
+  cn,
+  commentHitClass,
+  MentionedPill,
+  NoteItem,
+  Popover,
+  Skeleton,
+  SourceTag,
+} from '~/ui';
 import { CommentBox } from './CommentBox';
 import { CommentMarkdown } from './CommentMarkdown';
 import { type CauseContext, describeCause, HOST_MARKS, mergedEntryOf, systemName, systemOf } from './causes';
@@ -38,7 +49,12 @@ import { useDeleteComment, useUpdateComment } from './queries';
 // Authors edit their comments in place and delete them after a confirmation; deleted comments leave a
 // dashed line. Times render after hydration. Entries a Backlog.md refresh wrote read "… in the file" with
 // the commit; a mirrored task also shows the project's import and the detach. M7: entries without an
-// actor name the git host or Zamu with a square mark, and say why after a dot (causes.ts).
+// actor name the git host or Zamu with a square mark, and say why after a dot (causes.ts). M9: a task
+// opened from a mention in the Inbox (?comment=) shows that comment or note, scrolls to it, rings it for
+// three seconds and marks it "You were mentioned".
+
+/** How long a comment landed on from the Inbox keeps its ring. */
+export const LANDING_HIT_MS = 3_000;
 
 /** The filter stays as set while moving between tasks. */
 let filterChoice: TimelineFilter = 'all';
@@ -69,6 +85,8 @@ export interface TaskTimelineProps {
   enabled?: boolean;
   /** Comment to bring into view, such as the one just sent. */
   revealId?: string | null;
+  /** M9: the comment or note a mention in the Inbox points at: shown, scrolled to and marked. */
+  landOn?: string | null;
   /** Project-level Backlog.md entries (import, detach) of a task that came from Backlog.md. */
   projectHistory?: readonly ProjectActivity[];
   /** Project name for the detach line. */
@@ -121,6 +139,7 @@ export function TaskTimeline({
   members,
   enabled = true,
   revealId,
+  landOn,
   projectHistory,
   projectName = '',
   branch,
@@ -165,6 +184,32 @@ export function TaskTimeline({
     if (!revealId || !revealReady) return;
     document.getElementById(commentDomId(revealId))?.scrollIntoView?.({ block: 'nearest' });
   }, [revealId, revealReady]);
+
+  // M9: land on the comment a mention pointed at, once its entry is on screen: the filter and the fold
+  // give way first.
+  const [landed, setLanded] = useState<string | null>(null);
+  const [hit, setHit] = useState(false);
+  const landingIn = landOn != null && items?.some((item) => item.id === landOn) === true;
+  const landingShown = landOn != null && shown?.some((item) => item.id === landOn) === true;
+  useEffect(() => {
+    if (!landOn || !landingIn || landed === landOn) return;
+    if (!filtered?.some((item) => item.id === landOn)) {
+      setFilterState('all');
+      return;
+    }
+    if (!landingShown) {
+      setShowAll(true);
+      return;
+    }
+    setLanded(landOn);
+    setHit(true);
+    document.getElementById(commentDomId(landOn))?.scrollIntoView?.({ block: 'center' });
+  }, [landOn, landingIn, landingShown, landed, filtered]);
+  useEffect(() => {
+    if (!hit) return;
+    const timer = setTimeout(() => setHit(false), LANDING_HIT_MS);
+    return () => clearTimeout(timer);
+  }, [hit]);
 
   return (
     <section aria-label="Activity" className={cn('flex flex-col', className)}>
@@ -216,6 +261,7 @@ export function TaskTimeline({
                       members={members}
                       time={time}
                       sourceVisibility={sourceVisibility}
+                      landing={item.id === landed ? { hit } : null}
                     />
                   ) : (
                     <TimelineComment
@@ -224,6 +270,7 @@ export function TaskTimeline({
                       members={members}
                       isOwn={meId != null && item.author.id === meId}
                       time={time}
+                      landing={item.id === landed ? { hit } : null}
                     />
                   )}
                 </li>
@@ -500,16 +547,21 @@ function ProjectLine({
 // ---------------------------------------------------------------------------
 
 /** A work note (frame 013): quiet, with the "Note" tag and, from the CLI, the machine and branch. */
+/** M9: the entry landed on from the Inbox; `hit` while its ring shows. */
+type Landing = { hit: boolean } | null;
+
 function TimelineNote({
   note,
   members,
   time,
   sourceVisibility,
+  landing = null,
 }: {
   note: CommentEntity & { kind: 'note' };
   members: readonly Member[];
   time: (value: string) => string;
   sourceVisibility: 'hover' | 'always';
+  landing?: Landing;
 }) {
   if (note.body == null || note.deletedAt) {
     const at = note.deletedAt ?? note.createdAt;
@@ -519,7 +571,7 @@ function TimelineNote({
       </p>
     );
   }
-  return (
+  const item = (
     <NoteItem
       author={note.author}
       onBehalfOf={note.onBehalfOf ? firstName(note.onBehalfOf.name) : null}
@@ -529,6 +581,16 @@ function TimelineNote({
     >
       <CommentMarkdown source={note.body} mentions={note.mentions} members={members} className="text-fg-2" />
     </NoteItem>
+  );
+  if (!landing) return item;
+  return (
+    <div
+      data-landed={landing.hit ? 'hit' : ''}
+      className={cn('-mx-2.5 flex flex-col gap-1.5 rounded-md px-2.5 py-2', commentHitClass(landing.hit))}
+    >
+      <MentionedPill className="self-start" />
+      {item}
+    </div>
   );
 }
 
@@ -542,12 +604,14 @@ function TimelineComment({
   members,
   isOwn,
   time,
+  landing = null,
 }: {
   comment: CommentEntity & { kind: 'comment' };
   taskKey: string;
   members: readonly Member[];
   isOwn: boolean;
   time: (value: string) => string;
+  landing?: Landing;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const update = useUpdateComment(taskKey);
@@ -610,10 +674,17 @@ function TimelineComment({
       <article
         aria-label={`Comment by ${comment.author.name}`}
         data-agent={isAgent || undefined}
+        data-landed={landing ? (landing.hit ? 'hit' : '') : undefined}
         className={cn(
           'group flex min-w-0 flex-col gap-1.5 rounded-md bg-surface px-3.25 py-2.75',
-          // Agent comments carry a side rule in --fg-3 (Task.dc.html .cmt.agent).
-          isAgent ? 'shadow-[var(--shadow-card),inset_2px_0_0_var(--fg-3)]' : 'shadow-card',
+          // Agent comments carry a side rule in --fg-3 (Task.dc.html .cmt.agent). While landed on from
+          // the Inbox, the ring's shadow replaces both.
+          landing?.hit
+            ? null
+            : isAgent
+              ? 'shadow-[var(--shadow-card),inset_2px_0_0_var(--fg-3)]'
+              : 'shadow-card',
+          landing && commentHitClass(landing.hit),
         )}
       >
         <header className="flex min-w-0 items-center gap-2 text-sm text-fg-3">
@@ -624,6 +695,7 @@ function TimelineComment({
           ) : null}
           {comment.editedAt ? <span className="text-xs">· edited</span> : null}
           <span className="flex-1" />
+          {landing ? <MentionedPill /> : null}
           {isOwn ? (
             <span className="flex items-center gap-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
               <AriaButton onPress={() => setDraft(body)} className={commentAction}>

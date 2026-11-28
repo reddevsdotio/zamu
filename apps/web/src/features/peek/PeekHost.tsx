@@ -51,7 +51,7 @@ import {
   useHotkeys,
   type WorkAuthor,
 } from '~/ui';
-import { closePeek, movePeek, type PeekRequest, usePeek } from './store';
+import { closePeek, movePeek, type PeekNotification, type PeekRequest, usePeek } from './store';
 
 // The peek (frames 067–070, notes.md call 4): a task's essentials at the right of the list, board or
 // Home, without a scrim, so the view behind stays usable. Header with the key, the Backlog.md badge,
@@ -63,6 +63,9 @@ import { closePeek, movePeek, type PeekRequest, usePeek } from './store';
 // the reason under the chips, and the Archived tag in the header of an archived task. ⇧P opens the task
 // view's paste field (PullRequestsSection) under the chips; a project without a repository, or an
 // archived task, gets the task view's toast instead.
+// M9 (frames 016, 019): opened from the Inbox, the header says "From your Inbox", U marks the
+// notification read or unread (the footer says which), and Enter opens the task with ?n= (and &comment=
+// for a mention), the same address as the Inbox row.
 // Mounted once in the shell; the views open it through features/peek/store.ts.
 
 export function PeekHost() {
@@ -90,6 +93,13 @@ function isInOverlay(target: EventTarget | null): boolean {
     target instanceof Element &&
     target.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]') != null
   );
+}
+
+/** The task view's search when the peek came from the Inbox: ?n=<id>, plus &comment=<id> for a mention. */
+function notificationSearch(notification: PeekNotification): { n: string; comment?: string } {
+  return notification.commentId
+    ? { n: notification.id, comment: notification.commentId }
+    : { n: notification.id };
 }
 
 function usePeekKeys(request: PeekRequest, panel: RefObject<HTMLElement | null>, open: () => void) {
@@ -126,6 +136,12 @@ function usePeekKeys(request: PeekRequest, panel: RefObject<HTMLElement | null>,
         openTask();
         return;
       }
+      if ((key === 'u' || key === 'U') && !event.shiftKey && current.notification) {
+        event.preventDefault();
+        event.stopPropagation();
+        current.notification.toggleRead();
+        return;
+      }
       if (key === ' ' && inPanel && !isControl(target)) {
         event.preventDefault();
         event.stopPropagation();
@@ -158,7 +174,9 @@ function Peek({ request }: { request: PeekRequest }) {
   const panel = useRef<HTMLElement>(null);
   const result = useQuery(taskQuery(api, request.key));
   const task = result.data;
+  const notification = request.notification;
   const open = () => {
+    notification?.onOpen?.();
     rememberTaskNavigation(
       workspaceId,
       { keys: request.keys, from: request.from, returnTo: `${location.pathname}${location.searchStr ?? ''}` },
@@ -168,6 +186,7 @@ function Peek({ request }: { request: PeekRequest }) {
     void router.navigate({
       to: '/w/$workspace/p/$projectKey/$taskKey',
       params: { workspace, projectKey: task?.project.key ?? projectOfKey(request.key), taskKey: request.key },
+      ...(notification ? { search: notificationSearch(notification) } : {}),
     });
   };
   usePeekKeys(request, panel, open);
@@ -186,6 +205,14 @@ function Peek({ request }: { request: PeekRequest }) {
         {task?.backlog ? <TaskFileBadge task={task} /> : null}
         {task?.archivedAt ? <ArchivedTag /> : null}
         <span className="flex-1" />
+        {notification ? (
+          <span
+            data-part="from-inbox"
+            className="inline-flex h-6 shrink-0 items-center rounded-pill bg-bg-lane px-2.25 text-xs font-medium whitespace-nowrap text-fg-2"
+          >
+            From your Inbox
+          </span>
+        ) : null}
         <Button variant="secondary" size="sm" kbd="↵" onPress={open} aria-keyshortcuts="Enter">
           Open
         </Button>
@@ -217,6 +244,9 @@ function Peek({ request }: { request: PeekRequest }) {
         <KeyHint keys="Space">close</KeyHint>
         <KeyHint keys="↵">open</KeyHint>
         <KeyHint keys={['J', 'K']}>next, previous</KeyHint>
+        {notification ? (
+          <KeyHint keys="U">{notification.unread ? 'mark read' : 'mark unread'}</KeyHint>
+        ) : null}
         <span className="flex-1" />
         {isMirrored && task ? (
           <span title={`Read-only: ${task.project.name} mirrors Backlog.md`} className="min-w-0 truncate">
