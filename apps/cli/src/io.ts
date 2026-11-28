@@ -1,6 +1,7 @@
 // Everything the CLI touches outside itself, so tests can run commands in-process: output streams,
-// stdin, environment, terminal facts and the fetch used to reach the server.
+// stdin, environment, terminal facts, the fetch used to reach the server and the opener zamu open uses.
 import { homedir } from 'node:os';
+import { systemOpenUrl } from './opener';
 
 export type FetchLike = (request: Request) => Promise<Response>;
 
@@ -24,6 +25,11 @@ export interface CliIo {
   sleep?: (ms: number) => Promise<void>;
   /** Current time in milliseconds. Default: Date.now. */
   now?: () => number;
+  /**
+   * Opens an address in the desktop app (zamu://) or the browser (zamu open). Default: the
+   * operating system's opener (opener.ts). Tests pass a fake that records the address.
+   */
+  openUrl?: (url: string) => Promise<void>;
 }
 
 async function readAll(stream: NodeJS.ReadableStream): Promise<string> {
@@ -41,6 +47,7 @@ export function processIo(): CliIo {
     homeDir: homedir(),
     cwd: process.cwd(),
     isTTY: process.stdout.isTTY === true,
+    openUrl: (url) => systemOpenUrl(url),
     ...(process.stdout.isTTY && process.stdout.columns ? { columns: process.stdout.columns } : {}),
   };
 }

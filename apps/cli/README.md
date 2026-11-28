@@ -210,6 +210,8 @@ Each group of commands has a section:
 | [Pull requests, archive and check-again days](#pull-requests-archive-and-check-again-days) | `zamu pr`, `zamu tasks archive`, `restore`          |
 | [Comments](#comments)                                                                      | `zamu comments`                                     |
 | [Dashboard](#dashboard)                                                                    | `zamu dashboard`                                    |
+| [Inbox](#inbox)                                                                            | `zamu inbox`, `zamu inbox read`                     |
+| [Open a task](#open-a-task)                                                                | `zamu open`                                         |
 | [Projects](#projects)                                                                      | `zamu projects`                                     |
 | [Backlog.md mirrors](#backlogmd-mirrors)                                                   | `zamu backlog status`, `refresh`                    |
 | [Backlog.md export](#backlogmd-export)                                                     | `zamu backlog export`                               |
@@ -696,6 +698,70 @@ Deadlines · 2
 
 The projects table and the agents follow.
 
+### Inbox
+
+`zamu inbox` lists your notifications in the workspace, newest first. Without `--all` it lists only the
+unread ones.
+
+```sh
+zamu inbox                                        # unread, 50 per page
+zamu inbox --all --limit 20                       # read ones too, 20 per page (1 to 100)
+zamu inbox --cursor <cursor>                      # the next page, from the "More:" line or nextCursor
+zamu inbox read <id> <id>                         # mark these read
+zamu inbox read --all                             # mark every unread notification read
+zamu inbox --json                                 # { schema: 'zamu.v1.inbox', data: InboxPage }
+```
+
+A notification is one of these:
+
+| What                     | When                                                                |
+| ------------------------ | ------------------------------------------------------------------- |
+| `mentioned you`          | A comment, or a work note (`mentioned you in a note`), mentions you |
+| `assigned you`           | Someone assigned you the task                                       |
+| `needs your review`      | The task moved to In review and waits on you                        |
+| `finished: In review`    | An agent acting for you moved the task to In review, or to Done     |
+| `check again 2026-12-03` | The task's check-again day has come (sent at 7:00, server time)     |
+| `due 2026-12-03`         | The task is due that day (sent at 7:00, server time)                |
+
+Agents get mentions and assignments only. Each line has the task key, what happened, who did it ("claude-dev
+for Ana Ruiz" when an agent acted), how long ago, a short excerpt and the notification's id. The excerpt is
+the comment, the agent's first summary line, the check-again reason or the request that moved the task;
+otherwise the task title. The web Inbox folds several notifications from one person on one task into one
+row; here each has its own line. With `--all`, a dot marks the unread ones. The last line gives the unread
+count.
+
+`zamu inbox read` marks the notifications you name read. Ids that are read already, or that aren't yours in
+this workspace, are skipped. `zamu inbox read --all` marks every notification that was unread when the
+command started; one that arrives meanwhile stays unread. Both print how many changed.
+
+```text
+$ zamu inbox
+KEY      WHAT           WHO         WHEN     TEXT                                          ID
+PAY-142  mentioned you  Tomás Berg  20m ago  Can you check the retry limit before we ship?  0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4d01
+1 unread. Mark what you handled read: zamu inbox read ID..., or zamu inbox read --all.
+```
+
+### Open a task
+
+`zamu open` opens a task's page in Zamu for desktop when it is installed, else in the browser.
+
+```sh
+zamu open PAY-142                                 # the desktop app, or the browser
+zamu open PAY-142 --browser                       # the browser, even with the desktop app
+zamu open PAY-142 --print                         # print the web address, open nothing
+zamu open PAY-142 --json                          # { schema: 'zamu.v1.open', data: { url, opened } }
+```
+
+zamu reads the task first, so an unknown key fails with exit code 3 before anything opens. The address uses
+the server and workspace of the login in use and the task's own project:
+`https://zamu.example.com/w/<workspace>/p/PAY/PAY-142`.
+
+The desktop app writes `$XDG_STATE_HOME/zamu/desktop.json` (`~/.local/state/zamu/desktop.json`, on macOS and
+Windows too) each time it starts. When that file is there, zamu opens the `zamu://` link instead, such as
+`zamu://zamu.example.com/w/<workspace>/p/PAY/PAY-142`. zamu runs `open` on macOS, `start` through `cmd` on
+Windows and `xdg-open` on Linux, without a shell. `opened` in the JSON result is `app`, `browser` or
+`printed`.
+
 ### Projects
 
 ```sh
@@ -900,6 +966,9 @@ Every command takes `--json` and prints one versioned result:
 | `zamu whoami`            | `zamu.v1.whoami`            |
 | `zamu workspaces`        | `zamu.v1.workspaces`        |
 | `zamu dashboard`         | `zamu.v1.dashboard`         |
+| `zamu inbox`             | `zamu.v1.inbox`             |
+| `zamu inbox read`        | `zamu.v1.inbox.read`        |
+| `zamu open`              | `zamu.v1.open`              |
 | `zamu projects list`     | `zamu.v1.projects.list`     |
 | `zamu projects show`     | `zamu.v1.projects.show`     |
 | `zamu projects delete`   | `zamu.v1.projects.delete`   |
@@ -1007,6 +1076,13 @@ The other schemas:
 - `zamu.v1.gate-result` is `{ "result", "wave" }`.
 - From zamu 0.12.0, milestones carry `planUrl` and `waves`, the summary: `count`, `current`, `currentState`
   and `allPassed`.
+- `zamu.v1.inbox` is `{ "items", "nextCursor", "unread" }`. Each item has `id`, `kind`, `createdAt`,
+  `readAt` (null while unread), `groupId`, `task` (`key`, `projectKey`, `title`, `status`, `archived`),
+  `actor`, `onBehalfOf` and the fields its kind sets: `statusTo`, `cause`, `onDate`, `excerpt`,
+  `commentId`, `commentKind`, `commentDeleted`, `summaryFirstLine` and `checkAgainReason`. Rows with the same
+  `groupId` are one group in the web Inbox. `unread` counts every unread notification, whatever the page.
+- `zamu.v1.inbox.read` is `{ "marked": 2, "ids": ["...", "..."] }`, the notifications that changed.
+- `zamu.v1.open` is `{ "url": "zamu://zamu.example.com/w/acme/p/PAY/PAY-142", "opened": "app" }`.
 - `zamu tasks update` with `--append-notes` alone prints `zamu.v1.notes.add`, the note. With other flags it
   prints `zamu.v1.tasks.update`.
 

@@ -29,6 +29,9 @@ Basics:
                                                 project applies here
   zamu tasks list --mine --status todo,in_progress
   zamu tasks show KEY                           the task, its work record and its history
+  zamu inbox                                    unread notifications: mentions of you, tasks
+                                                assigned to you; zamu inbox read ID marks one read
+  zamu open KEY                                 the task's page, in the desktop app or the browser
   Add --json to any command for versioned output (zamu.v1.*).
 
 Credentials: ZAMU_KEY (with ZAMU_URL), or the logins zamu login stores, one per workspace. In a clone
@@ -83,6 +86,9 @@ makes a subtask, and --blocked-by KEY records that it waits on another task.
 `;
 
 const WORKING = `# Working on a task
+
+Check zamu inbox when you start and after each step: a person may have mentioned you, or assigned
+you a task. Mark what you handled read: zamu inbox read ID. Leave the rest unread.
 
 1. Check the task's wave before you start. zamu tasks show KEY names its milestone and wave, and
    zamu milestones show <milestone> lists the waves and what each gate checks. A task in a locked

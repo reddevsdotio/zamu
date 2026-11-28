@@ -9,11 +9,13 @@ import { backlogExport } from './commands/backlog-export';
 import { addComment, deleteComment, editComment, listComments } from './commands/comments';
 import { createCycle, currentCycle, endCycle, listCycles } from './commands/cycles';
 import { showDashboard } from './commands/dashboard';
+import { readInbox, showInbox } from './commands/inbox';
 import { instructions } from './commands/instructions';
 import { createLabel, deleteLabel, listLabels, updateLabel } from './commands/labels';
 import { link } from './commands/link';
 import { createMilestone, listMilestones, showMilestone, updateMilestone } from './commands/milestones';
 import { addNote } from './commands/notes';
+import { openTask } from './commands/open';
 import { linkPullRequest, unlinkPullRequest } from './commands/pr';
 import { deleteProject, listProjects, showProject } from './commands/projects';
 import { dropQueueEntry, showQueue } from './commands/queue';
@@ -115,6 +117,10 @@ merge into the default branch moves them to Done when the project closes on merg
 Archive: archived tasks are left out of lists and refuse every write until zamu tasks restore. A task
 can wait until a day: zamu tasks update KEY --check-again YYYY-MM-DD --reason "...".
 
+Inbox: zamu inbox lists your unread notifications in the workspace (mentions, assignments, reviews
+that wait on you, agents finishing work for you, check-again days and due dates); zamu inbox read
+marks them read. zamu open KEY opens a task in the desktop app when it is installed, else the browser.
+
 Waves: a milestone's tasks can run in waves, each with a gate. A wave stays locked until every gate
 before it has passed: agents can't start its tasks, people get a warning. zamu milestones show lists
 the waves, their gates and tasks, and what comes next; zamu waves records gate results.
@@ -205,6 +211,41 @@ the write waits in the offline queue).`,
       )
       .option('--everyone', 'the whole workspace instead of your tasks, your agents and mentions of you'),
   ).action((options: { everyone?: boolean }) => showDashboard(context, options));
+
+  const inbox = program
+    .command('inbox')
+    .description(
+      'list your unread notifications in this workspace, newest first (--all: read ones too): mentions, ' +
+        'assignments, reviews, agents finishing work for you, check-again days and due dates',
+    )
+    .option('--all', 'read notifications too (default: only unread)')
+    .option('--limit <n>', 'notifications per page, 1 to 100 (default 50)')
+    .option('--cursor <cursor>', 'next page, from the previous result');
+  leaf(inbox).action((options: { all?: boolean; limit?: string; cursor?: string }) =>
+    showInbox(context, options),
+  );
+  // In `zamu inbox read --all`, commander hands --all to inbox, which has one too: read takes it from there.
+  leaf(
+    inbox
+      .command('read')
+      .description('mark notifications read, by id or every unread one with --all')
+      .argument('[ID...]', 'notification id from zamu inbox')
+      .option('--all', 'every unread notification there is now'),
+  ).action((ids: string[], options: { all?: boolean }) =>
+    readInbox(context, ids, { all: options.all ?? inbox.opts<{ all?: boolean }>().all }),
+  );
+
+  leaf(
+    program
+      .command('open')
+      .description("open a task's page: in the desktop app when it is installed, else in the browser")
+      .argument('<TASK-KEY>', TASK_KEY_HELP)
+      .option('--browser', 'open it in the browser even when the desktop app is installed')
+      .option('--print', 'only print the web address; open nothing')
+      .option('--project <KEY>', TASK_PROJECT_HELP),
+  ).action((key: string, options: { browser?: boolean; print?: boolean; project?: string }) =>
+    openTask(context, key, options),
+  );
 
   const projects = program.command('projects').description('list, show and delete projects');
   leaf(projects.command('list').description('list projects with open task counts')).action(() =>
