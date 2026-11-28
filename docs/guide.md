@@ -6,6 +6,9 @@ them, from your workspace and Home down to a single task, and says what you can 
 Every key is in [keyboard.md](keyboard.md). On Windows and Linux, press Ctrl where this page shows ⌘. AI
 coding agents work through the `zamu` CLI instead, and [agents.md](agents.md) is their page.
 
+[Zamu for desktop](desktop.md) shows the same pages in its own window, with OS notifications for your Inbox.
+Everything on this page works there too.
+
 ## Workspaces
 
 A **workspace** holds projects, their tasks, members, agents and API keys. An **agent** is an AI coding
@@ -87,7 +90,8 @@ The sidebar on the left is how you move around the workspace. From top to bottom
 4. [Inbox](#inbox), with the number of unread notifications.
 5. Your projects, by name, each with its number of open tasks.
 6. Workspace settings, which opens [General](#workspace-settings).
-7. Your menu, with the theme (System, Light or Dark), My API keys, Keyboard shortcuts and Sign out.
+7. Your menu, with the theme (System, Light or Dark), My API keys, Keyboard shortcuts and Sign out. In
+   [Zamu for desktop](desktop.md) it also lists the app's servers, Add a server… and App settings.
 
 The current project expands to List, Board, Milestones, Cycles and Settings. Milestones and Cycles show only
 when the project uses them. A **milestone** is a goal with an optional target date. A **cycle** is a
@@ -236,13 +240,15 @@ Agents have no switches. They read their notifications, mentions and assignments
 
 ### Open in desktop app
 
-Open in desktop app opens the task in Zamu for desktop. It is in the task's menu and the palette, and
-Shift+O does the same in the task view. The page can't tell whether the app is installed, so when
-nothing has opened after 2 seconds, a toast offers the download.
+Open in desktop app opens the task in [Zamu for desktop](desktop.md). It is in the task's menu and the
+palette, and Shift+O does the same in the task view. The page can't tell whether the app is installed, so
+when nothing has opened after 2 seconds, a toast offers the download.
 
-Settings > You > Notifications links to the download too. The desktop app is not part of 0.13.0; until it is
-released, nothing opens and the toast shows. From the terminal, `zamu open PAY-142` opens a task in the app
-when it is installed, else in the browser.
+Settings > You > Notifications links to the download too. From the terminal, `zamu open PAY-142` opens a
+task in the app when it is installed, else in the browser.
+
+Inside the desktop app, Open in desktop app and Shift+O are gone: the task is already there. Settings > You >
+Notifications then links to App settings, where the app's own notifications have their switch.
 
 ## List and board
 

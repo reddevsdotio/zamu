@@ -1,7 +1,8 @@
 # Keyboard shortcuts
 
 Most of the app works from the keyboard. This page lists every key for people who use the web app, grouped
-by where the key works. [guide.md](guide.md) explains the screens the keys act on.
+by where the key works. The [desktop app](#desktop-app) adds four of its own. [guide.md](guide.md) explains
+the screens the keys act on.
 
 Press ? on any page to see the list in the app, or open it from your menu at the bottom of the sidebar. On
 Windows and Linux, ⌘ is Ctrl.
@@ -41,6 +42,21 @@ After that, Esc goes back.
 | ?        | Keyboard shortcuts               |
 
 Outside a project, G then L, B, M and Y open the last project you visited.
+
+## Desktop app
+
+These keys work in [Zamu for desktop](desktop.md), on every page, and the list (?) shows them there. On
+Windows and Linux, press Ctrl instead of ⌘.
+
+| Key      | Action                            |
+| -------- | --------------------------------- |
+| ⌘1 to ⌘9 | Switch to saved server 1 to 9     |
+| ⌘,       | App settings                      |
+| ⌘W       | Close the window and keep running |
+| ⌘Q       | Quit                              |
+
+Every other key on this page works in the app as in the browser, except Shift+O, which has nothing to open
+there.
 
 ## Inbox
 
@@ -114,8 +130,8 @@ mirrored ones.
 
 The check-again day says when to look at a task again. See [guide.md](guide.md#check-again).
 
-Shift+O tries to open the task in Zamu for desktop. When nothing opens, a toast offers the download. See
-[guide.md](guide.md#open-in-desktop-app).
+Shift+O tries to open the task in Zamu for desktop. When nothing opens, a toast offers the download. Inside
+the desktop app, Shift+O does nothing. See [guide.md](guide.md#open-in-desktop-app).
 
 ## Task view
 
