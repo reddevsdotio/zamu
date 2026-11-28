@@ -31,6 +31,7 @@ After that, Esc goes back.
 | C        | New task in the current project  |
 | /        | Search the current view          |
 | G then H | Go to Home                       |
+| G then I | Go to the Inbox                  |
 | G then P | Jump to a project (the palette)  |
 | G then L | The current project's list       |
 | G then B | The current project's board      |
@@ -40,6 +41,26 @@ After that, Esc goes back.
 | ?        | Keyboard shortcuts               |
 
 Outside a project, G then L, B, M and Y open the last project you visited.
+
+## Inbox
+
+These keys work on the Inbox page (G then I). See [guide.md](guide.md#inbox).
+
+| Key            | Action                                                                     |
+| -------------- | -------------------------------------------------------------------------- |
+| J / K or ↓ / ↑ | Next or previous row                                                       |
+| → / ←          | On a grouped row: open or close the group                                  |
+| Enter          | Open the task, and mark the notification read                              |
+| Space          | Peek at the task. Space or Esc closes it                                   |
+| U              | Mark the focused row read, or unread again, also while its peek is open    |
+| Shift+U        | Mark all read                                                              |
+| ⌘Z             | Undo mark all read, while the toast shows                                  |
+| V              | Switch between Unread and All                                              |
+| Esc            | In a task opened from the Inbox: back to the Inbox, on the same row        |
+| S, P, A, ...   | The keys of [a selected task](#a-selected-or-open-task), on the row's task |
+
+Shift+U marks only what was there when the page loaded. A notification that arrives after that stays unread.
+On the Inbox, V switches the tabs, since the Inbox has no board.
 
 ## Lists, boards and Home
 
@@ -84,6 +105,7 @@ mirrored ones.
 | Shift+P | Link a pull request (one task, in the task view and the peek) |
 | Shift+E | Archive, or restore an archived task                          |
 | Shift+W | Set the check-again day                                       |
+| Shift+O | In the task view: open the task in the desktop app            |
 | M       | Comment                                                       |
 | ⌘C      | Copy the task key (or keys)                                   |
 | ⌘⇧C     | Copy the link                                                 |
@@ -91,6 +113,9 @@ mirrored ones.
 ⌘C copies the key only when no text is highlighted. With text highlighted, it copies the text as usual.
 
 The check-again day says when to look at a task again. See [guide.md](guide.md#check-again).
+
+Shift+O tries to open the task in Zamu for desktop. When nothing opens, a toast offers the download. See
+[guide.md](guide.md#open-in-desktop-app).
 
 ## Task view
 
@@ -182,6 +207,13 @@ way you do it: the status picker (S), the board, the palette or the task view.
 In quick create (C), I assigns the task to you, Shift+M opens the milestone and Shift+C the cycle.
 
 ## Changes by release
+
+### 0.13.0
+
+- G then I opens the Inbox. On the Inbox, U marks the focused row read or unread, Shift+U marks all read with
+  Undo (⌘Z), and V switches between Unread and All.
+- Shift+O opens the task in the desktop app from the task view. It sits next to the other Shift keys of a
+  task and had no meaning before.
 
 ### 0.12.0
 

@@ -73,13 +73,15 @@ and the `zamu.v1.*` shapes of the CLI's `--json` output. Everything else imports
 
 `packages/core` holds the services: workspaces, projects, tasks and their work record, comments and notes,
 milestones and their waves and gates, cycles, labels, Home, members, keys, git connections, Backlog.md,
-repository links and pull requests, and the archive.
+repository links and pull requests, the archive, and notifications.
 - Each service takes a context (database, clock, time zone, git settings, job queue), the actor and a parsed
   input.
 - `authz.ts` decides who may do what, and every service calls it first.
 - `criteria.ts` applies the operations on criteria and done items. It also holds the finishing rule: an
   agent can't move a task to In review or Done while an item is open.
 - `waves.ts` holds the waves, the gate results and the lock rule (see [Waves and gates](#waves-and-gates)).
+- `notifications.ts` writes every notification, reads the Inbox and stores the switches (see
+  [Notifications](#notifications)).
 
 `packages/db` holds the Drizzle schema, the SQL migrations that drizzle-kit generates, and a test helper.
 The helper creates a throwaway database and applies every migration to it.
@@ -169,6 +171,22 @@ The schema is in `packages/db/src/schema/waves.ts`. `task.wave_id` is in `app.ts
 | A task's wave changes   | Activity rows with a `wave` change that stores the wave's number and name  |
 
 There is no unique index on `position`, so a reorder rewrites the numbers in one statement.
+
+### Where notifications live
+
+The schema is in `packages/db/src/schema/notifications.ts`.
+
+| Data                         | Where                                                                                   |
+| ---------------------------- | --------------------------------------------------------------------------------------- |
+| A notification               | `notification`: one row per recipient and event, with `kind`, task, actor and `read_at` |
+| The comment of a mention     | `notification.comment_id`, set to null when the comment row goes                        |
+| Why the system made a change | `notification.cause`: the request URL of a git move to In review                        |
+| The day of a dated one       | `notification.on_date`, for `check_again` and `due`                                     |
+| Kinds a person switched off  | `notification_setting`, one row per user and kind that is off; no row means on          |
+| One dated notification a day | A partial unique index on recipient, task, kind and `on_date`                           |
+
+Grouping has no column. "review-bot mentioned you 3 times" is a read-time rule in `listInbox`: rows for the
+same recipient, task, actor and kind within 30 minutes of the group's first share a `groupId`.
 
 ## How data moves
 
@@ -260,16 +278,18 @@ local queue (`$XDG_STATE_HOME/zamu/queue.json`, under a lock file). It sends the
 
 Core declares the jobs in `packages/core/src/jobs.ts`, and their handlers in `job-handlers.ts`:
 
-| Job                  | Runs                            | What it does                                                  |
-| -------------------- | ------------------------------- | ------------------------------------------------------------- |
-| `invitations.expire` | daily, 03:00 UTC                | marks expired invitations                                     |
-| `cycles.end-due`     | hourly                          | ends overdue cycles in `APP_TIME_ZONE`, moves open tasks on   |
-| `backlog.poll`       | hourly                          | queues a refresh for each Backlog.md mirror                   |
-| `backlog.refresh`    | on demand                       | reads one mirror and applies the difference                   |
-| `repository.event`   | on demand                       | applies one request event a webhook delivered                 |
-| `repository.poll`    | hourly at :45                   | queues a `repository.sync` for each project with a repository |
-| `repository.sync`    | on demand                       | reads the requests updated since the last check, applies each |
-| `tasks.archive-due`  | daily, 02:30 in `APP_TIME_ZONE` | archives closed tasks past their project's days               |
+| Job                   | Runs                            | What it does                                                  |
+| --------------------- | ------------------------------- | ------------------------------------------------------------- |
+| `invitations.expire`  | daily, 03:00 UTC                | marks expired invitations                                     |
+| `cycles.end-due`      | hourly                          | ends overdue cycles in `APP_TIME_ZONE`, moves open tasks on   |
+| `backlog.poll`        | hourly                          | queues a refresh for each Backlog.md mirror                   |
+| `backlog.refresh`     | on demand                       | reads one mirror and applies the difference                   |
+| `repository.event`    | on demand                       | applies one request event a webhook delivered                 |
+| `repository.poll`     | hourly at :45                   | queues a `repository.sync` for each project with a repository |
+| `repository.sync`     | on demand                       | reads the requests updated since the last check, applies each |
+| `tasks.archive-due`   | daily, 02:30 in `APP_TIME_ZONE` | archives closed tasks past their project's days               |
+| `notifications.dates` | daily, 07:00 in `APP_TIME_ZONE` | writes the day's check-again and due notifications            |
+| `notifications.prune` | daily, 03:00 in `APP_TIME_ZONE` | deletes notifications older than 90 days                      |
 
 A refresh starts from setup, a push webhook, the hourly poll, Refresh now in the web app, or
 `zamu backlog refresh`.
@@ -377,6 +397,29 @@ Wave writes take row locks in a fixed order:
   row.
 - Writes that touch only waves lock the milestone row. That keeps the numbers dense when two reorders race.
 
+### Notifications
+
+`packages/core/src/notifications.ts` is the only code that writes a notification. Each write path calls it
+inside the transaction of the change that causes the notification, so a change that rolls back leaves none,
+and there is no outbox or job in between:
+- `createComment` and `updateComment` in `comments.ts` call `notifyMentions` after storing the mentions. An
+  edit passes only the members it adds.
+- `createTask`, `applyTaskPatch` (bulk changes too) and `setStatusFromSource` in `tasks.ts` call
+  `notifyTaskChange` or `notifyTaskChanges` for assignments and moves to In review or Done.
+- The `notifications.dates` job calls `sendDateNotifications`. The unique index makes a second run on the same
+  day write nothing.
+
+One SQL statement per change picks the recipients and drops the ones the rules leave out: the actor's own
+user, a recipient who is no longer a member, an agent for kinds other than `mention` and `assigned`, a kind
+the recipient switched off, and an archived task. The person a review waits on is read with the same rule as
+Home.
+
+Backlog.md refreshes (`backlog/apply.ts`) never call it: the files are the source, and a first import would
+flood every Inbox.
+
+`listInbox` and `inboxCount` filter by recipient and workspace, and by the projects of a scoped key. The mark
+functions filter the same way, so ids of someone else's notifications change nothing.
+
 ### From a mirror to Zamu as the source
 
 A mirror reads from the repository. The other direction starts with the switch. Settings > Backlog.md calls
@@ -429,7 +472,8 @@ calls the router in process. The CLI and other clients get stable REST routes an
 
 Members, invitations, agents, API keys, git connections and Backlog.md setup use TanStack Start server
 functions. They call the same core services but are not part of `/api/v1`. Product data (tasks, projects,
-planning, Home) is on `/api/v1`, where agents can reach it.
+planning, Home, the Inbox) is on `/api/v1`, where agents can reach it. A person's own preferences, the theme
+and the notification switches, sit on `PATCH /me`, which takes sessions only.
 
 ### Agents are users
 
@@ -470,6 +514,13 @@ bug can't touch a repository. Admins create the webhook themselves.
 The server refuses an agent that moves a task to In review or Done with open items, and tells it which flags
 settle them. People get a dialog that lets them move the task anyway. The rule lives in core, so the API,
 the CLI and bulk changes apply it the same way.
+
+### Notifications in the change's transaction
+
+A notification is written in the same transaction as the change, not by a job that reads the history later.
+The Inbox can't show a change that rolled back, and a change can't commit without its notifications. The
+cost is a few inserts inside each write, done in one statement. Only the dated notifications come from a job,
+since nothing changes when a day arrives.
 
 ### The wave lock binds agents only
 

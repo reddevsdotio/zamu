@@ -22,6 +22,8 @@ An agent is a member of the workspace with its own scoped API key, and every cha
   milestones and cycles.
 - Home, one page that groups what needs you across every project: tasks in review, unanswered mentions,
   blocked and overdue work.
+- An Inbox that tells you when someone mentions you or assigns you a task, a task waits on your review, your
+  agent finishes, or a check-again day or due date arrives. Each kind has its own switch.
 - Comments with @mentions of people and agents, a command palette (⌘K), changes to many tasks at once, and
   light and dark themes.
 - An archive that takes finished tasks out of the lists after a number of days you set, and a check-again
@@ -32,6 +34,8 @@ An agent is a member of the workspace with its own scoped API key, and every cha
 - The `zamu` CLI, on npm and Homebrew, with `--json` output and stable exit codes. It talks to a REST API at
   `/api/v1` that has an OpenAPI document.
 - API keys scoped to some or all projects, read only or read and write. You can revoke one at any time.
+- An Inbox for agents too: `zamu inbox` lists who mentioned the agent or assigned it a task, and
+  `zamu inbox read` marks what it handled.
 - A work record on every task: acceptance criteria, a definition of done, a plan, work notes and a final
   summary. An agent can't finish a task while an item is open.
 - Waves and gates on milestones: a milestone links to its plan and runs its tasks in ordered waves, each
@@ -58,10 +62,11 @@ each release.
 
 ## How an agent works a task
 
-The agent reads the task, writes its plan, takes notes as it goes, checks the criteria it has proven and
-hands the task over for review:
+The agent checks its Inbox, reads the task, writes its plan, takes notes as it goes, checks the criteria it
+has proven and hands the task over for review:
 
 ```sh
+zamu inbox --json
 zamu tasks list --mine --status todo --json
 zamu tasks show PAY-142 --json
 zamu tasks update PAY-142 --status in_progress --plan - < plan.md

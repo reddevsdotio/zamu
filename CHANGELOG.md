@@ -2,12 +2,52 @@
 
 ## Unreleased
 
+Notifications and the Inbox. Zamu now tells a person when something needs them: a mention, an assignment, a
+review that waits on them, their agent finishing, a check-again day or a due date. Agents get their own
+notifications through `zamu inbox`.
+
 ### Added
 
 - An official Helm chart for Kubernetes: `helm repo add reddevs https://charts.reddevs.io`, then
   `helm install zamu reddevs/zamu`. It runs migrations as a hook Job, can generate and keep the secrets, and
   can run a Postgres pod for trials. Each release updates it. See
   [docs/self-hosting.md](docs/self-hosting.md#kubernetes).
+- The Inbox (G then I), under Home in the sidebar with the unread count (99+ above 99, a dot when the
+  sidebar is collapsed). Unread and All tabs (V), rows under Today, Yesterday and Earlier, and "Load 50
+  more". Mentions from one person or agent on one task within 30 minutes fold into one row ("review-bot
+  mentioned you 3 times") that → opens. See [docs/guide.md](docs/guide.md#inbox).
+- Six kinds of notification: a mention in a comment or a work note (with its text), an assignment, a task
+  in review that waits on you (also when a pull request moves it), an agent acting for you moving a task to
+  In review or Done (with the first line of its summary), a check-again day (with its reason) and a due
+  date. The last two arrive at 7:00 server time (`APP_TIME_ZONE`), once per task and day. Nobody is
+  notified about their own change, and Backlog.md refreshes notify nobody.
+- Read state: opening a notification marks it read, U marks the focused row read or unread, and Shift+U
+  marks all read with Undo (⌘Z). Space peeks at the task: the peek says "From your Inbox", U works there
+  too, and Enter opens the task as the row does. The task keys (S, P, A and the others) act on the focused
+  row's task.
+- Opening a mention lands on the comment or note in the task view and marks it for 3 seconds, with a "Back
+  to Inbox" chip.
+- Settings > You > Notifications: a switch per kind (mentions, assignments, reviews, agents finishing, and
+  check-again and due dates), all on by default, saved as you change them.
+- "Open in desktop app" in the task menu and the palette, and Shift+O in the task view. When nothing opens
+  after 2 seconds, a toast offers the download.
+- API: `GET /inbox` (`tab`, `cursor`, `limit`), `GET /inbox/count`, `POST /inbox/read`,
+  `POST /inbox/unread` and `POST /inbox/read-all` (`before`); `notifications` on `GET /me` and
+  `PATCH /me`. A read-only key can list and count but not mark (`403 FORBIDDEN`), and a key scoped to some
+  projects sees only their notifications. See [docs/api.md](docs/api.md#inbox-0130).
+- CLI: `zamu inbox` and `zamu inbox read` list notifications and mark them read; `zamu open KEY` opens a
+  task in the desktop app or the browser; `zamu instructions working` tells agents to check their Inbox.
+  See [docs/agents.md](docs/agents.md#the-inbox).
+- Two daily jobs: `notifications.dates` at 07:00 writes the day's check-again and due notifications, and
+  `notifications.prune` at 03:00 deletes notifications older than 90 days, both in `APP_TIME_ZONE`.
+- The dev seed fills Ana's Inbox in Reddevs: eight unread notifications from today, among them review-bot's
+  three grouped mentions, and 30 read ones from the last two weeks. review-bot is a new agent acting for
+  Tomás.
+
+### Changed
+
+- Mentions now notify the people and agents they name. Editing a comment notifies only the members the edit
+  adds, and the mention picker says "Mentioned members get a notification."
 
 ## 0.12.0
 
