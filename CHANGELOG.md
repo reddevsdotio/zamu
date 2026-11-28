@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.13.0
 
 Notifications and the Inbox. Zamu now tells a person when something needs them: a mention, an assignment, a
 review that waits on them, their agent finishing, a check-again day or a due date. Agents get their own
-notifications through `zamu inbox`.
+notifications through `zamu inbox`. Zamu also has an official Helm chart for Kubernetes.
 
 ### Added
 
