@@ -6,6 +6,10 @@ saveExact: true
 engineStrict: true
 
 allowBuilds:
+  electron: true
+  # electron-builder pulls it in for Squirrel.Windows, which Zamu doesn't build (NSIS only); its install
+  # script only picks a 7-Zip binary for that target.
+  electron-winstaller: false
   esbuild: true
 
 # better-auth lists framework and tooling packages as optional peers, and pnpm links an optional peer
