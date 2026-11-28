@@ -43,11 +43,13 @@ import {
   isEncryptionReady,
   listMembers,
   listMyWorkspaces,
+  markAllRead,
   newRepositoryWebhookSecret,
   putTasksInWave,
   recordActivities,
   recordGateResult,
   SlugTaken,
+  sendDateNotifications,
   todayIn,
   touchLastWorkspace,
   toWorkspaceRole,
@@ -95,6 +97,16 @@ export interface SeedOptions {
    * are recorded by the agent for the admin and by the admin. Default false.
    */
   waves?: boolean;
+  /**
+   * M9, with dashboard, when PAY and WEB are both new: the admin's Inbox as in the design's sample.
+   * The notifications the rest of the seed wrote on PAY and WEB are deleted first. Unread, from
+   * today: Tomás mentions the admin on "Retry failed payouts", the agent moves it to In review with
+   * a summary, the agent review-bot (acting for Tomás) mentions the admin three times on it within
+   * ten minutes (one grouped row), Tomás assigns "Payout report in CSV" to the admin, and the date
+   * job sends a check-again day and a due date. Read: 30 notifications over the last two weeks.
+   * Default false.
+   */
+  inbox?: boolean;
   adminName?: string;
   adminEmail?: string;
   adminPassword?: string;
@@ -160,6 +172,7 @@ export const SEED_DEFAULTS = {
   secondWorkspace: false,
   pullRequests: false,
   waves: false,
+  inbox: false,
 } satisfies Required<SeedOptions>;
 
 /** How long ago the seed's stalled agent task was last updated: past the 24-hour agent threshold. */
@@ -382,6 +395,12 @@ export async function seedDevData(ctx: CoreContext, options: SeedOptions = {}): 
     if (pay) pay.tasks += added;
   }
 
+  if (opts.inbox && member && created.has('PAY') && created.has('WEB')) {
+    const added = await seedInbox(ctx, admin, agent, { name: user.name, member });
+    const pay = createdProjects.find((p) => p.key === 'PAY');
+    if (pay) pay.tasks += added;
+  }
+
   if (opts.backlog) {
     const backlog = await seedBacklogProject(ctx, admin);
     if (backlog) createdProjects.push(backlog);
@@ -414,18 +433,22 @@ export async function seedDevData(ctx: CoreContext, options: SeedOptions = {}): 
   };
 }
 
-/** The agent named `name` in the actor's workspace, created when missing, with a new key. */
+/**
+ * The agent named `name` in the actor's workspace, created when missing (acting for
+ * `responsibleUserId`, the admin by default), with a new key.
+ */
 async function ensureAgent(
   ctx: CoreContext,
   admin: Actor,
   name: string,
+  responsibleUserId: string = admin.userId,
 ): Promise<{ agentId: string; agentKey: string; agent: Actor }> {
   let agentId: string;
   let agentKey: string;
   try {
     const created = await createAgent(ctx, admin, {
       name,
-      responsibleUserId: admin.userId,
+      responsibleUserId,
       scope: WORKSPACE_SCOPE,
       keyName: `${name} dev seed`,
     });
@@ -1387,5 +1410,293 @@ async function seedWaves(ctx: CoreContext, admin: Actor, agent: Actor): Promise<
       }
     }
   }
+  return added;
+}
+
+/** The agent that reviews for Tomás in the Inbox sample. */
+const REVIEW_BOT = 'review-bot';
+
+/** Agent tasks of the Inbox history: Tomás files them, the agent finishes them, Tomás asks the admin. */
+const INBOX_FINISHED = [
+  {
+    title: 'Log the bank reference on every payout',
+    daysAgo: 13,
+    summary: "Every payout row now stores the bank's reference, and the payout page shows it.",
+    ask: 'can you confirm finance wants the bank reference in the CSV too?',
+    reply: 'Yes, as the last column.',
+  },
+  {
+    title: 'Alert when the payout queue backs up',
+    daysAgo: 11,
+    summary: 'An alert fires when more than 200 payouts wait longer than 15 minutes.',
+    ask: 'is 200 the right threshold for the end of the month?',
+    reply: 'It is. The busiest day last quarter stayed under 150.',
+  },
+  {
+    title: 'Mask card numbers in the refund log',
+    daysAgo: 9,
+    summary: 'Refund log lines show only the last four digits of a card.',
+    ask: 'fine to drop the old unmasked lines, or do we keep them for the audit?',
+    reply: 'Drop them. The auditors only read the masked log.',
+  },
+  {
+    title: 'Handle bank holidays in payout dates',
+    daysAgo: 7,
+    summary: 'Payouts due on a bank holiday now go out the next working day.',
+    ask: 'should the holiday rule apply to every country we pay out in?',
+    reply: "Only to the countries in the bank's calendar file.",
+  },
+  {
+    title: 'Speed up the payouts list for large merchants',
+    daysAgo: 4,
+    summary: 'The payouts list loads in under 300 ms for merchants with 50,000 payouts.',
+    ask: 'can you try it with our largest merchant before I merge?',
+    reply: 'Tried it: 280 ms on the first page.',
+  },
+  {
+    title: 'Add the payout ID to webhook payloads',
+    daysAgo: 2,
+    summary: 'Every payout webhook now carries payout_id next to the transfer ID.',
+    ask: 'do we tell merchants about the new field in the changelog?',
+    reply: "Yes, I'll add it to Friday's notes.",
+  },
+];
+
+/** Tasks Tomás assigned to the admin in the Inbox history; `due` ones were due the next day. */
+const INBOX_ASSIGNED = [
+  { title: "Answer the bank's questions about refund volumes", daysAgo: 13 },
+  { title: 'Update the payout fee table', daysAgo: 12 },
+  { title: 'Check the refund policy wording with legal', daysAgo: 10 },
+  { title: 'Renew the sandbox credentials for the card processor', daysAgo: 8 },
+  { title: 'Write the runbook for a failed payout batch', daysAgo: 6, due: true },
+  { title: 'Sign off the new statement layout', daysAgo: 5 },
+  { title: 'Share the payout error rates with support', daysAgo: 3, due: true },
+  { title: 'Close the duplicate refund tickets', daysAgo: 1 },
+];
+
+/** Questions to the admin on base seed tasks in the Inbox history, each answered by the admin. */
+const INBOX_ASKS: {
+  key: string;
+  by: 'member' | 'agent' | 'reviewBot';
+  daysAgo: number;
+  ask: string;
+  reply: string;
+}[] = [
+  {
+    key: 'PAY-2',
+    by: 'member',
+    daysAgo: 12,
+    ask: "should the idempotency key expire after 24 hours like the provider's, or never?",
+    reply: 'After 24 hours, the same as the provider.',
+  },
+  {
+    key: 'PAY-3',
+    by: 'reviewBot',
+    daysAgo: 10,
+    ask: 'the export holds a whole page in memory before it streams. Fine for now?',
+    reply: 'Fine for now. The PDF streaming task covers the same problem.',
+  },
+  {
+    key: 'PAY-4',
+    by: 'agent',
+    daysAgo: 9,
+    ask: "the reconciliation job runs at 02:00 UTC. Should the doc use UTC or the bank's time?",
+    reply: "UTC, with the bank's time in brackets.",
+  },
+  {
+    key: 'PAY-6',
+    by: 'member',
+    daysAgo: 8,
+    ask: 'the PDF library needs Node streams. OK to drop the browser preview for now?',
+    reply: 'Yes, nobody uses it.',
+  },
+  {
+    key: 'PAY-7',
+    by: 'member',
+    daysAgo: 5,
+    ask: "do you have an invoice that shows the wrong cent? I can't reproduce it.",
+    reply: 'Invoice 2291 in the sandbox: CHF on a EUR account.',
+  },
+  {
+    key: 'PAY-9',
+    by: 'reviewBot',
+    daysAgo: 4,
+    ask: 'the banner text is written in English in the component. Should it go through translations?',
+    reply: 'Yes, please add it to the strings file.',
+  },
+  {
+    key: 'WEB-2',
+    by: 'agent',
+    daysAgo: 3,
+    ask: 'J and K are free in the invoice list. Use them for next and previous?',
+    reply: 'Yes, the same as the task list.',
+  },
+  {
+    key: 'WEB-4',
+    by: 'member',
+    daysAgo: 1,
+    ask: 'I drafted the empty state copy in the description. Can you read it before the design review?',
+    reply: 'Read it. It works for me.',
+  },
+];
+
+/**
+ * M9 Inbox sample for the admin (see SeedOptions.inbox). Returns how many tasks it added to PAY.
+ *
+ * Every notification is written by the core call that causes it, with the clock moved back
+ * (`at`), so the rows carry the time of their change. Direct writes: the notifications the rest of
+ * the seed wrote on PAY and WEB are deleted first (about 60 rows of agent moves and assignments,
+ * all from the same minute), and each comment's time is moved back to its notification's.
+ */
+async function seedInbox(
+  ctx: CoreContext,
+  admin: Actor,
+  agent: Actor,
+  { name, member }: { name: string; member: NonNullable<SeedResult['member']> },
+): Promise<number> {
+  const now = Date.now();
+  const HOUR = 3_600_000;
+  const DAY = 24 * HOUR;
+  const at = (time: number): CoreContext => ({ ...ctx, now: () => new Date(time) });
+  const you = formatMention(name, admin.userId);
+  const tomas: Actor = {
+    userId: member.id,
+    kind: 'person',
+    workspaceId: admin.workspaceId,
+    role: 'member',
+    onBehalfOfId: null,
+  };
+  const { agent: reviewBot } = await ensureAgent(ctx, admin, REVIEW_BOT, member.id);
+  const actors = { member: tomas, agent, reviewBot };
+
+  await ctx.db.execute(
+    `delete from notification where workspace_id = '${admin.workspaceId}' and task_id in (` +
+      `select t.id from task t join project p on p.id = t.project_id ` +
+      `where p.workspace_id = '${admin.workspaceId}' and p.key in ('PAY', 'WEB'))`,
+  );
+
+  /** A comment written at `time`: its notification through the clock, its own time directly. */
+  const comment = async (time: number, by: Actor, input: Parameters<typeof createComment>[2]) => {
+    const row = await createComment(at(time), by, input);
+    await ctx.db.execute(
+      `update comment set created_at = '${new Date(time).toISOString()}' where id = '${row.id}'`,
+    );
+  };
+  let added = 0;
+
+  // Read history: 30 notifications over the last two weeks.
+  for (const spec of INBOX_FINISHED) {
+    const base = now - spec.daysAgo * DAY;
+    const { key } = await createTask(at(base), tomas, {
+      project: 'PAY',
+      title: spec.title,
+      status: 'todo',
+      priority: 'medium',
+      assignee: agent.userId,
+    });
+    added++;
+    await updateTask(at(base + 2 * HOUR), agent, {
+      key,
+      status: 'in_review',
+      finalSummary: `${spec.summary}\n\nTests cover the new behaviour.`,
+    });
+    await comment(base + 3 * HOUR, tomas, { key, body: `${you} ${spec.ask}` });
+    await comment(base + 4 * HOUR, admin, { key, body: spec.reply });
+    await updateTask(at(base + 4 * HOUR), admin, { key, status: 'done' });
+  }
+  for (const spec of INBOX_ASSIGNED) {
+    const base = now - spec.daysAgo * DAY;
+    const dueOn = todayIn(at(base + DAY));
+    const { key } = await createTask(at(base), tomas, {
+      project: 'PAY',
+      title: spec.title,
+      status: 'todo',
+      priority: 'medium',
+      assignee: admin.userId,
+      ...(spec.due ? { dueDate: dueOn } : {}),
+    });
+    added++;
+    let closeAt = base + 5 * HOUR;
+    if (spec.due) {
+      await sendDateNotifications(ctx, { now: new Date(base + DAY) });
+      closeAt = base + DAY + 2 * HOUR;
+    }
+    await updateTask(at(closeAt), admin, { key, status: 'done' });
+  }
+  for (const spec of INBOX_ASKS) {
+    const base = now - spec.daysAgo * DAY;
+    await comment(base, actors[spec.by], { key: spec.key, body: `${you} ${spec.ask}` });
+    await comment(base + HOUR, admin, { key: spec.key, body: spec.reply });
+  }
+  // The admin read all of it; so did the agent, whose Inbox holds the assignments from Tomás.
+  await markAllRead(ctx, admin, { before: new Date(now).toISOString() });
+  await markAllRead(ctx, agent, { before: new Date(now).toISOString() });
+
+  // Unread, from today, oldest first. The date job runs four hours back, which is still today
+  // unless the seed runs just after midnight; the two dated tasks take the job's day.
+  const jobAt = now - 4 * HOUR;
+  const jobDay = todayIn(at(jobAt));
+  const retry = await createTask(at(now - 5 * HOUR), admin, {
+    project: 'PAY',
+    title: 'Retry failed payouts',
+    status: 'in_progress',
+    priority: 'high',
+    assignee: agent.userId,
+    description:
+      'A payout the bank rejects with a temporary error is marked failed and never sent again.\n\n' +
+      '- Retry with backoff, capped at 6 hours\n- Stop on permanent errors such as a closed account',
+  });
+  await createTask(at(now - 5 * HOUR), admin, {
+    project: 'PAY',
+    title: 'Rotate the bank API certificate',
+    status: 'todo',
+    priority: 'high',
+    assignee: admin.userId,
+    checkAgain: { on: jobDay, reason: 'The bank issues the new certificate this week' },
+  });
+  await createTask(at(now - 5 * HOUR), admin, {
+    project: 'PAY',
+    title: 'Close the monthly ledger',
+    status: 'todo',
+    priority: 'medium',
+    assignee: admin.userId,
+    dueDate: jobDay,
+  });
+  await sendDateNotifications(ctx, { now: new Date(jobAt) });
+  await createTask(at(now - 3 * HOUR), tomas, {
+    project: 'PAY',
+    title: 'Payout report in CSV',
+    status: 'todo',
+    priority: 'medium',
+    assignee: admin.userId,
+  });
+  added += 4;
+  // review-bot's two notes and a comment within ten minutes: one grouped row.
+  await comment(now - 130 * 60_000, reviewBot, {
+    key: retry.key,
+    kind: 'note',
+    body: `${you} the schedule doubles from 1 minute and stops at 6 hours, so the eighth attempt is the last. Is 8 the number you want?`,
+  });
+  await comment(now - 125 * 60_000, reviewBot, {
+    key: retry.key,
+    kind: 'note',
+    body: `${you} the backoff test covers the first three attempts only. Worth one more for the 6-hour cap.`,
+  });
+  await comment(now - 120 * 60_000, reviewBot, {
+    key: retry.key,
+    body: `${you} checked against the bank's rate limit: 8 attempts stay under 20 calls an hour per payout.`,
+  });
+  await updateTask(at(now - 45 * 60_000), agent, {
+    key: retry.key,
+    status: 'in_review',
+    finalSummary:
+      'Failed payouts now retry up to 8 times, 1 minute to 6 hours apart.\n\n' +
+      '- Permanent errors (closed account, invalid IBAN) stop the retries\n' +
+      '- Each attempt is logged with the bank response',
+  });
+  await comment(now - 12 * 60_000, tomas, {
+    key: retry.key,
+    body: `${you} can you check the backoff numbers before I merge? The last retry lands six hours after the first.`,
+  });
   return added;
 }

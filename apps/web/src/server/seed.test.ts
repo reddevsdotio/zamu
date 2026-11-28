@@ -1,9 +1,10 @@
 // The dev seed with its second workspace, through /api/v1 against a throwaway database: each
 // workspace has its own PAY and its own claude-dev, every key stays in its workspace, the admin
 // still lands on the first workspace, and a second run adds keys without duplicating anything.
-// With pullRequests, PAY has requests in every state, archived tasks and check-again days.
+// With pullRequests, PAY has requests in every state, archived tasks and check-again days. With inbox
+// (and everything else scripts/dev-seed.ts turns on), the admin's Inbox matches the M9 design's sample.
 import { createAuth } from '@zamu/auth';
-import type { CoreContext } from '@zamu/core';
+import { type Actor, type CoreContext, listInbox } from '@zamu/core';
 import { createTestDatabase, type TestDatabase } from '@zamu/db/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApiFetchHandler } from './api/index';
@@ -225,5 +226,102 @@ describe('dev seed with pull requests, archive and check again', () => {
     }[];
     expect(projects.find((p) => p.key === 'PAY')?.archiveAfterDays).toBe(14);
     expect(projects.find((p) => p.key === 'WEB')?.archiveAfterDays).toBeNull();
+  });
+});
+
+describe('dev seed with the Inbox sample', () => {
+  let inboxDatabase: TestDatabase;
+  let inboxCore: CoreContext;
+  let seeded: SeedResult;
+
+  beforeAll(async () => {
+    inboxDatabase = await createTestDatabase({ prefix: 'pm_web_seed_inbox' });
+    inboxDatabase.pool.on('error', () => {});
+    inboxCore = {
+      db: inboxDatabase.db,
+      auth: createAuth({ db: inboxDatabase.db, secret: SECRET, baseUrl: ORIGIN }),
+      publicUrl: ORIGIN,
+    };
+    // What scripts/dev-seed.ts passes by default, without the Backlog.md project.
+    seeded = await seedDevData(inboxCore, {
+      planning: true,
+      dashboard: true,
+      pullRequests: true,
+      waves: true,
+      inbox: true,
+      secondWorkspace: true,
+    });
+  }, 120_000);
+
+  afterAll(async () => {
+    await inboxDatabase?.drop();
+  });
+
+  const ana = (): Actor => ({
+    userId: seeded.admin.id,
+    kind: 'person',
+    workspaceId: seeded.workspaceId,
+    role: 'owner',
+    onBehalfOfId: null,
+  });
+  const claudeDev = (): Actor => ({
+    userId: seeded.agent.id,
+    kind: 'agent',
+    workspaceId: seeded.workspaceId,
+    role: 'member',
+    onBehalfOfId: seeded.admin.id,
+  });
+
+  it('gives Ana 8 unread notifications in 6 rows, in Reddevs', async () => {
+    expect(seeded.workspace).toMatchObject({ name: 'Reddevs' });
+    const page = await listInbox(inboxCore, ana(), { tab: 'unread', limit: 100 });
+    expect(page.unread).toBe(8);
+    expect(page.items).toHaveLength(8);
+    expect(new Set(page.items.map((item) => item.groupId)).size).toBe(6);
+    expect(page.items.map((item) => item.kind).sort()).toEqual([
+      'agent_finished',
+      'assigned',
+      'check_again',
+      'due',
+      'mention',
+      'mention',
+      'mention',
+      'mention',
+    ]);
+    // review-bot's three mentions on one task fold into one row.
+    const bot = page.items.filter((item) => item.actor?.name === 'review-bot');
+    expect(bot).toHaveLength(3);
+    expect(new Set(bot.map((item) => item.groupId)).size).toBe(1);
+    expect(new Set(bot.map((item) => item.task.title))).toEqual(new Set(['Retry failed payouts']));
+  });
+
+  it('gives Ana 30 read notifications from the last two weeks', async () => {
+    const page = await listInbox(inboxCore, ana(), { tab: 'all', limit: 100 });
+    expect(page.nextCursor).toBeNull();
+    expect(page.items.filter((item) => item.readAt != null)).toHaveLength(30);
+    expect(page.items.filter((item) => item.readAt == null)).toHaveLength(8);
+  });
+
+  it('adds review-bot, acting for Tomás', async () => {
+    const bot = await inboxDatabase.db.query.user.findFirst({
+      columns: { kind: true, responsibleUserId: true },
+      where: { name: 'review-bot' },
+    });
+    expect(bot).toEqual({ kind: 'agent', responsibleUserId: seeded.member?.id });
+    expect(seeded.member).toMatchObject({ name: 'Tomás Berg' });
+    const page = await listInbox(inboxCore, ana(), { tab: 'unread', limit: 100 });
+    const mention = page.items.find((item) => item.actor?.name === 'review-bot');
+    expect(mention?.onBehalfOf).toMatchObject({ id: seeded.member?.id, name: 'Tomás Berg' });
+  });
+
+  it('gives claude-dev one unread assignment', async () => {
+    const page = await listInbox(inboxCore, claudeDev(), { tab: 'unread', limit: 100 });
+    expect(page.unread).toBe(1);
+    expect(page.items).toHaveLength(1);
+    expect(page.items[0]).toMatchObject({
+      kind: 'assigned',
+      task: { title: 'Retry failed payouts' },
+      actor: { id: seeded.admin.id },
+    });
   });
 });
