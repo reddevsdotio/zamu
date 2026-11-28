@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Zamu window on macOS and Windows</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="stylesheet" href="../r2/margin.css" />
+<link rel="stylesheet" href="./m9.css" />
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ winCls }}" data-screen-label="Zamu window">
+<sc-if value="{{ isMac }}" hint-placeholder-val="{{ true }}"><div class="lights" aria-hidden="true"><i></i><i></i><i></i></div></sc-if>
+<sc-if value="{{ isWin }}" hint-placeholder-val="{{ false }}"><div class="{{ wctlCls }}" aria-hidden="true"><span>—</span><span>☐</span><span>✕</span></div></sc-if>
+<dc-import name="Inbox" theme="{{ theme }}" state="{{ inboxState }}" frame="{{ frame }}" update="{{ update }}" menu="{{ menu }}" hint-size="1280px,800px"></dc-import>
+<sc-if value="{{ hints }}" hint-placeholder-val="{{ false }}">
+<div class="drag-hint" style="{{ dragStyle }}"></div>
+<span class="drag-cap" style="{{ capStyle }}">Drag area: the view header, minus its buttons</span>
+<sc-if value="{{ isMac }}" hint-placeholder-val="{{ true }}"><div class="drag-hint" style="left:6px;top:6px;width:224px;height:28px"></div><span class="drag-cap" style="left:96px;top:40px">Sidebar top: drag area too</span></sc-if>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{
+  "theme": { "editor": "enum", "options": ["light", "dark"], "default": "light" },
+  "state": { "editor": "enum", "options": ["mac", "win", "mac1024", "win1024", "macupdate", "macmenu"], "default": "mac" }
+}'>
+class Component extends DCLogic {
+  renderVals() {
+    const theme = this.props.theme ?? 'light';
+    const s = this.props.state ?? 'mac';
+    const win = s.indexOf('win') === 0;
+    const narrow = /1024$/.test(s);
+    const frame = (win ? 'win' : 'mac') + (narrow ? '1024' : '');
+    const w = narrow ? 1024 : 1280;
+    const side = narrow ? 52 : 236;
+    const hints = s === 'mac' || s === 'win';
+    return {
+      theme, frame, isMac: !win, isWin: win, wctlCls: 'wctl ' + theme,
+      winCls: 'win' + (win ? ' winos' : '') + (narrow ? ' w1024' : '') + ' ' + theme,
+      inboxState: 'unread', update: s === 'macupdate', menu: s === 'macmenu' ? 'userdesk' : '',
+      hints,
+      dragStyle: 'left:' + (side + 236) + 'px;top:4px;width:' + (w - side - 236 - (win ? 330 : 190)) + 'px;height:44px',
+      capStyle: 'left:' + (side + 240) + 'px;top:52px'
+    };
+  }
+}
+</script>
+</body>
+</html>

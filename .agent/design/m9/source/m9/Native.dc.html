@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Notifications and tray on macOS, Windows and GNOME</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="stylesheet" href="./m9.css" />
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ osCls }}" data-screen-label="Operating-system frame">
+
+<sc-if value="{{ isMac }}" hint-placeholder-val="{{ true }}">
+<div class="menubar"><span>Wi‑Fi</span><span class="{{ trayCls }}" aria-label="Zamu, 3 unread">
+<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7 6V1A6 6 0 0 0 1 7H6A1 1 0 0 0 7 6Z"/><sc-if value="{{ unread }}" hint-placeholder-val="{{ true }}"><circle fill="currentColor" cx="12" cy="4" r="3.2"/></sc-if><sc-if value="{{ read }}" hint-placeholder-val="{{ false }}"><rect fill="currentColor" x="9" y="1" width="6" height="6" rx="1.5"/></sc-if><rect fill="currentColor" x="1" y="9" width="6" height="6" rx="1.5"/><path fill="currentColor" d="M9 10V15A6 6 0 0 0 15 9H10A1 1 0 0 0 9 10Z"/></svg>
+</span><span>100%</span><span>Fri 28 Nov 9:42</span></div>
+</sc-if>
+
+<sc-if value="{{ macNotes }}" hint-placeholder-val="{{ false }}">
+<div class="mac-note">
+<svg class="note-ico" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#282320"/><g transform="translate(8 8) scale(0.75)"><path fill="#ece9e4" d="M29 26V10A19 19 0 0 0 10 29H26A3 3 0 0 0 29 26Z"/><rect fill="#a4beef" x="35" y="10" width="19" height="19" rx="5.25"/><rect fill="#ece9e4" x="10" y="35" width="19" height="19" rx="5.25"/><path fill="#ece9e4" d="M35 38V54A19 19 0 0 0 54 35H38A3 3 0 0 0 35 38Z"/></g></svg>
+<div class="note-tx"><span class="app-n"><span>ZAMU · NORTHWIND</span><span>now</span></span><b>Tomás Ferrer mentioned you · PAY-142</b><span class="bd">@Ana Ruiz can you check the backoff numbers before I merge? The last retry lands six hours after the first.</span></div>
+</div>
+<div class="mac-note n2">
+<svg class="note-ico" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#282320"/><g transform="translate(8 8) scale(0.75)"><path fill="#ece9e4" d="M29 26V10A19 19 0 0 0 10 29H26A3 3 0 0 0 29 26Z"/><rect fill="#a4beef" x="35" y="10" width="19" height="19" rx="5.25"/><rect fill="#ece9e4" x="10" y="35" width="19" height="19" rx="5.25"/><path fill="#ece9e4" d="M35 38V54A19 19 0 0 0 54 35H38A3 3 0 0 0 35 38Z"/></g></svg>
+<div class="note-tx"><span class="app-n"><span>ZAMU · NORTHWIND</span><span>29m ago</span></span><b>claude-dev finished PAY-142</b><span class="bd">In review, waits on you. Failed payouts now retry up to 8 times, 1 minute to 6 hours apart.</span></div>
+</div>
+<div class="mac-note n3">
+<svg class="note-ico" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#282320"/><g transform="translate(8 8) scale(0.75)"><path fill="#ece9e4" d="M29 26V10A19 19 0 0 0 10 29H26A3 3 0 0 0 29 26Z"/><rect fill="#a4beef" x="35" y="10" width="19" height="19" rx="5.25"/><rect fill="#ece9e4" x="10" y="35" width="19" height="19" rx="5.25"/><path fill="#ece9e4" d="M35 38V54A19 19 0 0 0 54 35H38A3 3 0 0 0 35 38Z"/></g></svg>
+<div class="note-tx"><span class="app-n"><span>ZAMU · NORTHWIND</span><span>8:51</span></span><b>5 new notifications</b><span class="bd">3 mentions on PAY-142, 1 assignment, 1 check-again day. Click to open your Inbox.</span></div>
+</div>
+<span class="os-cap">macOS · one mention · agent finished · five at once, collapsed</span>
+</sc-if>
+
+<sc-if value="{{ macMenu }}" hint-placeholder-val="{{ false }}">
+<div class="mac-menu">
+<div class="mm-i h">Northwind · 3 unread</div>
+<div class="mm-i two"><span class="sub"><span>Tomás Ferrer mentioned you</span><small>PAY-142 Retry failed payouts · 9:41</small></span></div>
+<div class="mm-i two on"><span class="sub"><span>claude-dev finished PAY-142</span><small>In review, waits on you · 9:12</small></span></div>
+<div class="mm-i two"><span class="sub"><span>Tomás Ferrer assigned you PAY-151</span><small>Payout report in CSV · 8:03</small></span></div>
+<div class="mm-i">Open Inbox<span class="k">⌘I</span></div>
+<div class="mm-sep"></div>
+<div class="mm-i">Open Zamu<span class="k">⌘O</span></div>
+<div class="mm-i">Server: Northwind<span class="k">▸</span></div>
+<div class="mm-i">Pause notifications for 1 hour</div>
+<div class="mm-i">Settings…<span class="k">⌘,</span></div>
+<div class="mm-sep"></div>
+<div class="mm-i">Quit Zamu<span class="k">⌘Q</span></div>
+</div>
+<span class="os-cap">macOS menu bar · open with 3 unread</span>
+</sc-if>
+
+<sc-if value="{{ isWin }}" hint-placeholder-val="{{ false }}">
+<div class="taskbar"><span>ENG</span><span class="{{ trayCls }}" aria-label="Zamu, 3 unread" style="--bdg-ring:{{ ring }}">
+<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="{{ ink }}" d="M7 6V1A6 6 0 0 0 1 7H6A1 1 0 0 0 7 6Z"/><rect fill="#7f9fe0" x="9" y="1" width="6" height="6" rx="1.5"/><rect fill="{{ ink }}" x="1" y="9" width="6" height="6" rx="1.5"/><path fill="{{ ink }}" d="M9 10V15A6 6 0 0 0 15 9H10A1 1 0 0 0 9 10Z"/></svg>
+<sc-if value="{{ unread }}" hint-placeholder-val="{{ true }}"><span class="tbadge"></span></sc-if>
+</span><span class="clock">09:42<br />28/11/2026</span></div>
+</sc-if>
+
+<sc-if value="{{ winNote }}" hint-placeholder-val="{{ false }}">
+<div class="win-toast">
+<div class="hd"><svg width="16" height="16" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="12" fill="#282320"/><g transform="translate(8 8) scale(0.75)"><path fill="#ece9e4" d="M29 26V10A19 19 0 0 0 10 29H26A3 3 0 0 0 29 26Z"/><rect fill="#a4beef" x="35" y="10" width="19" height="19" rx="5.25"/><rect fill="#ece9e4" x="10" y="35" width="19" height="19" rx="5.25"/><path fill="#ece9e4" d="M35 38V54A19 19 0 0 0 54 35H38A3 3 0 0 0 35 38Z"/></g></svg>Zamu · Northwind<span style="margin-left:auto">✕</span></div>
+<b>{{ wTitle }}</b>
+<span class="bd">{{ wBody }}</span>
+<div class="acts"><span>{{ wAct1 }}</span><span>Mark read</span></div>
+</div>
+<span class="os-cap">{{ wCap }}</span>
+</sc-if>
+
+<sc-if value="{{ winMenu }}" hint-placeholder-val="{{ false }}">
+<div class="win-menu">
+<div class="mm-i h" style="opacity:.6;font-size:12px">Northwind · 3 unread</div>
+<div class="mm-i two"><span class="sub"><span>Tomás Ferrer mentioned you</span><small>PAY-142 · 9:41</small></span></div>
+<div class="mm-i two on"><span class="sub"><span>claude-dev finished PAY-142</span><small>In review · 9:12</small></span></div>
+<div class="mm-i two"><span class="sub"><span>Tomás Ferrer assigned you PAY-151</span><small>8:03</small></span></div>
+<div class="mm-sep"></div>
+<div class="mm-i">Open Zamu</div>
+<div class="mm-i">Server: Northwind<span class="k">›</span></div>
+<div class="mm-i">Pause notifications for 1 hour</div>
+<div class="mm-i">Settings<span class="k">Ctrl+,</span></div>
+<div class="mm-sep"></div>
+<div class="mm-i">Quit Zamu<span class="k">Ctrl+Q</span></div>
+</div>
+<span class="os-cap">Windows tray · open with 3 unread</span>
+</sc-if>
+
+<sc-if value="{{ isGnome }}" hint-placeholder-val="{{ false }}">
+<div class="gn-top">Fri 28 Nov 09:42</div>
+<div class="gn-note">
+<svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#282320"/><g transform="translate(8 8) scale(0.75)"><path fill="#ece9e4" d="M29 26V10A19 19 0 0 0 10 29H26A3 3 0 0 0 29 26Z"/><rect fill="#a4beef" x="35" y="10" width="19" height="19" rx="5.25"/><rect fill="#ece9e4" x="10" y="35" width="19" height="19" rx="5.25"/><path fill="#ece9e4" d="M35 38V54A19 19 0 0 0 54 35H38A3 3 0 0 0 35 38Z"/></g></svg>
+<div class="note-tx"><b>Tomás Ferrer mentioned you · PAY-142</b><span class="bd">@Ana Ruiz can you check the backoff numbers before I merge? The last retry lands six hours after the first.</span><span style="font-size:11.5px;opacity:.6;margin-top:3px">Zamu · Northwind · now</span></div>
+</div>
+<span class="os-cap">GNOME · one mention. The tray icon needs the AppIndicator extension; without it the app keeps a window.</span>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{
+  "theme": { "editor": "enum", "options": ["light", "dark"], "default": "light" },
+  "state": { "editor": "enum", "options": ["macnotes", "macmenu", "winnote", "winbatch", "winmenu", "gnome"], "default": "macnotes" }
+}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = (this.props.theme ?? 'light') === 'dark';
+    const s = this.props.state ?? 'macnotes';
+    const mac = s.indexOf('mac') === 0, win = s.indexOf('win') === 0, gn = s === 'gnome';
+    const base = mac ? (dark ? 'mac-d' : 'mac-l') : win ? (dark ? 'win-d' : 'win-l') : (dark ? 'gn-d' : 'gn-l');
+    const batch = s === 'winbatch';
+    return {
+      osCls: 'os ' + base, isMac: mac, isWin: win, isGnome: gn,
+      macNotes: s === 'macnotes', macMenu: s === 'macmenu', winNote: s === 'winnote' || batch, winMenu: s === 'winmenu',
+      trayCls: 'tray' + (s === 'macmenu' || s === 'winmenu' ? ' open' : ''), unread: true, read: false,
+      ink: dark ? '#f3f3f3' : '#1b1b1b', ring: dark ? '#1f2329' : '#eef1f5',
+      wTitle: batch ? '5 new notifications' : 'Tomás Ferrer mentioned you · PAY-142',
+      wBody: batch ? '3 mentions on PAY-142, 1 assignment, 1 check-again day.' : '@Ana Ruiz can you check the backoff numbers before I merge? The last retry lands six hours after the first.',
+      wAct1: batch ? 'Open Inbox' : 'Open task',
+      wCap: batch ? 'Windows · five at once, collapsed' : 'Windows · one mention, with actions'
+    };
+  }
+}
+</script>
+</body>
+</html>

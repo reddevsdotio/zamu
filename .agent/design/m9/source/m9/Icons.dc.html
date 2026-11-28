@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Desktop app and tray icons</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="stylesheet" href="../r2/margin.css" />
+<link rel="stylesheet" href="./m9.css" />
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootCls }}" data-screen-label="Icons">
+<div class="kit-hd" style="display:flex;align-items:baseline;gap:16px"><span class="home-t" style="font-family:var(--display);font-size:30px;font-weight:500">Desktop icons</span><span class="muted">The Dial mark on the dark surface tile, as on the web app icon. 32 px and below use the 16 px grid drawing.</span></div>
+
+<div class="ico-sec-t">App icon · macOS (rounded square, 10% inset for the system shadow)</div>
+<div class="ico-row">
+<sc-for list="{{ macSizes }}" as="z" hint-placeholder-count="7">
+<div class="ico-cell">
+<sc-if value="{{ z.big }}" hint-placeholder-val="{{ true }}"><svg width="{{ z.px }}" height="{{ z.px }}" viewBox="0 0 64 64" role="img" aria-label="Zamu app icon {{ z.n }}"><rect x="3.2" y="3.2" width="57.6" height="57.6" rx="13" fill="#282320"/><g transform="translate(11.2 11.2) scale(0.65)"><path fill="#ece9e4" d="M29 26V10A19 19 0 0 0 10 29H26A3 3 0 0 0 29 26Z"/><rect fill="#a4beef" x="35" y="10" width="19" height="19" rx="5.25"/><rect fill="#ece9e4" x="10" y="35" width="19" height="19" rx="5.25"/><path fill="#ece9e4" d="M35 38V54A19 19 0 0 0 54 35H38A3 3 0 0 0 35 38Z"/></g></svg></sc-if>
+<sc-if value="{{ z.small }}" hint-placeholder-val="{{ false }}"><svg width="{{ z.px }}" height="{{ z.px }}" viewBox="0 0 16 16" role="img" aria-label="Zamu app icon {{ z.n }}"><rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill="#282320"/><g transform="translate(3 3) scale(0.625)"><path fill="#ece9e4" d="M7 6V1A6 6 0 0 0 1 7H6A1 1 0 0 0 7 6Z"/><rect fill="#a4beef" x="9" y="1" width="6" height="6" rx="1.5"/><rect fill="#ece9e4" x="1" y="9" width="6" height="6" rx="1.5"/><path fill="#ece9e4" d="M9 10V15A6 6 0 0 0 15 9H10A1 1 0 0 0 9 10Z"/></g></svg></sc-if>
+<span class="cap">{{ z.n }}</span>
+</div>
+</sc-for>
+</div>
+
+<div class="ico-sec-t">App icon · Windows (square, small radius) and Linux (GNOME rounded)</div>
+<div class="ico-row">
+<sc-for list="{{ otherSizes }}" as="z" hint-placeholder-count="6">
+<div class="ico-cell">
+<svg width="{{ z.px }}" height="{{ z.px }}" viewBox="0 0 64 64" role="img" aria-label="Zamu app icon {{ z.n }}"><rect width="64" height="64" rx="{{ z.rx }}" fill="#282320"/><g transform="translate(8 8) scale(0.75)"><path fill="#ece9e4" d="M29 26V10A19 19 0 0 0 10 29H26A3 3 0 0 0 29 26Z"/><rect fill="#a4beef" x="35" y="10" width="19" height="19" rx="5.25"/><rect fill="#ece9e4" x="10" y="35" width="19" height="19" rx="5.25"/><path fill="#ece9e4" d="M35 38V54A19 19 0 0 0 54 35H38A3 3 0 0 0 35 38Z"/></g></svg>
+<span class="cap">{{ z.n }}</span>
+</div>
+</sc-for>
+</div>
+
+<div class="ico-sec-t">Tray · macOS template icons (one colour, the system inverts them). Unread: the agent quarter becomes a dot.</div>
+<div class="ico-row">
+<div class="bar-l"><span style="font-size:12px">read</span>
+<svg width="16" height="16" viewBox="0 0 16 16" role="img" aria-label="Tray icon, read, 16 px"><path fill="currentColor" d="M7 6V1A6 6 0 0 0 1 7H6A1 1 0 0 0 7 6Z"/><rect fill="currentColor" x="9" y="1" width="6" height="6" rx="1.5"/><rect fill="currentColor" x="1" y="9" width="6" height="6" rx="1.5"/><path fill="currentColor" d="M9 10V15A6 6 0 0 0 15 9H10A1 1 0 0 0 9 10Z"/></svg>
+<svg width="22" height="22" viewBox="0 0 16 16" role="img" aria-label="Tray icon, read, 22 px"><path fill="currentColor" d="M7 6V1A6 6 0 0 0 1 7H6A1 1 0 0 0 7 6Z"/><rect fill="currentColor" x="9" y="1" width="6" height="6" rx="1.5"/><rect fill="currentColor" x="1" y="9" width="6" height="6" rx="1.5"/><path fill="currentColor" d="M9 10V15A6 6 0 0 0 15 9H10A1 1 0 0 0 9 10Z"/></svg>
+<span style="font-size:12px">unread</span>
+<svg width="16" height="16" viewBox="0 0 16 16" role="img" aria-label="Tray icon, unread, 16 px"><path fill="currentColor" d="M7 6V1A6 6 0 0 0 1 7H6A1 1 0 0 0 7 6Z"/><circle fill="currentColor" cx="12" cy="4" r="3.4"/><rect fill="currentColor" x="1" y="9" width="6" height="6" rx="1.5"/><path fill="currentColor" d="M9 10V15A6 6 0 0 0 15 9H10A1 1 0 0 0 9 10Z"/></svg>
+<svg width="22" height="22" viewBox="0 0 16 16" role="img" aria-label="Tray icon, unread, 22 px"><path fill="currentColor" d="M7 6V1A6 6 0 0 0 1 7H6A1 1 0 0 0 7 6Z"/><circle fill="currentColor" cx="12" cy="4" r="3.4"/><rect fill="currentColor" x="1" y="9" width="6" height="6" rx="1.5"/><path fill="currentColor" d="M9 10V15A6 6 0 0 0 15 9H10A1 1 0 0 0 9 10Z"/></svg>
+</div>
+<div class="bar-d"><span style="font-size:12px">read</span>
+<svg width="16" height="16" viewBox="0 0 16 16" role="img" aria-label="Tray icon on a dark bar, read"><path fill="currentColor" d="M7 6V1A6 6 0 0 0 1 7H6A1 1 0 0 0 7 6Z"/><rect fill="currentColor" x="9" y="1" width="6" height="6" rx="1.5"/><rect fill="currentColor" x="1" y="9" width="6" height="6" rx="1.5"/><path fill="currentColor" d="M9 10V15A6 6 0 0 0 15 9H10A1 1 0 0 0 9 10Z"/></svg>
+<span style="font-size:12px">unread</span>
+<svg width="16" height="16" viewBox="0 0 16 16" role="img" aria-label="Tray icon on a dark bar, unread"><path fill="currentColor" d="M7 6V1A6 6 0 0 0 1 7H6A1 1 0 0 0 7 6Z"/><circle fill="currentColor" cx="12" cy="4" r="3.4"/><rect fill="currentColor" x="1" y="9" width="6" height="6" rx="1.5"/><path fill="currentColor" d="M9 10V15A6 6 0 0 0 15 9H10A1 1 0 0 0 9 10Z"/></svg>
+<svg width="22" height="22" viewBox="0 0 16 16" role="img" aria-label="Tray icon on a dark bar, unread, 22 px"><path fill="currentColor" d="M7 6V1A6 6 0 0 0 1 7H6A1 1 0 0 0 7 6Z"/><circle fill="currentColor" cx="12" cy="4" r="3.4"/><rect fill="currentColor" x="1" y="9" width="6" height="6" rx="1.5"/><path fill="currentColor" d="M9 10V15A6 6 0 0 0 15 9H10A1 1 0 0 0 9 10Z"/></svg>
+</div>
+</div>
+
+<div class="ico-sec-t">Tray · Windows and Linux colour icons. Unread adds a blue dot with a ring in the taskbar colour.</div>
+<div class="ico-row">
+<div class="bar-w"><span style="font-size:12px">dark taskbar</span>
+<span style="position:relative;display:inline-grid"><svg width="16" height="16" viewBox="0 0 16 16" role="img" aria-label="Colour tray icon, read"><path fill="#f3f3f3" d="M7 6V1A6 6 0 0 0 1 7H6A1 1 0 0 0 7 6Z"/><rect fill="#a4beef" x="9" y="1" width="6" height="6" rx="1.5"/><rect fill="#f3f3f3" x="1" y="9" width="6" height="6" rx="1.5"/><path fill="#f3f3f3" d="M9 10V15A6 6 0 0 0 15 9H10A1 1 0 0 0 9 10Z"/></svg></span>
+<span style="position:relative;display:inline-grid;--bdg-ring:#1f2329"><svg width="22" height="22" viewBox="0 0 16 16" role="img" aria-label="Colour tray icon, unread"><path fill="#f3f3f3" d="M7 6V1A6 6 0 0 0 1 7H6A1 1 0 0 0 7 6Z"/><rect fill="#a4beef" x="9" y="1" width="6" height="6" rx="1.5"/><rect fill="#f3f3f3" x="1" y="9" width="6" height="6" rx="1.5"/><path fill="#f3f3f3" d="M9 10V15A6 6 0 0 0 15 9H10A1 1 0 0 0 9 10Z"/></svg><span class="tbadge" style="top:-3px;right:-3px;width:9px;height:9px;background:#5b8def"></span></span>
+</div>
+<div class="bar-wl"><span style="font-size:12px">light taskbar</span>
+<span style="position:relative;display:inline-grid"><svg width="16" height="16" viewBox="0 0 16 16" role="img" aria-label="Colour tray icon on a light taskbar, read"><path fill="#1b1b1b" d="M7 6V1A6 6 0 0 0 1 7H6A1 1 0 0 0 7 6Z"/><rect fill="#314c7e" x="9" y="1" width="6" height="6" rx="1.5"/><rect fill="#1b1b1b" x="1" y="9" width="6" height="6" rx="1.5"/><path fill="#1b1b1b" d="M9 10V15A6 6 0 0 0 15 9H10A1 1 0 0 0 9 10Z"/></svg></span>
+<span style="position:relative;display:inline-grid;--bdg-ring:#eef1f5"><svg width="22" height="22" viewBox="0 0 16 16" role="img" aria-label="Colour tray icon on a light taskbar, unread"><path fill="#1b1b1b" d="M7 6V1A6 6 0 0 0 1 7H6A1 1 0 0 0 7 6Z"/><rect fill="#314c7e" x="9" y="1" width="6" height="6" rx="1.5"/><rect fill="#1b1b1b" x="1" y="9" width="6" height="6" rx="1.5"/><path fill="#1b1b1b" d="M9 10V15A6 6 0 0 0 15 9H10A1 1 0 0 0 9 10Z"/></svg><span class="tbadge" style="top:-3px;right:-3px;width:9px;height:9px;background:#3b6fd8"></span></span>
+</div>
+</div>
+<div class="ico-note">The macOS dock also gets the system’s red count badge while something is unread; that badge is drawn by macOS. Windows shows an overlay badge on the taskbar button the same way. Exported names: <code style="font-family:var(--code)">app-1024.png</code> to <code style="font-family:var(--code)">app-16.png</code>, <code style="font-family:var(--code)">app.icns</code>, <code style="font-family:var(--code)">app.ico</code>, <code style="font-family:var(--code)">tray-macos-read-16.png</code> (and @2x), <code style="font-family:var(--code)">tray-macos-unread-22.png</code>, <code style="font-family:var(--code)">tray-color-dark-unread-22.png</code>.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{
+  "theme": { "editor": "enum", "options": ["light", "dark"], "default": "light" }
+}'>
+class Component extends DCLogic {
+  renderVals() {
+    const theme = this.props.theme ?? 'light';
+    const mac = [['1024, shown at ¼', 256], ['512, shown at ¼', 128], ['128', 128], ['64', 64], ['32', 32], ['16', 16]].map(([n, px]) => ({ n, px: String(px), big: px > 32, small: px <= 32 }));
+    const other = [['Windows 256', 128, 6], ['Windows 48', 48, 6], ['Windows 32', 32, 6], ['Linux 256', 128, 14], ['Linux 64', 64, 14], ['Linux 32', 32, 14]].map(([n, px, rx]) => ({ n, px: String(px), rx: String(rx) }));
+    return { rootCls: 'ico-sheet ' + theme, macSizes: mac, otherSizes: other };
+  }
+}
+</script>
+</body>
+</html>
