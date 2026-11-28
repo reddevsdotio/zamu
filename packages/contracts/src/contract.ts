@@ -14,6 +14,9 @@ import {
   DashboardCounts,
   Home,
   HomeCounts,
+  InboxCount,
+  InboxMarkResult,
+  InboxPage,
   LabelList,
   LabelWithUsage,
   Me,
@@ -61,11 +64,14 @@ import {
   LinkPullRequestInput,
   ListCommentsInput,
   ListCyclesInput,
+  ListInboxInput,
   ListLabelsInput,
   ListMilestonesInput,
   ListTaskActivityInput,
   ListTasksInput,
   ListTaskTimelineInput,
+  MarkAllReadInput,
+  MarkNotificationsInput,
   NewRepositoryWebhookSecretInput,
   PutTasksInWaveInput,
   RecordGateInput,
@@ -171,7 +177,9 @@ export const contract = base.prefix(API_PREFIX).router({
         path: '/me',
         tags: ['me'],
         summary: 'Get the caller',
-        description: 'The signed-in user or API key owner, their workspace, role, theme and key scope.',
+        description:
+          'The signed-in user or API key owner, their workspace, role, theme, key scope and ' +
+          'notification switches (all on for agents).',
       })
       .output(Me),
     update: base
@@ -180,7 +188,9 @@ export const contract = base.prefix(API_PREFIX).router({
         path: '/me',
         tags: ['me'],
         summary: 'Update your preferences',
-        description: 'Sets the theme. People signed in with a session only: API keys get 403.',
+        description:
+          'Sets the theme, the notification switches, or both; switches left out keep their value. ' +
+          'People signed in with a session only: API keys get 403.',
       })
       .input(UpdateMeInput)
       .output(Me),
@@ -851,6 +861,70 @@ export const contract = base.prefix(API_PREFIX).router({
           'blocked and overdue, and their sum (the sidebar count), without items.',
       })
       .output(HomeCounts),
+  },
+  inbox: {
+    list: base
+      .route({
+        method: 'GET',
+        path: '/inbox',
+        tags: ['inbox'],
+        summary: 'List your notifications',
+        description:
+          "The caller's notifications in the workspace, newest first: mentions, assignments, reviews " +
+          'that wait on you, agents finishing work for you, check-again days and due dates. ' +
+          'tab=unread (default) or all; cursor and limit (1 to 100, default 50) page through them. ' +
+          'Rows with the same groupId fold into one. unread counts every unread notification.',
+      })
+      .input(ListInboxInput)
+      .output(InboxPage),
+    count: base
+      .route({
+        method: 'GET',
+        path: '/inbox/count',
+        tags: ['inbox'],
+        summary: 'Count your unread notifications',
+        description:
+          'The unread count in the workspace, without items: the sidebar count and the desktop poll.',
+      })
+      .output(InboxCount),
+    read: base
+      .route({
+        method: 'POST',
+        path: '/inbox/read',
+        tags: ['inbox'],
+        summary: 'Mark notifications read',
+        description:
+          'Marks 1 to 200 of your notifications read and returns the ids that changed. Ids that are ' +
+          "read already, or aren't yours in this workspace, are skipped without an error.",
+      })
+      .input(MarkNotificationsInput)
+      .output(InboxMarkResult),
+    unread: base
+      .route({
+        method: 'POST',
+        path: '/inbox/unread',
+        tags: ['inbox'],
+        summary: 'Mark notifications unread',
+        description:
+          'Marks 1 to 200 of your notifications unread and returns the ids that changed (Undo after ' +
+          "mark all read sends its ids here). Ids that are unread already, or aren't yours in this " +
+          'workspace, are skipped without an error.',
+      })
+      .input(MarkNotificationsInput)
+      .output(InboxMarkResult),
+    readAll: base
+      .route({
+        method: 'POST',
+        path: '/inbox/read-all',
+        tags: ['inbox'],
+        summary: 'Mark all notifications read',
+        description:
+          'Marks every unread notification of yours in the workspace created before `before` (when ' +
+          'the page loaded) and returns their ids, so newer ones stay unread and Undo can restore ' +
+          'exactly these.',
+      })
+      .input(MarkAllReadInput)
+      .output(InboxMarkResult),
   },
   members: {
     list: base

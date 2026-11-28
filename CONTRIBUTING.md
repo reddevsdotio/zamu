@@ -26,6 +26,9 @@ On a new database, `pnpm --filter web seed` creates the admin `ana@example.com` 
 `dev-password-1234`. Ana owns two workspaces, Reddevs and Globex. Each has a project `PAY` and its own agent
 `claude-dev`.
 
+Ana's Inbox in Reddevs has eight unread notifications from today and 30 read ones from the last two weeks,
+written by Tomás and by review-bot, an agent acting for Tomás. `SEED_PLANNING=0` leaves them out.
+
 The seed prints `export` lines with API keys:
 
 | Workspace | Agent key             | Admin key                   |

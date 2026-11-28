@@ -14,6 +14,10 @@ export const relations = defineRelations(schema, (r) => ({
     accounts: r.many.account(),
     memberships: r.many.member(),
     apiKeys: r.many.apikey(),
+    /** M9: the user's Inbox, every workspace. */
+    notifications: r.many.notification({ alias: 'notification_recipient' }),
+    /** M9: the notification kinds the user switched off. */
+    notificationSettings: r.many.notificationSetting(),
   },
   session: {
     user: r.one.user({ from: r.session.userId, to: r.user.id, optional: false }),
@@ -116,6 +120,7 @@ export const relations = defineRelations(schema, (r) => ({
     comments: r.many.comment(),
     rollovers: r.many.cycleRollover(),
     backlogFiles: r.many.backlogFile(),
+    notifications: r.many.notification(),
   },
   activity: {
     project: r.one.project({ from: r.activity.projectId, to: r.project.id, optional: false }),
@@ -154,6 +159,33 @@ export const relations = defineRelations(schema, (r) => ({
       alias: 'backlog_source_detached_by',
     }),
     files: r.many.backlogFile(),
+  },
+  /** M9: one row per recipient and event. */
+  notification: {
+    workspace: r.one.organization({
+      from: r.notification.workspaceId,
+      to: r.organization.id,
+      optional: false,
+    }),
+    recipient: r.one.user({
+      from: r.notification.recipientId,
+      to: r.user.id,
+      alias: 'notification_recipient',
+      optional: false,
+    }),
+    task: r.one.task({ from: r.notification.taskId, to: r.task.id, optional: false }),
+    /** mention only; the comment stays (soft delete) and shows as deleted. */
+    comment: r.one.comment({ from: r.notification.commentId, to: r.comment.id }),
+    /** Null for the daily job and for git moves. */
+    actor: r.one.user({ from: r.notification.actorId, to: r.user.id, alias: 'notification_actor' }),
+    onBehalfOf: r.one.user({
+      from: r.notification.onBehalfOfId,
+      to: r.user.id,
+      alias: 'notification_on_behalf_of',
+    }),
+  },
+  notificationSetting: {
+    user: r.one.user({ from: r.notificationSetting.userId, to: r.user.id, optional: false }),
   },
   backlogFile: {
     source: r.one.backlogSource({ from: r.backlogFile.sourceId, to: r.backlogSource.id, optional: false }),

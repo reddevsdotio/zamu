@@ -1,5 +1,6 @@
 // The keyboard shortcut list (?), from .agent/design/m5/shortcuts.md and the M6 additions in
-// .agent/design/m6/shortcuts.md (M6, M7 and M8 sections). On Windows and Linux ⌘ reads Ctrl.
+// .agent/design/m6/shortcuts.md (M6, M7 and M8 sections), and the M9 keys of .agent/design/m9/README.md
+// (the Inbox, Open in desktop app). On Windows and Linux ⌘ reads Ctrl.
 
 export interface ShortcutRow {
   /** Chips in order. */
@@ -24,6 +25,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['C'], action: 'New task in the current project' },
       { keys: ['/'], action: 'Search the current view' },
       { keys: ['G', 'H'], join: 'seq', action: 'Go to Home' },
+      { keys: ['G', 'I'], join: 'seq', action: 'Go to Inbox' },
       { keys: ['G', 'P'], join: 'seq', action: 'Jump to a project' },
       { keys: ['G', 'L'], join: 'seq', action: "Current project's List" },
       { keys: ['G', 'B'], join: 'seq', action: "Current project's Board" },
@@ -69,6 +71,22 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['⌘Z'], action: 'Undo archiving, while the toast shows' },
       { keys: ['⌘C'], action: 'Copy the task key' },
       { keys: ['⌘⇧C'], action: 'Copy the link' },
+      { keys: ['⇧O'], action: 'Open the task in the desktop app (task view)' },
+    ],
+  },
+  {
+    id: 'inbox',
+    title: 'Inbox',
+    rows: [
+      { keys: ['J', 'K'], join: 'or', action: 'Next or previous notification' },
+      { keys: ['←', '→'], join: 'or', action: 'Close or open a group' },
+      { keys: ['↵'], action: 'Open the task and mark it read' },
+      { keys: ['Space'], action: 'Peek' },
+      { keys: ['U'], action: 'Mark the focused row read or unread, also in its peek' },
+      { keys: ['⇧U'], action: 'Mark all read' },
+      { keys: ['⌘Z'], action: 'Undo mark all read, while the toast shows' },
+      { keys: ['V'], action: 'Switch between Unread and All' },
+      { keys: ['Esc'], action: 'Back to the Inbox from a task opened there' },
     ],
   },
   {

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Desktop app pages</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="stylesheet" href="../r2/margin.css" />
+<link rel="stylesheet" href="../r2/screens.css" />
+<link rel="stylesheet" href="../m6/m6.css" />
+<link rel="stylesheet" href="../m6/m7.css" />
+<link rel="stylesheet" href="./m9.css" />
+<style>body{margin:0}.dsk .set-c{padding-top:12px}.dsk .dlg{top:200px}.mk{display:flex;align-items:center;gap:10px;font-weight:600}</style>
+</helmet>
+<div class="{{ winCls }}" data-screen-label="Desktop app page">
+<sc-if value="{{ isMac }}" hint-placeholder-val="{{ true }}"><div class="lights" aria-hidden="true"><i></i><i></i><i></i></div></sc-if>
+<sc-if value="{{ isWin }}" hint-placeholder-val="{{ false }}"><div class="wctl" aria-hidden="true"><span>—</span><span>☐</span><span>✕</span></div></sc-if>
+<div class="{{ dskCls }}">
+<div class="dsk-bar"><sc-if value="{{ isWin }}" hint-placeholder-val="{{ false }}"><span class="mk" style="font-size:var(--fs-sm);font-weight:500;color:var(--text-2)"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7 6V1A6 6 0 0 0 1 7H6A1 1 0 0 0 7 6Z"/><rect fill="var(--accent)" x="9" y="1" width="6" height="6" rx="1.5"/><rect fill="currentColor" x="1" y="9" width="6" height="6" rx="1.5"/><path fill="currentColor" d="M9 10V15A6 6 0 0 0 15 9H10A1 1 0 0 0 9 10Z"/></svg>Zamu</span></sc-if></div>
+
+<sc-if value="{{ isConnect }}" hint-placeholder-val="{{ true }}">
+<div class="dsk-c"><div class="dsk-card">
+<span class="mk"><svg width="28" height="28" viewBox="7 7 50 50" aria-hidden="true"><path fill="var(--text)" d="M29 26V10A19 19 0 0 0 10 29H26A3 3 0 0 0 29 26Z"/><rect fill="var(--accent)" x="35" y="10" width="19" height="19" rx="5.25"/><rect fill="var(--text)" x="10" y="35" width="19" height="19" rx="5.25"/><path fill="var(--text)" d="M35 38V54A19 19 0 0 0 54 35H38A3 3 0 0 0 35 38Z"/></svg>Zamu</span>
+<div class="dsk-t">{{ cTitle }}</div>
+<div class="dsk-d">{{ cDesc }}</div>
+<div class="field"><span class="flabel">Server address</span><span class="{{ inCls }}"><sc-if value="{{ hasAddr }}" hint-placeholder-val="{{ false }}"><span>{{ addr }}</span></sc-if><sc-if value="{{ noAddr }}" hint-placeholder-val="{{ true }}"><span class="ph">projects.example.com</span></sc-if><sc-if value="{{ caret }}" hint-placeholder-val="{{ true }}"><span class="caretbar"></span></sc-if></span>
+<sc-if value="{{ showHelp }}" hint-placeholder-val="{{ true }}"><span class="help">The address you open Zamu at in a browser. https:// is added for you; http:// only for localhost.</span></sc-if>
+</div>
+<sc-if value="{{ isNotZamu }}" hint-placeholder-val="{{ false }}"><div class="warnline"><span class="glyph-warn">!</span><span>projects.northwind.test answers, but it isn’t a Zamu server. Check the address: it’s the one you sign in at.</span></div></sc-if>
+<sc-if value="{{ isUnreach }}" hint-placeholder-val="{{ false }}"><div class="warnline"><span class="glyph-warn">!</span><span>Can’t reach projects.nortwind.test. Check the spelling and your connection, or ask whoever runs the server.</span></div></sc-if>
+<sc-if value="{{ isOld }}" hint-placeholder-val="{{ false }}"><div class="warnline"><span class="glyph-warn">!</span><span>projects.northwind.test runs Zamu 0.11.0. This app needs 0.13.0 or later. Ask whoever runs the server to update it; the browser keeps working meanwhile.</span></div></sc-if>
+<sc-if value="{{ isOk }}" hint-placeholder-val="{{ false }}"><div class="okline"><span class="check" style="margin:0 2px 2px"></span><span>Found <b style="font-weight:600">Northwind</b> · Zamu 0.14.0. Opening its sign-in page…</span></div></sc-if>
+<div class="field"><span class="flabel">Name <span class="muted" style="font-weight:400">optional</span></span><span class="input"><span class="ph">{{ namePh }}</span></span></div>
+<span class="{{ btnCls }}"><sc-if value="{{ isChecking }}" hint-placeholder-val="{{ false }}"><span class="spin"></span></sc-if>{{ btnTxt }}</span>
+</div></div>
+<div class="dsk-ft">Zamu for desktop 0.14.0 · Only add servers you trust: the app shows their pages.</div>
+</sc-if>
+
+<sc-if value="{{ isSignin }}" hint-placeholder-val="{{ false }}">
+<div class="dsk-c"><div class="dsk-card" style="width:400px">
+<span class="mk"><svg width="22" height="22" viewBox="7 7 50 50" aria-hidden="true"><path fill="var(--text)" d="M29 26V10A19 19 0 0 0 10 29H26A3 3 0 0 0 29 26Z"/><rect fill="var(--accent)" x="35" y="10" width="19" height="19" rx="5.25"/><rect fill="var(--text)" x="10" y="35" width="19" height="19" rx="5.25"/><path fill="var(--text)" d="M35 38V54A19 19 0 0 0 54 35H38A3 3 0 0 0 35 38Z"/></svg>Northwind</span>
+<div class="dsk-t">Sign in</div>
+<div class="dsk-d">projects.northwind.test · this page comes from the server, as in a browser.</div>
+<span class="btn block ghost">Continue with Authentik</span>
+<div class="ev-more">or</div>
+<div class="field"><span class="flabel">Email</span><span class="input"><span>ana@northwind.test</span></span></div>
+<div class="field"><span class="flabel">Password</span><span class="input focus"><span>••••••••••</span><span class="caretbar"></span></span></div>
+<span class="btn primary block">Sign in</span>
+</div></div>
+</sc-if>
+
+<sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+<header class="vh" style="padding-left:24px"><div class="crumb"><span class="crumb-proj">App settings</span></div><span class="spacer"></span><span class="btn ghost">Back to Northwind<span class="kbd">Esc</span></span></header>
+<div class="dsk-set">
+<nav class="set-nav">
+<div class="{{ navSrv }}"><span class="nav-n">Servers</span></div>
+<div class="{{ navGen }}"><span class="nav-n">General</span></div>
+</nav>
+<div class="set-c"><div class="set-col">
+<sc-if value="{{ isSrvPage }}" hint-placeholder-val="{{ true }}">
+<div class="set-t">Servers</div>
+<div class="set-d">The app shows one server at a time. Switch with ⌘1 to ⌘9, or from your person menu.</div>
+<div class="srv">
+<div class="{{ row1Cls }}"><span class="srv-ico">N</span>
+<sc-if value="{{ renaming }}" hint-placeholder-val="{{ false }}"><span class="input focus"><span>Northwind Labs</span><span class="caretbar"></span></span></sc-if>
+<sc-if value="{{ notRenaming }}" hint-placeholder-val="{{ true }}"><span class="n"><b>Northwind</b><span>projects.northwind.test</span></span></sc-if>
+<span class="v"><span class="pill ok" style="margin-right:8px">Active</span>0.14.0 · ⌘1</span>
+<span class="btn icon sm" aria-label="Server actions">⋯</span>
+<sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ false }}"><div class="pop menu" style="right:10px;top:46px;width:200px"><div class="menu-i on">Rename</div><div class="menu-i">Copy address</div><div class="menu-sep"></div><div class="menu-i" style="color:var(--danger)">Remove</div></div></sc-if>
+</div>
+<div class="srv-row"><span class="srv-ico b">L</span><span class="n"><b>Local</b><span>http://localhost:3000</span></span><span class="v">0.15.0-dev · ⌘2</span><span class="btn icon sm" aria-label="Server actions">⋯</span></div>
+<sc-if value="{{ adding }}" hint-placeholder-val="{{ false }}">
+<div class="srv-row" style="grid-template-columns:22px minmax(0,1fr) auto"><span class="srv-ico" style="background:var(--bg-lane);color:var(--text-3)">+</span><span class="input focus"><span>zamu.side-projects.test</span><span class="caretbar"></span></span><span style="display:flex;gap:6px"><span class="btn sm primary"><span class="spin"></span>Checking…</span><span class="btn sm ghost">Cancel</span></span></div>
+</sc-if>
+<sc-if value="{{ notAdding }}" hint-placeholder-val="{{ true }}"><div class="srv-add"><span class="ico ico-plus"></span>Add a server</div></sc-if>
+</div>
+<div class="help">Removing a server signs you out of it on this computer. Its data stays on the server.</div>
+</sc-if>
+<sc-if value="{{ isGenPage }}" hint-placeholder-val="{{ false }}">
+<div class="set-t">General</div>
+<div class="ntf">
+<div class="ntf-row"><div class="t"><b>Desktop notifications</b><span>Show a notification for each new Inbox item. What reaches your Inbox is set on the server, in Settings › Notifications.</span></div><span class="tgl on"></span></div>
+<div class="ntf-row"><div class="t"><b>Keep running when the window closes</b><span>Zamu stays in the menu bar and keeps notifying. Quit from its menu, or with ⌘Q.</span></div><span class="tgl on"></span></div>
+<div class="ntf-row"><div class="t"><b>Open at login</b><span>Start Zamu in the menu bar when you log in.</span></div><span class="tgl"></span></div>
+<div class="ntf-row"><div class="t"><b>Theme</b><span>Follows the system unless you pick one. Each server’s own setting is ignored in the app.</span></div><span class="seg"><span class="seg-i on">System</span><span class="seg-i">Light</span><span class="seg-i">Dark</span></span></div>
+</div>
+<div class="set-sec">
+<div class="set-sec-t">Updates</div>
+<div class="infoline"><span><b>Zamu 0.14.0</b> is up to date. Checked 2 hours ago; the app checks every 6 hours.</span><span class="spacer"></span><span class="btn sm ghost">Check for updates</span></div>
+<div class="help">Installed from Flathub or a .deb? Updates come through your package manager instead, and this button isn’t shown.</div>
+</div>
+</sc-if>
+</div></div>
+</div>
+<sc-if value="{{ isRemove }}" hint-placeholder-val="{{ false }}">
+<div class="scrim"></div>
+<div class="dlg sm"><div class="dlg-b"><div class="dlg-t">Remove Local?</div><div class="dlg-msg">You’ll be signed out of http://localhost:3000 on this computer. Nothing on the server changes, and you can add it again later.</div></div><div class="dlg-ft"><span class="spacer"></span><span class="btn ghost">Cancel<span class="kbd">Esc</span></span><span class="btn danger">Remove<span class="kbd">⌘↵</span></span></div></div>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{ isLink }}" hint-placeholder-val="{{ false }}">
+<div class="dsk-c"><div class="dsk-card" style="width:460px">
+<span class="off-ill"><svg width="24" height="24" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M6.5 9.5 9.5 6.5M7 4.5l1.2-1.2a2.6 2.6 0 0 1 3.6 3.6L10.6 8.1M9 11.5l-1.2 1.2a2.6 2.6 0 0 1-3.6-3.6L5.4 7.9"/></svg></span>
+<div class="dsk-t">Open a link from another server?</div>
+<div class="dsk-d">This link points to a server that isn’t in your list. Add it to open the task. You’ll sign in to it first.</div>
+<div class="infoline" style="flex-direction:column;gap:4px"><b style="font-family:var(--code);font-size:12.5px;font-weight:500">zamu://zamu.side-projects.test/w/side/tasks/SP-12</b><span>Server: zamu.side-projects.test</span></div>
+<div class="help">Only add servers you trust: the app shows their pages.</div>
+<div style="display:flex;gap:8px"><span class="btn primary">Add and open<span class="kbd">↵</span></span><span class="btn ghost">Open in browser instead</span><span class="spacer"></span><span class="btn">Cancel</span></div>
+</div></div>
+</sc-if>
+
+<sc-if value="{{ isOffline }}" hint-placeholder-val="{{ false }}">
+<div class="dsk-c"><div class="dsk-card" style="width:440px;align-items:flex-start">
+<span class="off-ill"><svg width="24" height="24" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M2 6.2a9 9 0 0 1 12 0M4.3 8.6a5.6 5.6 0 0 1 7.4 0M6.6 11a2.2 2.2 0 0 1 2.8 0M2.5 2.5l11 11"/></svg></span>
+<div class="dsk-t">{{ offT }}</div>
+<div class="dsk-d">{{ offD }}</div>
+<sc-if value="{{ isBack }}" hint-placeholder-val="{{ false }}"><div class="okline"><span class="check" style="margin:0 2px 2px"></span>Northwind answered. Loading where you were…</div></sc-if>
+<sc-if value="{{ notBack }}" hint-placeholder-val="{{ true }}"><div class="infoline"><span class="spin" style="margin-top:2px"></span><span>Trying again in 24 seconds. Notifications wait until it answers.</span></div></sc-if>
+<div style="display:flex;gap:8px"><span class="btn primary">Try again<span class="kbd">↵</span></span><span class="btn ghost">Switch to Local<span class="kbd">⌘2</span></span><span class="btn">App settings</span></div>
+</div></div>
+</sc-if>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{
+  "theme": { "editor": "enum", "options": ["light", "dark"], "default": "light" },
+  "os": { "editor": "enum", "options": ["mac", "win"], "default": "mac" },
+  "state": { "editor": "enum", "options": ["welcome", "checking", "notzamu", "unreachable", "tooold", "connected", "signin", "servers", "menu", "rename", "add", "remove", "general", "link", "offline", "back"], "default": "welcome" }
+}'>
+class Component extends DCLogic {
+  renderVals() {
+    const theme = this.props.theme ?? 'light';
+    const os = this.props.os ?? 'mac';
+    const s = this.props.state ?? 'welcome';
+    const connect = ['welcome', 'checking', 'notzamu', 'unreachable', 'tooold', 'connected'].indexOf(s) >= 0;
+    const settings = ['servers', 'menu', 'rename', 'add', 'remove', 'general'].indexOf(s) >= 0;
+    const addr = s === 'unreachable' ? 'projects.nortwind.test' : 'projects.northwind.test';
+    const bad = s === 'notzamu' || s === 'unreachable' || s === 'tooold';
+    return {
+      winCls: 'win' + (os === 'win' ? ' winos' : ''), isMac: os === 'mac', isWin: os === 'win',
+      dskCls: 'dsk ' + theme,
+      isConnect: connect, isSignin: s === 'signin', isSettings: settings, isLink: s === 'link', isOffline: s === 'offline' || s === 'back',
+      cTitle: 'Add your Zamu server', cDesc: 'Zamu for desktop opens your team’s server in its own window, with notifications and task links. You can add more servers later.',
+      hasAddr: s !== 'welcome', noAddr: s === 'welcome', addr, caret: s === 'welcome' || bad,
+      inCls: 'input' + (bad ? ' err' : s === 'welcome' ? ' focus' : '') + (s === 'checking' || s === 'connected' ? ' ro' : ''),
+      showHelp: s === 'welcome' || s === 'checking', isNotZamu: s === 'notzamu', isUnreach: s === 'unreachable', isOld: s === 'tooold', isOk: s === 'connected',
+      namePh: s === 'connected' ? 'Northwind' : 'Taken from the server',
+      isChecking: s === 'checking', btnTxt: s === 'checking' ? 'Checking…' : s === 'connected' ? 'Connected' : 'Add server',
+      btnCls: 'btn primary block' + (s === 'connected' ? ' disabled' : ''),
+      navSrv: 'nav-i' + (s !== 'general' ? ' on' : ''), navGen: 'nav-i' + (s === 'general' ? ' on' : ''),
+      isSrvPage: s !== 'general', isGenPage: s === 'general',
+      renaming: s === 'rename', notRenaming: s !== 'rename', menuOpen: s === 'menu', row1Cls: 'srv-row' + (s === 'menu' || s === 'rename' ? ' hover' : ''),
+      adding: s === 'add', notAdding: s !== 'add', isRemove: s === 'remove',
+      offT: s === 'back' ? 'Back online' : 'Can’t reach Northwind', isBack: s === 'back', notBack: s !== 'back',
+      offD: 'projects.northwind.test last answered 12 minutes ago. Your work is safe on the server; this window waits for it.'
+    };
+  }
+}
+</script>
+</body>
+</html>

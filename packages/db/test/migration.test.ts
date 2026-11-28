@@ -2,8 +2,9 @@
 // later migrations, and each backfill fills what it should (M2 ranks in the M1 list order, M5 task
 // fields from Backlog.md blocks, the M6 work record from mirrored descriptions, in 0.10 the
 // workspace each user used last and workspace slugs that fit the URL rules, in M7 when closed
-// tasks closed and which mirrored tasks start archived, and in M8 that milestones keep their tasks
-// and start without a plan link or waves).
+// tasks closed and which mirrored tasks start archived, in M8 that milestones keep their tasks
+// and start without a plan link or waves, and in M9 that nobody starts with notifications and
+// everyone's switches read as on).
 import { cpSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -1497,5 +1498,127 @@ describe('M8 migration on a 0.11.0 database with milestones and tasks', () => {
     expect(
       await rows(sql`select count(*)::int as count from task where milestone_id is null and wave_id is null`),
     ).toEqual([{ count: 6 }]);
+  });
+});
+
+/** Every migration released in 0.12.0, the last release before M9. */
+const V0_12_0_MIGRATIONS = [...V0_11_0_MIGRATIONS, '20261127084123_m8_waves_and_gates'];
+
+describe('M9 migration on a 0.12.0 database with people, an agent, tasks and mentions', () => {
+  let url: string;
+  let folder: string;
+  let db: Db;
+  let end: () => Promise<void>;
+
+  const ANA = '0190a1b2-0000-7000-8000-0000000007a1';
+  const TOMAS = '0190a1b2-0000-7000-8000-0000000007a2';
+  const AGENT = '0190a1b2-0000-7000-8000-0000000007a3';
+  const NORTHWIND = '0190a1b2-0000-7000-8000-0000000007b1';
+  const PAY = '0190a1b2-0000-7000-8000-0000000007c1';
+  const COMMENT = '0190a1b2-0000-7000-8000-0000000007e1';
+
+  beforeAll(async () => {
+    folder = mkdtempSync(join(tmpdir(), 'zamu-0-12-0-migrations-'));
+    for (const name of V0_12_0_MIGRATIONS) {
+      cpSync(join(migrationsFolder, name), join(folder, name), { recursive: true });
+    }
+    url = withDatabase(testServerUrl(), uniqueDatabaseName('pm_test_upgrade_m9'));
+    await createDatabase(url);
+    await migrateFrom(url, folder);
+    const handle = createDb(url);
+    db = handle.db;
+    end = () => handle.pool.end();
+  });
+
+  afterAll(async () => {
+    await end?.();
+    if (url) await dropDatabase(url);
+    if (folder) rmSync(folder, { recursive: true, force: true });
+  });
+
+  async function rows(query: ReturnType<typeof sql>) {
+    const result = await db.execute<Record<string, unknown>>(query);
+    return result.rows;
+  }
+
+  it('keeps every row, adds no notifications and leaves every switch on', async () => {
+    await db.execute(sql`insert into "user" (id, name, email) values
+      (${ANA}, 'Ana', 'ana-m9@example.com'), (${TOMAS}, 'Tomás', 'tomas-m9@example.com'),
+      (${AGENT}, 'claude-dev', 'claude-dev-m9@agents.invalid')`);
+    await db.execute(sql`update "user" set kind = 'agent', responsible_user_id = ${ANA} where id = ${AGENT}`);
+    await db.execute(
+      sql`insert into organization (id, name, slug) values (${NORTHWIND}, 'Northwind', 'northwind')`,
+    );
+    await db.execute(sql`insert into member (organization_id, user_id, role) values
+      (${NORTHWIND}, ${ANA}, 'owner'), (${NORTHWIND}, ${TOMAS}, 'member'), (${NORTHWIND}, ${AGENT}, 'member')`);
+    await db.execute(sql`insert into project (id, workspace_id, key, name, next_task_number) values
+      (${PAY}, ${NORTHWIND}, 'PAY', 'Payments', 4)`);
+    // An assigned task in review, one due today with a check-again day, one done.
+    await db.execute(sql`
+      insert into task (project_id, number, title, status, assignee_id, created_by_id, due_date,
+        check_again_on, check_again_reason)
+      values
+        (${PAY}, 1, 'Retry failed payouts', 'in_review', ${AGENT}, ${ANA}, null, null, null),
+        (${PAY}, 2, 'Ledger export', 'todo', ${TOMAS}, ${ANA}, '2026-11-28', '2026-11-28', 'After the bank replies'),
+        (${PAY}, 3, 'Old report', 'done', ${ANA}, ${ANA}, null, null, null)`);
+    const taskIds = await db.execute<{ id: string }>(sql`select id from task where number = 1`);
+    const taskOne = taskIds.rows[0]?.id as string;
+    await db.execute(sql`insert into comment (id, workspace_id, project_id, task_id, author_id, body)
+      values (${COMMENT}, ${NORTHWIND}, ${PAY}, ${taskOne}, ${TOMAS},
+        ${`[@claude-dev](mention:${AGENT}) can you look at this?`})`);
+    await db.execute(sql`insert into comment_mention (comment_id, user_id) values (${COMMENT}, ${AGENT})`);
+    await db.execute(sql`
+      insert into activity (workspace_id, project_id, task_id, actor_id, on_behalf_of_id, type, changes)
+      select ${NORTHWIND}, project_id, id, ${AGENT}, ${ANA}, 'task.created', '[]'::jsonb from task`);
+
+    const before = await rowCounts(db);
+    const tasksBefore = await rows(
+      sql`select id, status::text, assignee_id, updated_at::text from task order by number`,
+    );
+
+    await migrateFrom(url, migrationsFolder);
+
+    expect(await rowCounts(db)).toEqual(before);
+    expect(before.task).toBe(3);
+    expect(
+      await rows(sql`select id, status::text, assignee_id, updated_at::text from task order by number`),
+    ).toEqual(tasksBefore);
+    expect(await rows(sql`select count(*)::int as count from comment_mention`)).toEqual([{ count: 1 }]);
+    // Nobody has notifications, and nobody switched anything off.
+    for (const table of ['notification', 'notification_setting']) {
+      expect(await rows(sql`select count(*)::int as count from ${sql.identifier(table)}`), table).toEqual([
+        { count: 0 },
+      ]);
+    }
+
+    // The new tables take M9 data after the upgrade.
+    await db.execute(sql`insert into notification (workspace_id, recipient_id, kind, task_id, comment_id, actor_id)
+      values (${NORTHWIND}, ${AGENT}, 'mention', ${taskOne}, ${COMMENT}, ${TOMAS})`);
+    await db.execute(sql`
+      insert into notification (workspace_id, recipient_id, kind, task_id, actor_id, on_behalf_of_id, status_to)
+      values (${NORTHWIND}, ${ANA}, 'agent_finished', ${taskOne}, ${AGENT}, ${ANA}, 'in_review')`);
+    const taskTwo = await db.execute<{ id: string }>(sql`select id from task where number = 2`);
+    const dueRow = sql`insert into notification (workspace_id, recipient_id, kind, task_id, on_date)
+      values (${NORTHWIND}, ${TOMAS}, 'due', ${taskTwo.rows[0]?.id as string}, '2026-11-28')`;
+    await db.execute(dueRow);
+    // The daily job's row for a task, kind and day exists once.
+    await expect(db.execute(dueRow)).rejects.toThrow();
+    await db.execute(
+      sql`insert into notification_setting (user_id, kind, enabled) values (${TOMAS}, 'dates', false)`,
+    );
+    expect(await rows(sql`select kind, read_at from notification order by kind`)).toEqual([
+      { kind: 'agent_finished', read_at: null },
+      { kind: 'due', read_at: null },
+      { kind: 'mention', read_at: null },
+    ]);
+
+    // Deleting a user takes their notifications and switches; rows they caused stay, without them.
+    await db.execute(sql`update comment set author_id = ${ANA} where id = ${COMMENT}`);
+    await db.execute(sql`delete from "user" where id = ${TOMAS}`);
+    expect(await rows(sql`select kind, actor_id from notification order by kind`)).toEqual([
+      { kind: 'agent_finished', actor_id: AGENT },
+      { kind: 'mention', actor_id: null },
+    ]);
+    expect(await rows(sql`select count(*)::int as count from notification_setting`)).toEqual([{ count: 0 }]);
   });
 });

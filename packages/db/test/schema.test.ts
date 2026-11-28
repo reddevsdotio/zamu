@@ -13,6 +13,8 @@ import {
   gitConnection,
   label,
   milestone,
+  notification,
+  notificationSetting,
   organization,
   project,
   pullRequest,
@@ -91,6 +93,8 @@ describe('schema on a throwaway database', () => {
       'label',
       'member',
       'milestone',
+      'notification',
+      'notification_setting',
       'organization',
       'project',
       'pull_request',
@@ -1628,6 +1632,198 @@ describe('M8 schema', () => {
         indexname: 'wave_milestoneId_position_idx',
         indexdef:
           'CREATE INDEX "wave_milestoneId_position_idx" ON public.wave USING btree (milestone_id, "position")',
+      },
+    ]);
+  });
+});
+
+describe('M9 schema', () => {
+  let database: TestDatabase;
+  let db: Db;
+
+  beforeAll(async () => {
+    database = await createTestDatabase();
+    db = database.db;
+  });
+
+  afterAll(async () => {
+    await database?.drop();
+  });
+
+  async function world() {
+    const base = await seed(db);
+    const [agent] = await db
+      .insert(user)
+      .values({
+        name: 'claude-dev',
+        email: `claude-dev-${crypto.randomUUID()}@agents.invalid`,
+        kind: 'agent',
+        responsibleUserId: base.owner.id,
+      })
+      .returning();
+    const [payout] = await db
+      .insert(task)
+      .values({
+        projectId: base.pay.id,
+        number: 1,
+        title: 'Retry failed payouts',
+        createdById: base.owner.id,
+      })
+      .returning();
+    if (!agent || !payout) throw new Error('seed failed');
+    const [mention] = await db
+      .insert(comment)
+      .values({
+        workspaceId: base.workspace.id,
+        projectId: base.pay.id,
+        taskId: payout.id,
+        authorId: base.owner.id,
+        body: `[@claude-dev](mention:${agent.id}) have a look`,
+      })
+      .returning();
+    if (!mention) throw new Error('seed failed');
+    return { ...base, agent, payout, mention };
+  }
+
+  function insert(w: Awaited<ReturnType<typeof world>>, values: Partial<typeof notification.$inferInsert>) {
+    return db
+      .insert(notification)
+      .values({
+        workspaceId: w.workspace.id,
+        recipientId: w.owner.id,
+        kind: 'assigned',
+        taskId: w.payout.id,
+        ...values,
+      })
+      .returning();
+  }
+
+  it('starts a notification unread, with a uuidv7 id and nothing but its kind and task', async () => {
+    const w = await world();
+    const [row] = await insert(w, { actorId: w.agent.id, onBehalfOfId: w.owner.id });
+    expect(row?.id.charAt(14)).toBe('7');
+    expect(row).toMatchObject({
+      kind: 'assigned',
+      readAt: null,
+      commentId: null,
+      statusTo: null,
+      cause: null,
+      onDate: null,
+    });
+    expect(row?.createdAt).toBeInstanceOf(Date);
+  });
+
+  it('checks the kind, and keeps status, day and comment to the kinds that have them', async () => {
+    const w = await world();
+    expect(await pgErrorCode(insert(w, { kind: 'comment' as 'mention' }))).toBe('23514');
+    // review and agent_finished carry the status the task moved to; nothing else does.
+    await insert(w, {
+      kind: 'review',
+      statusTo: 'in_review',
+      cause: 'https://git.northwind.test/pay/pull/7',
+    });
+    await insert(w, {
+      kind: 'agent_finished',
+      statusTo: 'done',
+      actorId: w.agent.id,
+      onBehalfOfId: w.owner.id,
+    });
+    expect(await pgErrorCode(insert(w, { kind: 'review' }))).toBe('23514');
+    expect(await pgErrorCode(insert(w, { kind: 'agent_finished', statusTo: 'todo' as 'done' }))).toBe(
+      '23514',
+    );
+    expect(await pgErrorCode(insert(w, { kind: 'assigned', statusTo: 'done' }))).toBe('23514');
+    // check_again and due carry the day; nothing else does.
+    await insert(w, { kind: 'check_again', onDate: '2026-11-28' });
+    await insert(w, { kind: 'due', onDate: '2026-11-28' });
+    expect(await pgErrorCode(insert(w, { kind: 'due' }))).toBe('23514');
+    expect(await pgErrorCode(insert(w, { kind: 'mention', onDate: '2026-11-28' }))).toBe('23514');
+    // Only a mention names a comment.
+    await insert(w, {
+      kind: 'mention',
+      commentId: w.mention.id,
+      recipientId: w.agent.id,
+      actorId: w.owner.id,
+    });
+    expect(await pgErrorCode(insert(w, { kind: 'assigned', commentId: w.mention.id }))).toBe('23514');
+  });
+
+  it('writes one daily notification per recipient, task, kind and day', async () => {
+    const w = await world();
+    await insert(w, { kind: 'due', onDate: '2026-11-28' });
+    expect(await pgErrorCode(insert(w, { kind: 'due', onDate: '2026-11-28' }))).toBe('23505');
+    await insert(w, { kind: 'check_again', onDate: '2026-11-28' });
+    await insert(w, { kind: 'due', onDate: '2026-11-29' });
+    await insert(w, { kind: 'due', onDate: '2026-11-28', recipientId: w.agent.id });
+    // Kinds without a day may repeat.
+    await insert(w, { kind: 'assigned' });
+    await insert(w, { kind: 'assigned' });
+  });
+
+  it('drops notifications with their recipient, task or workspace and keeps them without the actor', async () => {
+    const w = await world();
+    const [byAgent] = await insert(w, { kind: 'mention', commentId: w.mention.id, actorId: w.agent.id });
+    await insert(w, { recipientId: w.agent.id });
+    await db.delete(user).where(eq(user.id, w.agent.id));
+    const after = await db.select().from(notification).where(eq(notification.taskId, w.payout.id));
+    expect(after).toEqual([
+      expect.objectContaining({ id: byAgent?.id, actorId: null, commentId: w.mention.id }),
+    ]);
+
+    await db.delete(task).where(eq(task.id, w.payout.id));
+    expect(await db.select().from(notification).where(eq(notification.workspaceId, w.workspace.id))).toEqual(
+      [],
+    );
+
+    const v = await world();
+    await insert(v, {});
+    await db.delete(organization).where(eq(organization.id, v.workspace.id));
+    expect(await db.select().from(notification).where(eq(notification.workspaceId, v.workspace.id))).toEqual(
+      [],
+    );
+  });
+
+  it('keeps one switch per user and kind, checks the kind and drops switches with the user', async () => {
+    const w = await world();
+    const off = (kind: typeof notificationSetting.$inferInsert.kind, userId = w.agent.id) =>
+      db.insert(notificationSetting).values({ userId, kind, enabled: false });
+    for (const kind of ['mention', 'assigned', 'review', 'agent_finished', 'dates'] as const) await off(kind);
+    expect(await pgErrorCode(off('dates'))).toBe('23505');
+    expect(await pgErrorCode(off('due' as 'dates', w.owner.id))).toBe('23514');
+    await db.delete(user).where(eq(user.id, w.agent.id));
+    expect(
+      await db.select().from(notificationSetting).where(eq(notificationSetting.userId, w.agent.id)),
+    ).toEqual([]);
+  });
+
+  it('indexes the list, the unread count, the daily jobs, pruning and task deletes', async () => {
+    const result = await db.execute<{ indexname: string; indexdef: string }>(sql`
+      select indexname, indexdef from pg_indexes
+      where schemaname = 'public' and tablename = 'notification' and indexname <> 'notification_pkey'
+      order by indexname`);
+    expect(result.rows).toEqual([
+      {
+        indexname: 'notification_createdAt_idx',
+        indexdef: 'CREATE INDEX "notification_createdAt_idx" ON public.notification USING btree (created_at)',
+      },
+      {
+        indexname: 'notification_recipientId_taskId_kind_onDate_unique',
+        indexdef:
+          'CREATE UNIQUE INDEX "notification_recipientId_taskId_kind_onDate_unique" ON public.notification USING btree (recipient_id, task_id, kind, on_date) WHERE (on_date IS NOT NULL)',
+      },
+      {
+        indexname: 'notification_recipientId_workspaceId_createdAt_idx',
+        indexdef:
+          'CREATE INDEX "notification_recipientId_workspaceId_createdAt_idx" ON public.notification USING btree (recipient_id, workspace_id, created_at DESC NULLS LAST, id DESC NULLS LAST)',
+      },
+      {
+        indexname: 'notification_recipientId_workspaceId_unread_idx',
+        indexdef:
+          'CREATE INDEX "notification_recipientId_workspaceId_unread_idx" ON public.notification USING btree (recipient_id, workspace_id) WHERE (read_at IS NULL)',
+      },
+      {
+        indexname: 'notification_taskId_idx',
+        indexdef: 'CREATE INDEX "notification_taskId_idx" ON public.notification USING btree (task_id)',
       },
     ]);
   });

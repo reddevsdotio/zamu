@@ -24,7 +24,8 @@ export function useHomeCount(): number | undefined {
 
 /**
  * Edits anywhere (status changes, comments, assignments) can add or clear items: refresh the count and
- * Home after every successful mutation instead of waiting for the next tick.
+ * Home after every successful mutation instead of waiting for the next tick. M9: the Inbox count too,
+ * after marking notifications and after edits that may notify the viewer (an agent finishing for them).
  */
 export function useRefreshCountsAfterEdits(): void {
   const api = useApi();
@@ -34,6 +35,7 @@ export function useRefreshCountsAfterEdits(): void {
       queryClient.getMutationCache().subscribe((event) => {
         if (event.type === 'updated' && event.action.type === 'success') {
           void queryClient.invalidateQueries({ queryKey: api.orpc.home.key() });
+          void queryClient.invalidateQueries({ queryKey: api.orpc.inbox.count.key() });
         }
       }),
     [queryClient, api],

@@ -31,9 +31,13 @@ The answer names the user, the workspace the key acts in, the role there and the
   },
   "workspace": { "id": "0197a3ee-8f02-7e11-b6c4-1a2b3c4d5e6f", "name": "Acme", "slug": "acme" },
   "role": "member",
-  "auth": { "method": "api_key", "scope": { "projects": "all", "access": "write" } }
+  "auth": { "method": "api_key", "scope": { "projects": "all", "access": "write" } },
+  "notifications": { "mention": true, "assigned": true, "review": true, "agentFinished": true, "dates": true }
 }
 ```
+
+`notifications` holds the caller's notification switches (0.13.0). Agents have none, so theirs read as all
+on. See [Inbox](#inbox-0130).
 
 The same key lists the tasks of the project `PAY`:
 
@@ -672,3 +676,72 @@ Each tab has its own groups:
 
 `GET /dashboard` and `GET /dashboard/counts` stay for `zamu dashboard` and scripts written for 0.6.0. The web
 app no longer uses them.
+
+## Inbox (0.13.0)
+
+The Inbox holds the caller's notifications in the workspace, people and agents alike. Zamu writes a
+notification in the same transaction as the change that causes it, one row per recipient.
+
+| Method and path        | What it does                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| `GET /inbox`           | Your notifications, newest first: `{ items, nextCursor, unread }`.                   |
+| `GET /inbox/count`     | `{ unread }`, without items: for a badge or a poll.                                  |
+| `POST /inbox/read`     | `{ ids }`: mark 1 to 200 notifications read. Returns `{ marked, ids }`.              |
+| `POST /inbox/unread`   | `{ ids }`: mark them unread again. Returns `{ marked, ids }`.                        |
+| `POST /inbox/read-all` | `{ before }`: mark every unread one created before that moment. Returns the ids.     |
+| `PATCH /me`            | `{ notifications }`: switch kinds on or off, with or without `theme`. Sessions only. |
+
+`GET /inbox` takes `tab` (`unread`, the default, or `all`), `limit` (1 to 100, default 50) and `cursor`, the
+`nextCursor` of the page before. A cursor only works with the tab it came from. `unread` counts every unread
+notification, whatever the tab and page.
+
+```sh
+curl -H "Authorization: Bearer $ZAMU_KEY" "https://projects.example.com/api/v1/inbox?tab=all&limit=20"
+```
+
+Each item has these fields:
+
+| Field              | What it holds                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| `id`, `kind`       | `kind` is `mention`, `assigned`, `review`, `agent_finished`, `check_again` or `due`               |
+| `createdAt`        | When the change happened                                                                          |
+| `readAt`           | When it was read; null while unread                                                               |
+| `groupId`          | Equal for rows that fold into one: same task, actor and kind within 30 minutes of the first       |
+| `task`             | `{ key, projectKey, title, status, archived }`                                                    |
+| `actor`            | Who made the change; null for the daily job and for a pull request's move                         |
+| `onBehalfOf`       | The person an agent actor acts for                                                                |
+| `statusTo`         | `review` and `agent_finished`: `in_review` or `done`                                              |
+| `cause`            | The request URL, when a pull request moved the task to In review                                  |
+| `onDate`           | `check_again` and `due`: the day it is about                                                      |
+| `excerpt`          | `mention`: the comment as plain text, up to 500 characters; null once the comment is deleted      |
+| `commentId`        | `mention`: the comment or note. `commentKind` says which; `commentDeleted` is true once it's gone |
+| `summaryFirstLine` | `agent_finished`: the first line of the task's final summary                                      |
+| `checkAgainReason` | `check_again`: the reason set with the day                                                        |
+
+Who gets what:
+- `mention`: each member a comment or note newly mentions. An edit notifies only the ones it adds.
+- `assigned`: the new assignee.
+- `agent_finished`: an agent moved the task to In review or Done; the person it acts for gets it.
+- `review`: anyone else, or a pull request, moved the task to In review; the person it waits on (Home's
+  rule) gets it. A change that writes `agent_finished` writes no `review`.
+- `check_again` and `due`: a daily job at 07:00 in `APP_TIME_ZONE` writes one per open task and day, for
+  the assignee, the person an agent assignee acts for, or else the creator.
+
+Nobody is notified about their own change. Agents receive `mention` and `assigned` only. Archived tasks get
+no new notifications, and Backlog.md refreshes write none. A daily job deletes notifications older than 90
+days.
+
+`POST /inbox/read` and `POST /inbox/unread` skip ids that are in that state already, or that belong to
+another recipient or workspace, without an error. `marked` and `ids` list only the notifications that
+changed. `POST /inbox/read-all` takes `before`, an ISO time with an offset, usually when the page loaded, so
+newer notifications stay unread. Sending its `ids` to `POST /inbox/unread` undoes it exactly.
+
+Access:
+- Any key can list and count its own Inbox. Marking needs write access: a read-only key gets `403
+  FORBIDDEN`.
+- A key scoped to some projects sees and marks only notifications about tasks in those projects.
+- `PATCH /me` is for people signed in with a session. API keys get `403`.
+
+The switches in `PATCH /me` are `mention`, `assigned`, `review`, `agentFinished` and `dates` (check again
+and due). Send only the ones to change, for example `{ "notifications": { "dates": false } }`. A kind that is
+off writes nothing; switching it back on brings nothing back.

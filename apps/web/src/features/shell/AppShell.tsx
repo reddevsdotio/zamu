@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import type { ProjectWithCounts } from '@zamu/contracts';
 import { lazy, type ReactNode, Suspense, useCallback, useMemo, useRef } from 'react';
+import { inboxCountLabel, useInboxCount } from '~/features/inbox/queries';
 import { CommandPalette } from '~/features/palette/CommandPalette';
 import { openPalette } from '~/features/palette/registry';
 import { PeekHost } from '~/features/peek';
@@ -24,6 +25,7 @@ import { useSignOut } from '~/lib/auth-client';
 import { useApi, useWorkspace, useWorkspaceId, useWorkspaceSlug } from '~/lib/workspace';
 import { asWorkspaceSlug, workspacePath } from '~/lib/workspace-paths';
 import { AppFrame, Sidebar, type SidebarProject } from '~/ui';
+import { DesktopAppToast } from './desktop-app';
 import { homeCountLabel, useHomeCount, useRefreshCountsAfterEdits } from './home-count';
 import { useGoToHotkeys, useShellHotkeys } from './hotkeys';
 import { NewProjectMenu, PersonMenu, WorkspaceMenu } from './menus';
@@ -31,7 +33,9 @@ import { NewProjectProvider, useNewProject } from './new-project';
 import { PageSearchProvider } from './page-search';
 import {
   homeHref,
+  inboxHref,
   isHomePath,
+  isInboxPath,
   isSettingsPath,
   membersHref,
   myKeysHref,
@@ -67,7 +71,8 @@ export interface AppShellProps {
  * (⌘K, C, /, G then H P L B M Y, [, ?) and the dialogs they open (quick create, New project, New from
  * Backlog.md, the shortcut list). Pages render inside the content area. Quick create refuses projects
  * whose tasks come from Backlog.md, with the New button's tooltip text. M7: Shift+E archives the
- * selection of whichever list, board or Home is mounted (ArchiveKeys).
+ * selection of whichever list, board or Home is mounted (ArchiveKeys). M9: Inbox under Home with the
+ * unread count (GET /inbox/count on the app-wide poll), G then I, and the desktop app's toast.
  */
 export function AppShell({ user, children }: AppShellProps) {
   const api = useApi();
@@ -145,6 +150,7 @@ function ShellFrame({ user, userId, children }: AppShellProps & { userId: string
   const workspace = useWorkspaceSlug();
   const workspaceId = useWorkspaceId();
   const onHome = isHomePath(pathname);
+  const onInbox = isInboxPath(pathname);
 
   // The last project visited: G then L, B, M, Y use it outside a project.
   const lastProject = useRef<string | undefined>(currentKey);
@@ -164,6 +170,7 @@ function ShellFrame({ user, userId, children }: AppShellProps & { userId: string
   useShellHotkeys(currentKey, onHome ? { pickProject: true } : undefined);
   useGoToHotkeys({
     h: () => navigate(homeHref(workspace)),
+    i: () => navigate(inboxHref(workspace)),
     p: () => openPalette({ kind: 'projects' }),
     l: () => goToPage('list'),
     b: () => goToPage('board'),
@@ -171,6 +178,7 @@ function ShellFrame({ user, userId, children }: AppShellProps & { userId: string
     y: () => goToPage('cycles'),
   });
   const homeCount = useHomeCount();
+  const inboxCount = useInboxCount();
   useRefreshCountsAfterEdits();
   // Recent tasks are kept per workspace: PAY-1 in one is not PAY-1 in another.
   const current = useWorkspace();
@@ -264,6 +272,12 @@ function ShellFrame({ user, userId, children }: AppShellProps & { userId: string
             count: homeCount,
             countLabel: homeCountLabel,
           }}
+          inbox={{
+            href: inboxHref(workspace),
+            isCurrent: onInbox,
+            count: inboxCount,
+            countLabel: inboxCountLabel,
+          }}
           projects={sidebarProjects}
           projectsAction={
             <NewProjectMenu onNewProject={newProject.open} onNewFromBacklog={newProject.openFromBacklog} />
@@ -292,6 +306,7 @@ function ShellFrame({ user, userId, children }: AppShellProps & { userId: string
       <ThemeErrorToast error={theme.error} onDismiss={theme.dismissError} />
       <DeletedProjectToast />
       <WorkspaceNoticeToast />
+      <DesktopAppToast />
     </AppFrame>
   );
 }

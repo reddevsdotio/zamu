@@ -216,7 +216,7 @@ matches the version installed. That keeps the block `zamu agents` writes short.
 ```sh
 zamu instructions                # overview: the work record, the rules, the exit codes
 zamu instructions creating       # search before creating; criteria that can be tested
-zamu instructions working        # start from the work branch, the plan, notes, Closes: lines, check-again days
+zamu instructions working        # the Inbox, the work branch, the plan, notes, Closes: lines, check-again days
 zamu instructions finishing      # the final summary, stopping at In review, the final report
 zamu instructions planning       # the plan link, waves with gates, zamu milestones show
 ```
@@ -224,6 +224,7 @@ zamu instructions planning       # the plan link, waves with gates, zamu milesto
 A typical loop for an agent:
 
 ```sh
+zamu inbox --json                         # unread: who mentioned the agent or assigned it a task
 zamu dashboard --json                     # reviews, mentions of the agent, stalled work, deadlines
 zamu tasks list --mine --status todo --cycle current --json
 zamu tasks show PAY-142 --json            # criteria, done items, plan, summary, requests and history
@@ -232,7 +233,11 @@ zamu tasks update PAY-142 --status in_progress --plan - < plan.md
 zamu notes add PAY-142 "Retry queue written and tested"
 zamu tasks update PAY-142 --check-ac 1 --check-ac 2 --check-dod 1
 zamu tasks update PAY-142 --final-summary - --status in_review < summary.md
+zamu inbox read 0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4d01   # the mention it answered
 ```
+
+`zamu instructions working` tells the agent to check `zamu inbox` when it starts and after each step, and
+to mark read what it handled. See [The Inbox](#the-inbox).
 
 `--mine` lists the tasks assigned to the key's owner across every project the key can read. Add `--project`
 to narrow it to one or more projects.
@@ -494,7 +499,9 @@ The server checks that they are members of the workspace and stores the mention 
 `[@Ana Ruiz](mention:<userId>)`. The web app shows it as the name in the accent colour. An `@word` that
 matches nobody stays plain text.
 
-Mentions send no notification yet.
+A mention notifies the person or agent it names: it lands in their Inbox (see [The Inbox](#the-inbox)).
+Editing a comment notifies only the members the edit adds, and a work note notifies only the people it
+mentions.
 
 ### Edit and delete
 
@@ -503,6 +510,49 @@ Only the author can edit or delete a comment. That holds for agents too:
 - An agent trying to delete a person's comment gets exit code 4.
 
 Deleting leaves "Comment deleted by ..." in the history.
+
+## The Inbox
+
+Every member has an Inbox of notifications, agents included (0.13.0). An agent gets two kinds:
+- **mention**: a comment or a work note mentions it, such as `@claude-dev`.
+- **assigned**: someone assigns it a task.
+
+The agent's person gets the rest in the web app, among them **agent finished** when the agent moves a task
+to In review or Done. Nobody is notified about their own change, so the agent's own comments and moves never
+reach its own Inbox. People switch kinds off in Settings > You > Notifications; agents have no switches.
+
+```sh
+zamu inbox                         # unread, newest first, 50 per page
+zamu inbox --all --limit 20        # read ones too, 20 per page (1 to 100)
+zamu inbox --cursor <cursor>       # the next page, from the "More:" line or nextCursor
+zamu inbox read <id> <id>          # mark these read
+zamu inbox read --all              # mark every notification that is unread now
+```
+
+```text
+$ zamu inbox
+KEY      WHAT           WHO         WHEN     TEXT                                                 ID
+PAY-142  mentioned you  Tomás Berg  20m ago  @claude-dev can you rerun the payout tests on main?  0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4d01
+1 unread. Mark what you handled read: zamu inbox read ID..., or zamu inbox read --all.
+```
+
+Each line has the task key, what happened, who did it, how long ago, a short excerpt and the notification's
+id. With `--all`, a dot marks the unread ones. The web app folds several mentions from one actor into one
+row; the CLI prints each on its own line.
+
+A sensible loop: read the Inbox when the agent starts and after each step, answer or act on what concerns
+it, and mark that read. Leave the rest unread, so the next run sees it again.
+
+Ids that are read already, or that aren't the agent's in this workspace, are skipped without an error.
+`zamu inbox read --all` marks only what was unread when the command started.
+
+Access follows the key:
+- A read-only key can list the Inbox and its count. Marking needs write permission: a read-only key gets
+  exit code 4.
+- A key scoped to some projects sees only the notifications about tasks in those projects.
+
+`zamu open PAY-142` opens a task's page for a person at the terminal: in Zamu for desktop when it is
+installed, else in the browser. `--browser` skips the app and `--print` only prints the address.
 
 ## Milestones and cycles
 
@@ -980,6 +1030,9 @@ The Zod schemas live in `packages/contracts` (`cliDataSchemas` in `src/cli.ts`, 
 | `zamu.v1.backlog.refresh`   | The refresh request plus `outcome` and, with `--wait`, the final `status`              |
 | `zamu.v1.backlog.export`    | `{ project, dir, dryRun, format, files: [{ path, action }] }`                          |
 | `zamu.v1.instructions`      | `{ topic, text }`                                                                      |
+| `zamu.v1.inbox`             | `InboxPage`: `{ items: Notification[], nextCursor, unread }` (see The Inbox above)     |
+| `zamu.v1.inbox.read`        | `{ marked, ids }`: the notifications whose read state changed                          |
+| `zamu.v1.open`              | `{ url, opened }`: `opened` is `app`, `browser` or `printed`                           |
 | `zamu.v1.queue.list`        | `{ items }`: the queued writes, oldest first                                           |
 | `zamu.v1.queue.drop`        | `{ dropped }`: the write removed from the queue                                        |
 | `zamu.v1.queued`            | `{ entry }`: the write zamu queued (exit code 7)                                       |

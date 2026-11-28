@@ -13,6 +13,9 @@
 // in a wave of its milestone (moving it to the wave's milestone), leaving the milestone takes it
 // out, the agent-only WAVE_LOCKED refusal sits next to the finishing rule, and task and list rows
 // carry the wave with its lock, read in one batch.
+// M9: assignments, moves to In review and agents finishing write notifications in the transaction
+// of the change (notifications.ts notifyTaskChange): createTask, applyTaskPatch (bulk changes too)
+// and setStatusFromSource for In review.
 import {
   type ActivityCause,
   ASSIGNEE_AGENTS,
@@ -154,6 +157,7 @@ import {
 } from './internal';
 import { findOrCreateLabels, type LabelRow, labelsOfTasks, loadTaskLabelRows, setTaskLabels } from './labels';
 import { activateMilestoneForTask } from './milestones';
+import { notifyTaskChange, notifyTaskChanges, type TaskChangeNotice } from './notifications';
 import {
   assertNoDependencyLoop,
   assertParentAllowed,
@@ -1833,6 +1837,16 @@ export async function createTask(
       type: 'task.created',
       changes,
     });
+    // M9: the assignee (inherited from the parent too) and a task created In review or Done.
+    await notifyTaskChange(tx, ctx, {
+      workspaceId: projectRow.workspaceId,
+      task: row,
+      actor,
+      changes: {
+        ...(assigneeId ? { assignee: assigneeId } : {}),
+        ...(parsed.status !== DEFAULT_TASK_STATUS ? { status: parsed.status } : {}),
+      },
+    });
     if (workBranch) await linkBranchRequests(tx, actor, projectRow, row.id, workBranch);
 
     return toTask(tx, projectRow, row, viewOf(ctx));
@@ -1905,7 +1919,8 @@ function sameNames(a: string[], b: string[]): boolean {
  * Applies `patch` to `current` (locked by the caller, with the project lock when
  * patchNeedsProjectLock) and records one task.updated row with every change. Returns the row as
  * it is now. See updateTask for the rules. Also used by putTasksInWave (waves.ts) with a wave
- * patch.
+ * patch. M9: the notifications of the change are written here, unless `options.notices` collects
+ * them for the caller to write in one statement (bulkUpdateTasks).
  */
 export async function applyTaskPatch(
   tx: Tx,
@@ -1914,6 +1929,7 @@ export async function applyTaskPatch(
   projectRow: ProjectRow,
   current: TaskRow,
   patch: TaskPatch,
+  options: { notices?: TaskChangeNotice[] } = {},
 ): Promise<TaskRow> {
   // M7: an archived task is read-only, whatever the patch.
   assertTaskWritable(projectRow, current);
@@ -2213,6 +2229,18 @@ export async function applyTaskPatch(
       type: 'task.updated',
       changes,
     });
+    // M9: no query unless the assignee changed or the task moved to In review or Done.
+    const notice: TaskChangeNotice = {
+      workspaceId: projectRow.workspaceId,
+      task: row,
+      actor,
+      changes: {
+        ...(set.assigneeId !== undefined ? { assignee: set.assigneeId } : {}),
+        ...(set.status !== undefined ? { status: set.status } : {}),
+      },
+    };
+    if (options.notices) options.notices.push(notice);
+    else await notifyTaskChange(tx, ctx, notice);
   }
   if (set.workBranch) await linkBranchRequests(tx, actor, projectRow, row.id, set.workBranch);
   return row;
@@ -2408,17 +2436,25 @@ export async function bulkUpdateTasks(
     // Resolve the assignee once; applyTaskPatch then compares ids.
     const assignee = await resolveAssignee(tx, actor, patch.assignee);
     const updated = new Map<string, TaskRow>();
+    // M9: every task's notifications in one insert after the loop.
+    const notices: TaskChangeNotice[] = [];
     for (const hit of hits) {
       if (updated.has(hit.task.id)) continue;
       const projectRow = projectById.get(hit.project.id);
       const current = taskById.get(hit.task.id);
       if (!projectRow || !current) throw new NotFound(`Task ${hit.task.id} not found`);
-      const row = await applyTaskPatch(tx, ctx, actor, projectRow, current, {
-        ...patch,
-        ...(assignee === undefined ? {} : { assignee }),
-      });
+      const row = await applyTaskPatch(
+        tx,
+        ctx,
+        actor,
+        projectRow,
+        current,
+        { ...patch, ...(assignee === undefined ? {} : { assignee }) },
+        { notices },
+      );
       updated.set(row.id, row);
     }
+    await notifyTaskChanges(tx, ctx, notices);
 
     const rows = hits.map((hit) => {
       const projectRow = projectById.get(hit.project.id) as ProjectRow;
@@ -2595,6 +2631,17 @@ export async function setStatusFromSource(
     originRef: cause.kind === 'pull_request' ? cause.url : null,
     cause,
   });
+  // M9: a request moving the task to In review notifies the person it waits on, naming the
+  // request; moves to Done notify nobody.
+  if (input.status === 'in_review') {
+    await notifyTaskChange(tx, ctx, {
+      workspaceId: input.workspaceId,
+      task: row,
+      actor: null,
+      changes: { status: 'in_review' },
+      cause: cause.kind === 'pull_request' ? cause.url : null,
+    });
+  }
   return { changed: true, from };
 }
 

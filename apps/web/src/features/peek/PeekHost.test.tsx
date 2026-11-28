@@ -21,7 +21,7 @@ import { testWorkspace } from '~/lib/testing';
 import { useApi, WorkspaceProvider } from '~/lib/workspace';
 import { UIProvider } from '~/ui';
 import { PeekHost } from './PeekHost';
-import { closePeek, openPeek, usePeek } from './store';
+import { closePeek, openPeek, type PeekNotification, setPeekNotification, usePeek } from './store';
 
 /**
  * Stands in for a list: like the list, the board and Home, it binds the task keys (⇧W included) for its
@@ -381,6 +381,130 @@ describe('peek', () => {
       expect(within(panel).queryByRole('button', { name: 'Check again' })).toBeNull();
       expect(panel).toHaveTextContent('Check again: 6 days ago');
       expect(within(panel).getByText('Look again')).toBeInTheDocument();
+    });
+  });
+
+  describe('from the Inbox (M9)', () => {
+    const notification = (extra: Partial<PeekNotification> = {}): PeekNotification => ({
+      id: 'n-1',
+      commentId: 'c-1',
+      unread: true,
+      toggleRead: vi.fn(),
+      onOpen: vi.fn(),
+      ...extra,
+    });
+
+    it('says it came from the Inbox and hints U by the read state', async () => {
+      renderApp();
+      await screen.findByText('List');
+      act(() => openPeek({ key: 'PAY-1', keys: ['PAY-1'], from: 'Inbox', notification: notification() }));
+      const panel = await screen.findByRole('region', { name: 'Peek: PAY-1' });
+      const chip = panel.querySelector('[data-part="from-inbox"]');
+      expect(chip).toHaveTextContent('From your Inbox');
+      // Informational: not a link or a button.
+      expect(within(panel).queryByRole('link', { name: /Inbox/ })).toBeNull();
+      expect(within(panel).queryByRole('button', { name: /Inbox/ })).toBeNull();
+      expect(within(panel).getByRole('contentinfo')).toHaveTextContent('mark read');
+
+      act(() => setPeekNotification('Inbox', 'PAY-1', notification({ unread: false })));
+      await waitFor(() => expect(within(peek()).getByRole('contentinfo')).toHaveTextContent('mark unread'));
+    });
+
+    it('marks the notification with U', async () => {
+      const toggleRead = vi.fn();
+      renderApp();
+      await screen.findByText('List');
+      act(() =>
+        openPeek({
+          key: 'PAY-1',
+          keys: ['PAY-1'],
+          from: 'Inbox',
+          notification: notification({ toggleRead }),
+        }),
+      );
+      await screen.findByRole('region', { name: 'Peek: PAY-1' });
+      await userEvent.setup().keyboard('u');
+      expect(toggleRead).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens the task with ?n= and &comment= on Enter, like the Inbox row', async () => {
+      const onOpen = vi.fn();
+      const { router } = renderApp();
+      await screen.findByText('List');
+      act(() =>
+        openPeek({
+          key: 'PAY-2',
+          keys: ['PAY-1', 'PAY-2'],
+          from: 'Inbox',
+          notification: notification({ onOpen }),
+        }),
+      );
+      await within(await screen.findByRole('region', { name: 'Peek: PAY-2' })).findByRole('heading', {
+        name: /Task number 2/,
+      });
+      await userEvent.setup().keyboard('{Enter}');
+      await screen.findByText('Task view PAY-2');
+      expect(router.state.location.pathname).toBe('/w/acme/p/PAY/PAY-2');
+      expect(router.state.location.search).toEqual({ n: 'n-1', comment: 'c-1' });
+      expect(onOpen).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends ?n= alone for a notification without a comment', async () => {
+      const { router } = renderApp();
+      await screen.findByText('List');
+      act(() =>
+        openPeek({
+          key: 'PAY-1',
+          keys: ['PAY-1'],
+          from: 'Inbox',
+          notification: { id: 'n-2', unread: false, toggleRead: () => {} },
+        }),
+      );
+      await screen.findByRole('region', { name: 'Peek: PAY-1' });
+      await userEvent.setup().click(within(peek()).getByRole('button', { name: /Open/ }));
+      await screen.findByText('Task view PAY-1');
+      expect(router.state.location.search).toEqual({ n: 'n-2' });
+    });
+
+    it('drops the notification when J / K move to another task', async () => {
+      const toggleRead = vi.fn();
+      renderApp();
+      await screen.findByText('List');
+      act(() =>
+        openPeek({
+          key: 'PAY-1',
+          keys: ['PAY-1', 'PAY-2'],
+          from: 'Inbox',
+          notification: notification({ toggleRead }),
+        }),
+      );
+      await screen.findByRole('region', { name: 'Peek: PAY-1' });
+      const user = userEvent.setup();
+      await user.keyboard('j');
+      const panel = await screen.findByRole('region', { name: 'Peek: PAY-2' });
+      expect(panel.querySelector('[data-part="from-inbox"]')).toBeNull();
+      await user.keyboard('u');
+      expect(toggleRead).not.toHaveBeenCalled();
+      // The Inbox sets the next one; a notification for another key is ignored.
+      act(() => setPeekNotification('Inbox', 'PAY-1', notification()));
+      expect(panel.querySelector('[data-part="from-inbox"]')).toBeNull();
+      act(() => setPeekNotification('Inbox', 'PAY-2', notification({ id: 'n-3' })));
+      expect(peek().querySelector('[data-part="from-inbox"]')).toHaveTextContent('From your Inbox');
+    });
+
+    it('leaves other peeks as they were', async () => {
+      const { router } = renderApp();
+      await screen.findByText('List');
+      act(() => openPeek({ key: 'PAY-1', keys: ['PAY-1'], from: 'List' }));
+      // Only the Inbox's own peek takes a notification.
+      act(() => setPeekNotification('Inbox', 'PAY-1', notification()));
+      const panel = await screen.findByRole('region', { name: 'Peek: PAY-1' });
+      expect(panel.querySelector('[data-part="from-inbox"]')).toBeNull();
+      expect(within(panel).getByRole('contentinfo')).not.toHaveTextContent(/mark (un)?read/);
+      await within(panel).findByRole('heading', { name: /Task number 1/ });
+      await userEvent.setup().keyboard('{Enter}');
+      await screen.findByText('Task view PAY-1');
+      expect(router.state.location.search).toEqual({});
     });
   });
 

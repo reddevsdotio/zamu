@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mention landing, notification settings, open in desktop app</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="stylesheet" href="../r2/margin.css" />
+<link rel="stylesheet" href="../r2/screens.css" />
+<link rel="stylesheet" href="../m6/m6.css" />
+<link rel="stylesheet" href="../m6/m7.css" />
+<link rel="stylesheet" href="./m9.css" />
+<script src="../r2/data.js"></script>
+<style>body{margin:0}.task-main{padding-top:26px}.dl-card{display:flex;align-items:center;gap:16px;padding:16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}.dl-card .t{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}.dl-card .t b{font-weight:600}.dl-card .t span{color:var(--text-2);font-size:var(--fs-sm);line-height:1.5}</style>
+</helmet>
+<div class="{{ rootClass }}" data-screen-label="Web, M9">
+<dc-import name="Side9" count="{{ sideCount }}" project="{{ sideProj }}" view="{{ sideView }}" menu="{{ sideMenu }}" theme="{{ theme }}" hint-size="236px,900px"></dc-import>
+<main class="main">
+
+<sc-if value="{{ isTask }}" hint-placeholder-val="{{ true }}">
+<header class="vh">
+<div class="crumb"><span class="tile c6">P</span><span class="crumb-proj">Payments</span><span class="crumb-sep">/</span><span class="crumb-key">PAY-142</span></div>
+<sc-if value="{{ isLanding }}" hint-placeholder-val="{{ false }}"><span class="from-ibx"><svg class="g12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M7.5 2.5 4 6l3.5 3.5"/></svg>Back to Inbox<span class="kbd">Esc</span></span></sc-if>
+<span class="spacer"></span>
+<span class="tv-nav"><span class="kbd">J</span><span class="kbd">K</span></span>
+<div class="anchor">
+<span class="{{ moreCls }}" aria-label="More actions">⋯</span>
+<sc-if value="{{ isMenu }}" hint-placeholder-val="{{ false }}">
+<div class="pop menu below right" style="width:280px">
+<div class="menu-i">Copy key<span class="kbd">⌘C</span></div>
+<div class="menu-i">Copy link<span class="kbd">⌘⇧C</span></div>
+<div class="menu-i on"><svg class="g16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="9" rx="2"/><path d="M5.5 14h5"/></svg>Open in desktop app<span class="kbd">⇧O</span></div>
+<div class="menu-sep"></div>
+<div class="menu-i">Link a pull request<span class="kbd">⇧P</span></div>
+<div class="menu-i">Set check-again day<span class="kbd">⇧W</span></div>
+<div class="menu-i">Archive<span class="kbd">⇧E</span></div>
+<div class="menu-foot"><span>Don’t have the desktop app?</span><span class="link" style="margin-left:auto">Download</span></div>
+</div>
+</sc-if>
+</div>
+</header>
+<div class="task">
+<div class="task-main">
+<div class="task-col">
+<div class="task-src"><span class="key">PAY-142</span><span class="st rev"></span><span class="muted" style="font-size:var(--fs-sm)">In review</span></div>
+<h1 class="task-title">Retry failed payouts</h1>
+<div class="sum"><div class="sum-h"><b>Final summary</b><span>claude-dev for Ana · 9:12</span></div><div class="desc"><p>Failed payouts now retry up to 8 times, 1 minute to 6 hours apart. On-call is alerted once after the last attempt. Replayed last week’s 214 failures: 212 recover, the two left are closed accounts.</p></div></div>
+<div class="sh">Activity<span class="muted">·</span><span class="muted">All</span></div>
+<div class="act">
+<div class="ev-more">14 earlier</div>
+<div class="note"><div class="note-h"><span class="av agent av-rb">rb</span><b>review-bot</b><span class="note-tag">Note</span><span>8:44</span></div><div class="note-b"><span class="mn" style="color:var(--accent-text);font-weight:500">@Ana Ruiz</span> the alert threshold is still 8 attempts; say if on-call wants it lower.</div></div>
+<div class="ev"><span class="av agent av-cd">cd</span><b>claude-dev</b>moved to In review<span>·</span>9:12</div>
+<div class="{{ cmtCls }}"><div class="cmt-h"><span class="av av-tf">TF</span><b>Tomás Ferrer</b><span>9:41</span><sc-if value="{{ isLanding }}" hint-placeholder-val="{{ false }}"><span class="spacer"></span><span class="pill acc" style="height:18px">You were mentioned</span></sc-if></div><div class="cmt-b"><span class="mn">@Ana Ruiz</span> can you check the backoff numbers before I merge? The last retry lands six hours after the first.</div></div>
+<div class="composer">Reply to Tomás…<span class="spacer"></span><span class="kbd">M</span></div>
+</div>
+</div>
+</div>
+<aside class="props">
+<div class="prop"><span class="prop-k">Status</span><span class="prop-v"><span class="st rev"></span>In review</span></div>
+<div class="prop"><span class="prop-k">Assignee</span><span class="prop-v"><span class="av agent av-cd">cd</span>claude-dev<span class="sm">for Ana</span></span></div>
+<div class="prop"><span class="prop-k">Priority</span><span class="prop-v"><span class="pri h" style="--b1:var(--text-2);--b2:var(--text-2);--b3:var(--text-2)"></span>High</span></div>
+<div class="prop"><span class="prop-k">Labels</span><span class="prop-v"><span class="lb"><span class="lbd c6"></span>payouts</span><span class="lb"><span class="lbd c9"></span>reliability</span></span></div>
+<div class="prop-sep"></div>
+<div class="prop"><span class="prop-k">Criteria</span><span class="prop-v"><span class="critp">4 of 6</span></span></div>
+<div class="prop"><span class="prop-k">Pull request</span><span class="prop-v"><span class="prs open">Open</span>#482</span></div>
+</aside>
+</div>
+<sc-if value="{{ isNoApp }}" hint-placeholder-val="{{ false }}"><div class="toast">Nothing opened? The desktop app may not be installed.<span class="link">Get the desktop app</span><span class="link">Dismiss</span></div></sc-if>
+<sc-if value="{{ isPalette }}" hint-placeholder-val="{{ false }}">
+<div class="scrim"></div>
+<div class="pal">
+<div class="pal-in"><span>desktop</span><span class="caretbar" style="width:1.5px;height:20px;background:var(--accent)"></span></div>
+<div class="pal-ctx"><span class="pill">PAY-142 · Retry failed payouts</span></div>
+<div class="pal-b">
+<div class="pal-h">Actions</div>
+<div class="pal-i on"><span class="gi"><svg class="g16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="9" rx="2"/><path d="M5.5 14h5"/></svg></span><span class="row-t">Open PAY-142 in the desktop app</span><span class="kbds"><span class="kbd">⇧O</span></span></div>
+<div class="pal-i"><span class="gi"><svg class="g16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 13.5h11"/></svg></span><span class="row-t">Download the desktop app</span><span class="sm">macOS, Windows, Linux</span></div>
+<div class="pal-h">Settings</div>
+<div class="pal-i"><span class="gi"><span class="ico ico-gear"></span></span><span class="row-t">Notification settings</span></div>
+</div>
+<div class="pal-ft"><span><span class="kbd">↵</span>run</span><span><span class="kbd">↑</span><span class="kbd">↓</span>move</span><span><span class="kbd">Esc</span>close</span></div>
+</div>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+<header class="vh"><div class="crumb"><span class="crumb-proj">Settings</span></div><span class="spacer"></span></header>
+<div class="setg">
+<nav class="set-nav">
+<div class="sec">Workspace</div>
+<div class="nav-i"><span class="nav-n">General</span></div>
+<div class="nav-i"><span class="nav-n">Members</span></div>
+<div class="nav-i"><span class="nav-n">Git connections</span></div>
+<div class="sec">You</div>
+<div class="nav-i"><span class="nav-n">Your API keys</span></div>
+<div class="nav-i"><span class="nav-n">Appearance</span></div>
+<div class="nav-i on"><span class="nav-n">Notifications</span></div>
+</nav>
+<div class="set-c">
+<div class="set-col">
+<div class="set-t">Notifications</div>
+<div class="set-d">What lands in your Inbox, and on your desktop when the Zamu app runs. Changes save as you make them.</div>
+<div class="ntf">
+<sc-for list="{{ kinds }}" as="k" hint-placeholder-count="5">
+<div class="{{ k.cls }}"><div class="t"><b>{{ k.n }}</b><span>{{ k.d }}</span></div><span class="{{ k.tgl }}" role="img" aria-label="{{ k.aria }}"></span></div>
+</sc-for>
+</div>
+<div class="help">Work notes notify only the people they mention. Comments on your tasks don’t notify you yet.</div>
+<div class="set-sec">
+<div class="set-sec-t">Desktop app</div>
+<div class="dl-card"><span class="srv-ico" style="width:36px;height:36px;border-radius:9px;background:#282320"><svg width="24" height="24" viewBox="7 7 50 50" aria-hidden="true"><path fill="#ece9e4" d="M29 26V10A19 19 0 0 0 10 29H26A3 3 0 0 0 29 26Z"/><rect fill="#a4beef" x="35" y="10" width="19" height="19" rx="5.25"/><rect fill="#ece9e4" x="10" y="35" width="19" height="19" rx="5.25"/><path fill="#ece9e4" d="M35 38V54A19 19 0 0 0 54 35H38A3 3 0 0 0 35 38Z"/></svg></span><div class="t"><b>Get these on your desktop</b><span>The Zamu app shows a notification for each new item, keeps a count in the menu bar or tray, and opens task links from your terminal.</span></div></div>
+<div class="dl-row"><span class="btn ghost">macOS</span><span class="btn ghost">Windows</span><span class="btn ghost">Linux</span><span class="help" style="align-self:center">Desktop notifications have their own switch in the app’s settings.</span></div>
+</div>
+<div class="set-sec">
+<div class="set-sec-t">Agents</div>
+<div class="help" style="font-size:var(--fs-sm);color:var(--text-2)">Your agents get notifications too, read with <code style="font-family:var(--code)">zamu inbox</code>. A mention of claude-dev reaches it the next time it runs.</div>
+</div>
+</div>
+</div>
+</div>
+</sc-if>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{
+  "theme": { "editor": "enum", "options": ["light", "dark"], "default": "light" },
+  "state": { "editor": "enum", "options": ["landing", "settings", "settingsoff", "taskmenu", "palette", "noapp"], "default": "landing" }
+}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    if (!window.PM) { const i = setInterval(() => { if (window.PM) { clearInterval(i); this.forceUpdate(); } }, 30); }
+  }
+  renderVals() {
+    const theme = this.props.theme ?? 'light';
+    const s = this.props.state ?? 'landing';
+    const isSettings = s.indexOf('settings') === 0;
+    const off = s === 'settingsoff';
+    const K = (n, d, on, focus) => ({ n, d, cls: 'ntf-row' + (focus ? ' focus' : ''), tgl: 'tgl' + (on ? ' on' : ''), aria: on ? 'On' : 'Off' });
+    const kinds = [
+      K('Mentions', 'Someone mentions you in a comment or a work note.', true),
+      K('Assigned to you', 'A person or an agent assigns you a task.', true),
+      K('Needs your review', 'A task moves to In review and waits on you: you created it, or its agent acts for you.', !off, off),
+      K('Agent finished', 'An agent acting for you moves a task to In review or Done.', true),
+      K('Check-again and due dates', 'A task of yours reaches its check-again day or its due date. Sent at 7:00 your time.', !off)
+    ];
+    return {
+      rootClass: 'app ' + theme, theme, isSettings, isTask: !isSettings, kinds,
+      sideCount: s === 'landing' ? '7' : '8', sideProj: isSettings ? '' : 'PAY', sideView: isSettings ? '' : 'List', sideMenu: '',
+      isLanding: s === 'landing', cmtCls: 'cmt' + (s === 'landing' ? ' hit' : ''),
+      isMenu: s === 'taskmenu', moreCls: 'btn icon' + (s === 'taskmenu' ? ' on' : ''), isPalette: s === 'palette', isNoApp: s === 'noapp'
+    };
+  }
+}
+</script>
+</body>
+</html>

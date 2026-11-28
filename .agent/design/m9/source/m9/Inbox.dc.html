@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Inbox</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="stylesheet" href="../r2/margin.css" />
+<link rel="stylesheet" href="../r2/screens.css" />
+<link rel="stylesheet" href="../m6/m6.css" />
+<link rel="stylesheet" href="../m6/m7.css" />
+<link rel="stylesheet" href="./m9.css" />
+<script src="../r2/data.js"></script>
+<style>body{margin:0}.nt-l2.wrap{white-space:normal}.nt-l2.wrap .row-t{white-space:normal;overflow:visible}</style>
+</helmet>
+<div class="{{ rootClass }}" data-screen-label="Inbox">
+<dc-import name="Side9" inbox="{{ true }}" count="{{ sideCount }}" update="{{ update }}" menu="{{ menu }}" theme="{{ theme }}" hint-size="236px,900px"></dc-import>
+<main class="main">
+<header class="vh">
+<div class="crumb"><span class="crumb-proj">Inbox</span></div>
+<div class="tabs ibx-tabs">
+<span class="{{ tabU }}">Unread<sc-if value="{{ hasUnread }}" hint-placeholder-val="{{ true }}"><span class="nav-count">{{ unreadN }}</span></sc-if></span>
+<span class="{{ tabA }}">All</span>
+<span class="kbd" style="align-self:center;margin-left:4px">V</span>
+</div>
+<span class="spacer"></span>
+<span class="{{ markCls }}">Mark all read<span class="kbd">⇧U</span></span>
+<span class="btn icon ghost" aria-label="Notification settings"><span class="ico ico-gear"></span></span>
+</header>
+<div class="ibx">
+<sc-if value="{{ isError }}" hint-placeholder-val="{{ false }}">
+<div style="padding:16px 18px"><div class="err"><span class="glyph-warn">!</span>Couldn’t load your notifications. The server didn’t answer.<span class="btn sm ghost">Try again</span></div></div>
+</sc-if>
+<sc-if value="{{ isLoading }}" hint-placeholder-val="{{ false }}">
+<div class="list">
+<div class="grp"><span class="skel w12"></span></div>
+<sc-for list="{{ skel }}" as="s" hint-placeholder-count="6"><div class="ibx-skel"><span></span><span class="skel round" style="width:22px;height:22px"></span><span class="lines"><span class="{{ s.a }}"></span><span class="{{ s.b }}"></span></span><span class="skel w12"></span></div></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}">
+<div class="ibx-empty"><div class="empty">
+<span class="off-ill"><svg width="26" height="26" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" aria-hidden="true"><path d="M2.25 9.5v3a1.5 1.5 0 0 0 1.5 1.5h8.5a1.5 1.5 0 0 0 1.5-1.5v-3L11.9 3.4a1 1 0 0 0-.95-.65h-5.9a1 1 0 0 0-.95.65Z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></svg></span>
+<div class="empty-t">{{ emptyT }}</div>
+<div class="empty-d">{{ emptyD }}</div>
+<sc-if value="{{ emptyNever }}" hint-placeholder-val="{{ false }}"><div class="empty-a"><span class="btn ghost">Notification settings</span></div></sc-if>
+</div></div>
+</sc-if>
+<sc-if value="{{ isList }}" hint-placeholder-val="{{ true }}">
+<div class="list">
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="2">
+<div class="grp"><span>{{ g.name }}</span><span class="col-count">{{ g.count }}</span></div>
+<sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="3">
+<div class="{{ r.cls }}">
+<span class="{{ r.dotCls }}"></span>
+<sc-if value="{{ r.isAv }}" hint-placeholder-val="{{ true }}"><span class="{{ r.avCls }}">{{ r.avI }}</span></sc-if>
+<sc-if value="{{ r.isWait }}" hint-placeholder-val="{{ false }}"><span class="sys-av" aria-label="Check-again day"><span class="ico-wait"></span></span></sc-if>
+<sc-if value="{{ r.isDue }}" hint-placeholder-val="{{ false }}"><span class="sys-av" aria-label="Due date"><svg class="g12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="9" height="8" rx="1.8"/><path d="M1.5 5.2h9M4 1v2.4M8 1v2.4"/></svg></span></sc-if>
+<div class="nt-b">
+<div class="nt-l1"><sc-if value="{{ r.hasTri }}" hint-placeholder-val="{{ false }}"><span class="{{ r.triCls }}"></span></sc-if><b>{{ r.actor }}</b><span class="what">{{ r.what }}</span><sc-if value="{{ r.hasFor }}" hint-placeholder-val="{{ false }}"><span class="muted">{{ r.forTxt }}</span></sc-if></div>
+<div class="{{ r.l2Cls }}"><span class="key">{{ r.key }}</span><span class="{{ r.stCls }}"></span><span class="row-t">{{ r.title }}</span>
+<sc-if value="{{ r.hasChk }}" hint-placeholder-val="{{ false }}"><span class="chk ready"><span class="ico-wait"></span>Check again: today</span></sc-if>
+<sc-if value="{{ r.hasDue }}" hint-placeholder-val="{{ false }}"><span class="due soon">Due today</span></sc-if>
+</div>
+<sc-if value="{{ r.hasQuote }}" hint-placeholder-val="{{ false }}"><div class="{{ r.qCls }}">{{ r.qPre }}<span class="mn">{{ r.qMn }}</span>{{ r.qPost }}</div></sc-if>
+<sc-if value="{{ r.hasSum }}" hint-placeholder-val="{{ false }}"><div class="nt-sum">{{ r.sum }}</div></sc-if>
+<sc-if value="{{ r.hasKids }}" hint-placeholder-val="{{ false }}"><div class="nt-kids"><sc-for list="{{ r.kids }}" as="k" hint-placeholder-count="3"><div class="nt-kid"><div class="nt-l1"><span class="note-tag">{{ k.kind }}</span><span class="muted" style="font-size:var(--fs-xs)">{{ k.time }}</span></div><div class="nt-q">{{ k.pre }}<span class="mn">{{ k.mn }}</span>{{ k.post }}</div></div></sc-for></div></sc-if>
+</div>
+<div class="nt-r"><span class="nt-k"><span class="kbd">↵</span>Open<span class="kbd">Space</span>Peek<span class="kbd">U</span>{{ r.uTxt }}</span><span class="nt-t">{{ r.time }}</span></div>
+</div>
+</sc-for>
+</sc-for>
+<sc-if value="{{ isLong }}" hint-placeholder-val="{{ false }}"><div class="nt-more">Showing 50 of 236<span class="btn sm ghost">Load 50 more</span></div></sc-if>
+</div>
+</sc-if>
+</div>
+<sc-if value="{{ isPeek }}" hint-placeholder-val="{{ false }}">
+<div class="peek">
+<div class="peek-hd"><span class="key">PAY-142</span><span class="st rev"></span><span class="muted" style="font-size:var(--fs-sm)">In review</span><span class="spacer"></span><span class="from-ibx">From your Inbox</span><span class="btn sm ghost">Open<span class="kbd">↵</span></span></div>
+<div class="peek-b">
+<div class="task-title" style="font-size:24px;margin:0">Retry failed payouts</div>
+<div class="peek-props"><span class="pill">claude-dev for Ana</span><span class="pill acc">4 of 6 criteria</span><span class="prm"><span class="ico-branch"></span>#482 open</span></div>
+<div class="sum" style="margin:4px 0 0"><div class="sum-h"><b>Final summary</b><span>claude-dev · 9:12</span></div><div class="desc"><p>Failed payouts now retry up to 8 times, 1 minute to 6 hours apart. On-call is alerted once after the last attempt.</p></div></div>
+<div class="sh" style="margin-top:6px">Latest</div>
+<div class="cmt hit"><div class="cmt-h"><span class="av av-tf">TF</span><b>Tomás Ferrer</b><span>9:41</span></div><div class="cmt-b"><span class="mn">@Ana Ruiz</span> can you check the backoff numbers before I merge? The last retry lands six hours after the first.</div></div>
+</div>
+<div class="peek-ft"><span><span class="kbd">J</span><span class="kbd">K</span>next and previous</span><span><span class="kbd">U</span>mark unread</span><span><span class="kbd">S</span>status</span><span><span class="kbd">M</span>reply</span><span><span class="kbd">Esc</span>close</span></div>
+</div>
+</sc-if>
+<sc-if value="{{ isToast }}" hint-placeholder-val="{{ false }}"><div class="toast">Marked 8 as read<span class="link">Undo</span><span class="kbd" style="background:oklch(1 0 0 / .16);color:var(--bg)">⌘Z</span></div></sc-if>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{
+  "theme": { "editor": "enum", "options": ["light", "dark"], "default": "light" },
+  "state": { "editor": "enum", "options": ["unread", "all", "all1280", "focus", "peek", "markall", "never", "loading", "error", "long"], "default": "unread" },
+  "frame": { "editor": "enum", "options": ["", "narrow", "mac", "win", "mac1024", "win1024"], "default": "" },
+  "update": { "editor": "boolean", "default": false },
+  "menu": { "editor": "enum", "options": ["", "user", "userdesk"], "default": "" }
+}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    if (!window.PM) { const i = setInterval(() => { if (window.PM) { clearInterval(i); this.forceUpdate(); } }, 30); }
+  }
+  renderVals() {
+    const theme = this.props.theme ?? 'light';
+    const s = this.props.state ?? 'unread';
+    const frame = this.props.frame ?? '';
+    const AV = { ana: ['av av-ana lg', 'AR'], tf: ['av av-tf lg', 'TF'], cd: ['av agent av-cd lg', 'cd'], rb: ['av agent av-rb lg', 'rb'] };
+    const N = (o) => {
+      const read = !!o.read;
+      const sys = o.sys || '';
+      return {
+        cls: 'nt' + (read ? ' read' : '') + (o.sel ? ' sel' : '') + (o.focus ? ' focus' : '') + (o.hover ? ' hover' : ''),
+        dotCls: 'udot' + (read ? ' off' : ''), isAv: !sys, isWait: sys === 'wait', isDue: sys === 'due',
+        avCls: o.av ? AV[o.av][0] : '', avI: o.av ? AV[o.av][1] : '',
+        hasTri: !!o.kids, triCls: o.open ? 'tri down' : 'tri',
+        actor: o.actor, what: o.what || '', hasFor: !!o.forTxt, forTxt: o.forTxt || '',
+        l2Cls: 'nt-l2' + (o.wrap ? ' wrap' : ''), key: o.key, stCls: 'st ' + (o.st || 'todo'), title: o.title,
+        hasChk: sys === 'wait', hasDue: sys === 'due',
+        hasQuote: !!o.q, qCls: 'nt-q' + (o.full ? ' full' : '') + (sys === 'wait' ? '' : ''), qPre: o.q ? o.q[0] : '', qMn: o.q ? o.q[1] : '', qPost: o.q ? o.q[2] : '',
+        hasSum: !!o.sum, sum: o.sum || '',
+        hasKids: !!o.kids && !!o.open, kids: o.kids || [],
+        uTxt: read ? 'Mark unread' : 'Mark read', time: o.time
+      };
+    };
+    const kids = [
+      { kind: 'Note', time: '8:50', pre: 'Replayed last week’s failures against the new schedule: 212 of 214 recover. ', mn: '@Ana Ruiz', post: ' the two left are closed accounts.' },
+      { kind: 'Note', time: '8:44', pre: '', mn: '@Ana Ruiz', post: ' the alert threshold is still 8 attempts; say if on-call wants it lower.' },
+      { kind: 'Comment', time: '8:41', pre: 'Backoff table looks right. ', mn: '@Ana Ruiz', post: ' one question on the 6-hour cap, see the note below.' }
+    ];
+    const allRead = s === 'all' || s === 'all1280' || s === 'long';
+    const today = (r) => [
+      N({ av: 'tf', actor: 'Tomás Ferrer', what: 'mentioned you in a comment', key: 'PAY-142', st: 'rev', title: 'Retry failed payouts', q: ['', '@Ana Ruiz', ' can you check the backoff numbers before I merge? The last retry lands six hours after the first.'], time: '9:41', sel: s === 'focus', focus: s === 'focus', read: r && false }),
+      N({ av: 'cd', actor: 'claude-dev', what: 'finished and moved it to In review', forTxt: 'for you', key: 'PAY-142', st: 'rev', title: 'Retry failed payouts', sum: 'Failed payouts now retry up to 8 times, 1 minute to 6 hours apart.', time: '9:12', hover: s === 'focus' }),
+      N({ av: 'rb', actor: 'review-bot', what: 'mentioned you 3 times', forTxt: 'acts for Tomás', key: 'PAY-142', st: 'rev', title: 'Retry failed payouts', kids, open: s === 'all' || s === 'all1280' || s === 'focus', time: '8:50' }),
+      N({ av: 'tf', actor: 'Tomás Ferrer', what: 'assigned you', key: 'PAY-151', st: 'todo', title: 'Payout report in CSV', time: '8:03' }),
+      N({ sys: 'wait', actor: 'Check again today', key: 'PAY-131', st: 'todo', title: 'Rotate the bank API certificate', q: ['The bank issues the new certificate on Dec 1', '', ''], time: '7:00' }),
+      N({ sys: 'due', actor: 'Due today', key: 'PAY-148', st: 'prog', title: 'Close the November ledger', time: '7:00' })
+    ];
+    const yesterday = [
+      N({ av: 'tf', actor: 'Tomás Ferrer', what: 'moved it to In review · waits on you', key: 'HBR-185', st: 'rev', title: 'Show a sync error banner when a bank connection expires', time: '16:20', read: true }),
+      N({ av: 'cd', actor: 'claude-dev', what: 'finished and moved it to Done', forTxt: 'for you', key: 'HBR-182', st: 'done', title: 'Translate onboarding into French, Dutch, German, Spanish and Italian', sum: 'All five locales ship; German and Dutch plurals now use the ICU rules.', time: '11:05', read: true }),
+      N({ av: 'tf', actor: 'Tomás Ferrer', what: 'mentioned you in a note', key: 'ATL-40', st: 'prog', title: 'Move search indexing to the worker', q: ['Index lag is down to 40 s. ', '@Ana Ruiz', ' okay to drop the old cron?'], time: '9:30', read: true })
+    ];
+    const earlier = [
+      N({ av: 'cd', actor: 'claude-dev', what: 'finished and moved it to In review', forTxt: 'for you', key: 'HBR-110', st: 'rev', title: 'Point the mobile client at the new bank-connection routes', time: 'Nov 25', read: true }),
+      N({ av: 'tf', actor: 'Tomás Ferrer', what: 'mentioned you in a comment', key: 'HBR-201', st: 'prog', wrap: s === 'long', title: 'Reconcile pending card transactions that settle with a different amount, currency or merchant name after the authorisation window closes', full: s === 'long',
+        q: ['', '@Ana Ruiz', ' here is where I landed after two days on this. The settlement file carries the final amount, but the merchant name can change between the authorisation and the settlement, and about 3% of rows change currency too because the card was used abroad. Matching on amount alone pairs the wrong rows.\n\nI think we match on the network reference first, fall back to amount plus a 3-day window, and send everything left to the review queue with both rows side by side. That keeps the false matches near zero and the queue under 40 rows a day on last month’s data.\n\nCan you look before Thursday? claude-dev has the branch ready once we agree.'], time: 'Nov 24', read: true }),
+      N({ av: 'tf', actor: 'Tomás Ferrer', what: 'assigned you', key: 'HBR-10', st: 'todo', title: 'Legal review of the pricing sentence in the terms', time: 'Nov 22', read: true }),
+      N({ sys: 'wait', actor: 'Check again today', key: 'HBR-88', st: 'todo', title: 'Re-test push delivery on the new Android beta', q: ['Beta 3 was due on Nov 28', '', ''], time: 'Nov 21', read: true })
+    ];
+    const G = (name, rows, c) => ({ name, rows, count: c || String(rows.length) });
+    let groups = [G('Today', today(false), '8')];
+    if (allRead) groups = groups.concat([G('Yesterday', yesterday), G('Earlier', s === 'long' ? earlier : earlier.slice(0, 2), s === 'long' ? '225' : '27')]);
+    if (s === 'long') groups = [G('Earlier', earlier, '225')];
+    const isLoading = s === 'loading', isError = s === 'error', never = s === 'never', markall = s === 'markall';
+    const isEmpty = never || markall;
+    const tabUnread = !(allRead);
+    const frameCls = frame === 'mac' ? ' desk mac' : frame === 'win' ? ' desk winos' : frame === 'mac1024' ? ' desk mac narrow' : frame === 'win1024' ? ' desk winos narrow' : frame === 'narrow' ? ' narrow' : '';
+    return {
+      rootClass: 'app ' + theme + (s === 'all1280' ? ' w1280' : '') + frameCls, theme,
+      sideCount: never || markall ? '' : '8', update: this.props.update === true || this.props.update === 'true', menu: this.props.menu || '',
+      tabU: 'tab' + (tabUnread ? ' on' : ''), tabA: 'tab' + (tabUnread ? '' : ' on'), hasUnread: !(never || markall), unreadN: '8',
+      markCls: 'btn ghost' + (never || markall || isLoading ? ' disabled' : ''),
+      isLoading, isError, isEmpty, emptyNever: never, isList: !isLoading && !isEmpty, isLong: s === 'long',
+      emptyT: never ? 'Nothing here yet' : 'Nothing new',
+      emptyD: never ? 'When someone mentions you, assigns you a task or an agent finishes work for you, it lands here. Choose what notifies you in Notification settings.' : 'You’ve read everything. Older notifications are under All.',
+      groups: isError ? [] : groups, isPeek: s === 'peek', isToast: markall,
+      skel: [{ a: 'skel w45', b: 'skel w60' }, { a: 'skel w30', b: 'skel w80' }, { a: 'skel w45', b: 'skel w30' }, { a: 'skel w60', b: 'skel w45' }, { a: 'skel w30', b: 'skel w60' }, { a: 'skel w45', b: 'skel w20' }]
+    };
+  }
+}
+</script>
+</body>
+</html>

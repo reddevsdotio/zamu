@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Sidebar with Inbox</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="stylesheet" href="../r2/margin.css" />
+<link rel="stylesheet" href="./m9.css" />
+<script src="../r2/data.js"></script>
+</helmet>
+<aside class="side" data-screen-label="Sidebar with Inbox" style="height:100%;position:relative">
+<div class="ws" style="flex:none"><span class="ws-logo">N</span><span class="nav-l nav-n">Northwind Labs</span><span class="nav-l caret">▾</span></div>
+<div class="cmdk"><span class="ico ico-search"></span><span class="nav-l nav-n">Search or jump to</span><span class="nav-l kbd">⌘K</span></div>
+<div class="{{ homeCls }}"><span class="ico ico-home"></span><span class="nav-l nav-n">Home</span><span class="nav-l nav-count hot">7</span></div>
+<div class="{{ inboxCls }}">
+<span class="nav-ico"><svg class="g16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2.25 9.5v3a1.5 1.5 0 0 0 1.5 1.5h8.5a1.5 1.5 0 0 0 1.5-1.5v-3L11.9 3.4a1 1 0 0 0-.95-.65h-5.9a1 1 0 0 0-.95.65Z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></svg><sc-if value="{{ badge }}" hint-placeholder-val="{{ false }}"><span class="bdg"></span></sc-if></span>
+<span class="nav-l nav-n">Inbox</span>
+<sc-if value="{{ hasCount }}" hint-placeholder-val="{{ true }}"><span class="nav-l nav-count unread">{{ count }}</span></sc-if>
+</div>
+<div class="sec">Projects</div>
+<sc-for list="{{ projects }}" as="p" hint-placeholder-count="6">
+<div class="{{ p.cls }}"><span class="{{ p.tile }}">{{ p.initial }}</span><span class="nav-l nav-n">{{ p.name }}</span><span class="nav-l nav-count">{{ p.open }}</span></div>
+<sc-if value="{{ p.expanded }}"><sc-for list="{{ p.views }}" as="v"><div class="{{ v.cls }}"><span class="nav-l nav-n">{{ v.name }}</span></div></sc-for></sc-if>
+</sc-for>
+<div class="side-foot">
+<sc-if value="{{ update }}" hint-placeholder-val="{{ false }}">
+<div class="side-upd nav-l"><b>Zamu 0.15.0 is ready</b><span class="sm">Restart to update. Your place in the app is kept.</span><span class="acts"><span class="btn sm primary">Restart now</span><span class="btn sm ghost">On next launch</span></span></div>
+</sc-if>
+<div class="nav-i"><span class="ico ico-gear"></span><span class="nav-l nav-n">Workspace settings</span></div>
+<div class="anchor">
+<div class="{{ userCls }}" style="flex:1"><span class="av av-ana lg">AR</span><span class="nav-l nav-n">Ana Ruiz</span></div>
+<sc-if value="{{ userOpen }}" hint-placeholder-val="{{ false }}">
+<div class="pop menu" style="left:0;bottom:calc(100% + 8px);width:320px">
+<div class="menu-i" style="min-height:48px"><span class="av av-ana xl">AR</span><span style="display:flex;flex-direction:column"><b style="font-weight:600">Ana Ruiz</b><span class="sm">ana@northwind.test</span></span></div>
+<div class="menu-sep"></div>
+<sc-if value="{{ desk }}" hint-placeholder-val="{{ false }}">
+<div class="menu-h">Server</div>
+<div class="menu-i on"><span class="srv-ico" style="width:18px;height:18px;font-size:9px">N</span><span class="nav-n">Northwind</span><span class="sm">projects.northwind.test</span><span class="chk"><span class="check"></span></span></div>
+<div class="menu-i"><span class="srv-ico b" style="width:18px;height:18px;font-size:9px">L</span><span class="nav-n">Local</span><span class="kbd">⌘2</span></div>
+<div class="menu-i dim"><span class="ico ico-plus"></span>Add a server…</div>
+<div class="menu-sep"></div>
+</sc-if>
+<div class="menu-i" style="justify-content:space-between"><span>Theme</span><span class="seg"><span class="seg-i">System</span><span class="{{ lightCls }}">Light</span><span class="{{ darkCls }}">Dark</span></span></div>
+<div class="menu-i">Notifications</div>
+<div class="menu-i">My API keys</div>
+<div class="menu-i">Keyboard shortcuts<span class="kbd">?</span></div>
+<sc-if value="{{ desk }}" hint-placeholder-val="{{ false }}"><div class="menu-i">App settings<span class="kbd">⌘,</span></div></sc-if>
+<div class="menu-sep"></div>
+<div class="menu-i">Sign out</div>
+</div>
+</sc-if>
+</div>
+</div>
+</aside>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{
+  "count": { "editor": "text", "default": "3" },
+  "inbox": { "editor": "boolean", "default": false },
+  "home": { "editor": "boolean", "default": false },
+  "project": { "editor": "text", "default": "" },
+  "view": { "editor": "text", "default": "" },
+  "menu": { "editor": "enum", "options": ["", "user", "userdesk"], "default": "" },
+  "update": { "editor": "boolean", "default": false },
+  "theme": { "editor": "enum", "options": ["light", "dark"], "default": "light" }
+}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    if (!window.PM) { const i = setInterval(() => { if (window.PM) { clearInterval(i); this.forceUpdate(); } }, 30); }
+  }
+  renderVals() {
+    const P = window.PM;
+    const t = (v) => v === true || v === 'true';
+    const inbox = t(this.props.inbox);
+    const home = t(this.props.home);
+    const count = this.props.count ?? '3';
+    const menu = this.props.menu || '';
+    const dark = this.props.theme === 'dark';
+    const proj = this.props.project || '';
+    return {
+      projects: P ? P.side(proj, this.props.view || '') : [],
+      homeCls: 'nav-i' + (home ? ' on' : ''), inboxCls: 'nav-i' + (inbox ? ' on' : ''),
+      hasCount: count !== '' && count !== '0', count, badge: count !== '' && count !== '0',
+      update: t(this.props.update), userOpen: menu === 'user' || menu === 'userdesk', desk: menu === 'userdesk',
+      userCls: 'nav-i' + (menu ? ' on' : ''),
+      lightCls: dark ? 'seg-i' : 'seg-i on', darkCls: dark ? 'seg-i on' : 'seg-i'
+    };
+  }
+}
+</script>
+</body>
+</html>

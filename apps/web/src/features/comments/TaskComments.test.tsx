@@ -289,6 +289,8 @@ describe('comment box', () => {
     expect(options.map((option) => option.textContent)).toEqual([expect.stringContaining('claude-dev')]);
     expect(options[0]).toHaveTextContent('for Ana');
     expect(composer()).toHaveAttribute('aria-activedescendant', options[0]?.id);
+    // M9: the footer says what a mention does.
+    expect(picker.parentElement).toHaveTextContent('Mentioned members get a notification.');
 
     await user.keyboard('{Enter}');
     const link = `[@claude-dev](mention:${FAKE_PEOPLE.claude.id}) `;

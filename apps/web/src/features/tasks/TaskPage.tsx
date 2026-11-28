@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import type { Task, TimelineItem } from '@zamu/contracts';
+import { type Task, type TimelineItem, taskWebPath } from '@zamu/contracts';
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button as AriaButton,
@@ -10,6 +10,10 @@ import {
 } from 'react-aria-components';
 import { CommentComposer } from '~/features/comments/CommentComposer';
 import { TaskTimeline } from '~/features/comments/TaskTimeline';
+import { useMarkOpenedNotification } from '~/features/inbox/queries';
+import { type Command, useRegisterCommands } from '~/features/palette/registry';
+import { DESKTOP_DOWNLOAD_URL, openInDesktopApp } from '~/features/shell/desktop-app';
+import { inboxHref } from '~/features/shell/paths';
 import {
   ARCHIVED_TEXT,
   showFieldToast,
@@ -29,6 +33,7 @@ import {
   type ChecklistHandle,
   ClippedText,
   cn,
+  FromInboxChip,
   Menu,
   MenuItem,
   MenuSeparator,
@@ -64,11 +69,18 @@ import { BlockedBySection, projectOfKey, SubtasksSection } from './TaskPageRelat
 // the finishing step first. M7: the pull requests sit between the description and the criteria (⇧P
 // links one); ⇧W sets the check-again day; ⇧E archives the task, or restores an archived one. An
 // archived task (frame 087) opens with the archived bar, changes nothing, and its comment box says to
-// restore it first; a mirrored one shows the bar without Restore (Backlog.md's folder decides).
+// restore it first; a mirrored one shows the bar without Restore (Backlog.md's folder decides). M9: opened
+// from the Inbox (?n=), the page marks that notification read once, shows "Back to Inbox" after the crumb,
+// and Esc goes back there; ?comment= lands on the comment a mention points at. ⇧O, the more menu and the
+// palette open the task in the desktop app.
 
 export interface TaskPageProps {
   projectKey: string;
   taskKey: string;
+  /** M9: the notification the task was opened from (?n=). */
+  n?: string;
+  /** M9: the comment a mention points at (?comment=). */
+  comment?: string;
 }
 
 /**
@@ -103,7 +115,7 @@ function useProjectDefaults(projectKey: string): readonly string[] {
 
 const NO_DEFAULTS: readonly string[] = [];
 
-export function TaskPage({ projectKey, taskKey }: TaskPageProps) {
+export function TaskPage({ projectKey, taskKey, n, comment }: TaskPageProps) {
   const workspace = useWorkspaceSlug();
   const workspaceId = useWorkspaceId();
   const api = useApi();
@@ -114,8 +126,16 @@ export function TaskPage({ projectKey, taskKey }: TaskPageProps) {
   const nav = useTaskNavigation(workspaceId, taskKey);
   const [titleAway, setTitleAway] = useState(false);
   const { copied, copy } = useCopy();
-  // Esc: back to the view the task came from; without one, the list with its last filters.
+  const fromInbox = n != null;
+  useMarkOpenedNotification(n);
+  const openInApp = () =>
+    openInDesktopApp(`${window.location.origin}${taskWebPath(workspace, projectKey, taskKey)}`);
+  useDesktopCommands(taskKey, openInApp);
+  useHotkeys({ 'Shift+o': openInApp });
+  // Esc: back to the Inbox when the task came from there, else to the view the task came from; without
+  // one, the list with its last filters.
   const back = () => {
+    if (fromInbox) return void router.navigate({ href: inboxHref(workspace) });
     if (nav.returnTo)
       return void router.navigate({ href: backHref(workspace, projectKey, taskKey, nav.returnTo) });
     void router.navigate({
@@ -162,6 +182,7 @@ export function TaskPage({ projectKey, taskKey }: TaskPageProps) {
             </Button>
             <MoreMenu
               onCopyKey={() => void copy(taskKey)}
+              onOpenInApp={openInApp}
               fileUrl={task?.backlog?.fileUrl ?? null}
               archive={task && !mirror.isMirrored ? (task.archivedAt ? 'restore' : 'archive') : null}
               onArchive={() => (task ? toggleArchive(task) : undefined)}
@@ -169,6 +190,7 @@ export function TaskPage({ projectKey, taskKey }: TaskPageProps) {
           </>
         }
       >
+        {fromInbox ? <FromInboxChip href={inboxHref(workspace)} /> : null}
         {titleAway && task ? (
           <span className="max-w-130 min-w-0 truncate text-md font-medium text-fg-2">{task.title}</span>
         ) : null}
@@ -180,6 +202,7 @@ export function TaskPage({ projectKey, taskKey }: TaskPageProps) {
           projectKey={projectKey}
           isMirrored={mirror.isMirrored}
           isHidden={mirror.isHidden}
+          landOn={comment ?? null}
           onTitleAway={setTitleAway}
           onBack={back}
           onPrev={nav.prev ? () => go(nav.prev) : null}
@@ -240,13 +263,39 @@ function useArchiveToggle() {
   };
 }
 
+/** M9: "Open PAY-142 in the desktop app" in the palette, with ⇧O. */
+function useDesktopCommands(taskKey: string, openInApp: () => void) {
+  const latest = useRef(openInApp);
+  latest.current = openInApp;
+  const commands = useMemo<Command[]>(
+    () => [
+      {
+        id: 'task.open-desktop',
+        title: `Open ${taskKey} in the desktop app`,
+        section: 'task',
+        context: taskKey,
+        keywords: ['desktop', 'app', 'zamu'],
+        shortcut: 'Shift+o',
+        run: () => {
+          latest.current();
+        },
+      },
+    ],
+    [taskKey],
+  );
+  useRegisterCommands(commands);
+}
+
 function MoreMenu({
   onCopyKey,
+  onOpenInApp,
   fileUrl,
   archive,
   onArchive,
 }: {
   onCopyKey: () => void;
+  /** M9: hands the task's zamu:// link to the desktop app. */
+  onOpenInApp: () => void;
   fileUrl: string | null;
   /** M7: Archive or Restore in the menu; null for mirrored tasks. */
   archive?: 'archive' | 'restore' | null;
@@ -261,12 +310,16 @@ function MoreMenu({
         aria-label="More"
         onAction={(id) => {
           if (id === 'copy-key') onCopyKey();
+          else if (id === 'open-in-app') onOpenInApp();
           else if (id === 'archive') onArchive?.();
           else if (id === 'file' && fileUrl) window.open(fileUrl, '_blank', 'noreferrer');
         }}
       >
         <MenuItem id="copy-key" kbd="⌘C">
           Copy key
+        </MenuItem>
+        <MenuItem id="open-in-app" kbd="⇧O">
+          Open in desktop app
         </MenuItem>
         {archive ? (
           <MenuItem id="archive" kbd="⇧E">
@@ -279,6 +332,17 @@ function MoreMenu({
             <MenuItem id="file">Open the file in Backlog.md</MenuItem>
           </>
         ) : null}
+        <MenuSeparator />
+        <MenuItem
+          id="download-app"
+          href={DESKTOP_DOWNLOAD_URL}
+          target="_blank"
+          rel="noreferrer"
+          textValue="Don't have the desktop app? Download"
+        >
+          <span className="text-xs text-fg-3">Don't have the desktop app?</span>{' '}
+          <span className="text-xs font-medium text-accent-text">Download</span>
+        </MenuItem>
       </Menu>
     </MenuTrigger>
   );
@@ -293,6 +357,8 @@ interface TaskViewProps {
   projectKey: string;
   isMirrored: boolean;
   isHidden: boolean;
+  /** M9: the comment to land on (?comment=). */
+  landOn: string | null;
   onTitleAway: (away: boolean) => void;
   onBack: () => void;
   onPrev: (() => void) | null;
@@ -304,6 +370,7 @@ function TaskView({
   projectKey,
   isMirrored,
   isHidden,
+  landOn,
   onTitleAway,
   onBack,
   onPrev,
@@ -545,6 +612,7 @@ function TaskView({
             taskKey={task.key}
             members={members}
             revealId={revealId}
+            landOn={landOn}
             projectHistory={task.backlog ? history : undefined}
             projectName={projectName ?? projectKey}
             branch={summary?.defaultBranch}

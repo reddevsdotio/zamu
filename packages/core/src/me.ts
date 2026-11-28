@@ -1,6 +1,8 @@
 // The caller: user, workspace, role and how far their credentials reach; their preferences.
 // The workspace is the one the request resolved to, named by its current slug.
-import { Me, UpdateMeInput } from '@zamu/contracts';
+// M9: the notification switches (notifications.ts stores them). Agents have none: theirs read as
+// all on.
+import { DEFAULT_NOTIFICATION_SETTINGS, Me, UpdateMeInput } from '@zamu/contracts';
 import { schema } from '@zamu/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { z } from 'zod';
@@ -8,12 +10,16 @@ import { type Actor, authorize, isSession } from './authz';
 import type { DbContext } from './context';
 import { NotFound, parseInput } from './errors';
 import { loadUsers, userRef } from './internal';
+import { loadNotificationSettings, saveNotificationSettings } from './notifications';
 
 export async function getMe({ db }: DbContext, actor: Actor): Promise<Me> {
   authorize(actor, 'workspace.read');
-  const [[me], [workspace]] = await Promise.all([
+  const [[me], [workspace], notifications] = await Promise.all([
     db.select().from(schema.user).where(eq(schema.user.id, actor.userId)).limit(1),
     db.select().from(schema.organization).where(eq(schema.organization.id, actor.workspaceId)).limit(1),
+    actor.kind === 'agent'
+      ? Promise.resolve({ ...DEFAULT_NOTIFICATION_SETTINGS })
+      : loadNotificationSettings(db, actor.userId),
   ]);
   if (!me || !workspace) throw new NotFound('User or workspace not found');
 
@@ -51,12 +57,14 @@ export async function getMe({ db }: DbContext, actor: Actor): Promise<Me> {
     workspace: { id: workspace.id, name: workspace.name, slug: workspace.slug },
     role: actor.role,
     auth: { method: isSession(actor) ? 'session' : 'api_key', scope },
+    notifications: me.kind === 'agent' ? { ...DEFAULT_NOTIFICATION_SETTINGS } : notifications,
   });
 }
 
 /**
- * Changes the caller's own preferences (the theme). People signed in with a session only:
- * API keys and agents get Forbidden. Returns the updated Me.
+ * Changes the caller's own preferences: the theme, the notification switches (M9), or both. People
+ * signed in with a session only: API keys and agents get Forbidden. Only what was sent is written,
+ * in one transaction. Returns the updated Me.
  */
 export async function updateMe(
   ctx: DbContext,
@@ -64,12 +72,17 @@ export async function updateMe(
   input: z.input<typeof UpdateMeInput>,
 ): Promise<Me> {
   authorize(actor, 'profile.update');
-  const { theme } = parseInput(UpdateMeInput, input);
-  const [row] = await ctx.db
-    .update(schema.user)
-    .set({ theme })
-    .where(eq(schema.user.id, actor.userId))
-    .returning({ id: schema.user.id });
-  if (!row) throw new NotFound('User not found');
+  const { theme, notifications } = parseInput(UpdateMeInput, input);
+  await ctx.db.transaction(async (tx) => {
+    if (theme !== undefined) {
+      const [row] = await tx
+        .update(schema.user)
+        .set({ theme })
+        .where(eq(schema.user.id, actor.userId))
+        .returning({ id: schema.user.id });
+      if (!row) throw new NotFound('User not found');
+    }
+    if (notifications) await saveNotificationSettings(tx, actor.userId, notifications);
+  });
   return getMe(ctx, actor);
 }

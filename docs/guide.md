@@ -84,9 +84,10 @@ The sidebar on the left is how you move around the workspace. From top to bottom
    and New from Backlog.md.
 2. Search or jump to, which opens the [command palette](#command-palette) (⌘K).
 3. Home, with the number of things that need you.
-4. Your projects, by name, each with its number of open tasks.
-5. Workspace settings, which opens [General](#workspace-settings).
-6. Your menu, with the theme (System, Light or Dark), My API keys, Keyboard shortcuts and Sign out.
+4. [Inbox](#inbox), with the number of unread notifications.
+5. Your projects, by name, each with its number of open tasks.
+6. Workspace settings, which opens [General](#workspace-settings).
+7. Your menu, with the theme (System, Light or Dark), My API keys, Keyboard shortcuts and Sign out.
 
 The current project expands to List, Board, Milestones, Cycles and Settings. Milestones and Cycles show only
 when the project uses them. A **milestone** is a goal with an optional target date. A **cycle** is a
@@ -94,6 +95,9 @@ numbered, dated period of work, usually two weeks.
 
 The "+" next to Projects creates a project or a project from Backlog.md (see
 [Projects that mirror Backlog.md](#projects-that-mirror-backlogmd)).
+
+Home's count is a filled pill: things that wait on you now. The Inbox count is a plain number, 99+ above 99,
+and it counts what you haven't read yet. In the collapsed sidebar the Inbox icon gets a small dot instead.
 
 `[` collapses the sidebar to icons and back. The app remembers your choice. Below 1100 pixels wide, the
 sidebar stays collapsed.
@@ -156,6 +160,89 @@ settle the open items, clear or move the check-again day.
 A task leaves Merged with open criteria once every item is checked or waived, or when the task is reopened.
 
 Archived tasks never show on Home.
+
+## Inbox
+
+The Inbox (`/w/<slug>/inbox`, G then I) tells you when something happened that concerns you. Home shows what
+waits on you now; the Inbox keeps the trail of what changed, read or not.
+
+### What notifies you
+
+| Notification      | When                                                                                      |
+| ----------------- | ----------------------------------------------------------------------------------------- |
+| Mentioned you     | A comment or a work note mentions you. The row shows the start of the text                |
+| Assigned you      | A person or an agent assigns you a task                                                   |
+| Needs your review | A task moves to In review and waits on you, by the rule of Home's Needs your review       |
+| Agent finished    | An agent acting for you moves a task to In review or Done. The row shows its summary line |
+| Check again       | A task of yours reaches its check-again day. The row shows the reason                     |
+| Due               | A task of yours is due today                                                              |
+
+Check-again and due notifications arrive at 7:00 server time (`APP_TIME_ZONE`), once per task and day. For
+those two, a task is yours when it is assigned to you or to an agent acting for you, or when you created it
+and nobody holds it. Done, Canceled and archived tasks get none.
+
+The rules:
+- Nobody is notified about their own change.
+- When your agent moves a task to In review, you get one notification, Agent finished, and not Needs your
+  review as well.
+- A move to In review by a pull request names the request instead of a person, such as "#482 opened".
+- Editing a comment notifies only the people the edit adds. When a comment is deleted, its row reads
+  "Comment deleted".
+- Comments on your tasks that don't mention you, Backlog.md refreshes and archived tasks notify nobody.
+- Notifications are kept for 90 days.
+
+### Unread and All
+
+The Inbox has two tabs: Unread, the default, and All. V switches between them. Rows sit under Today,
+Yesterday and Earlier, in your browser's time zone. An unread row has a dot and bold text; a read row has
+neither.
+
+Each row says who did what on which task, with the task's key, status and title. A mention adds two lines of
+its text, and Agent finished the first line of the summary.
+
+Load 50 more, at the foot of the page, reads the next notifications. "Nothing new" means you have read
+everything, and "Nothing here yet" means nothing has notified you so far.
+
+### Grouped rows
+
+Mentions from one person or agent on one task within 30 minutes fold into one row, such as "review-bot
+mentioned you 3 times". → or a click opens the group and lists each comment or note.
+
+### Read, unread and mark all read
+
+Opening a notification (Enter or a click) marks it read. U marks the focused row read or unread. Space peeks
+at the task, as in the lists, and the keys of a selected task, such as S (status) and A (assignee), act on
+the focused row's task.
+
+Mark all read (Shift+U) marks every notification that was unread when the page loaded, grouped rows
+included. A notification that arrives after that stays unread. Undo in the toast, or ⌘Z while it shows,
+marks exactly those unread again.
+
+### Landing on a mention
+
+A mention opens the task view scrolled to the comment or note, which is marked for 3 seconds. A "Back to
+Inbox" chip sits at the top of the task, and Esc goes back as well.
+
+### Notification settings
+
+Settings > You > Notifications has a switch for each kind: Mentions, Assigned to you, Needs your review,
+Agent finished, and Check-again and due dates. All are on until you switch one off, and changes save as you
+make them.
+
+A switched-off kind writes nothing. Switching it back on brings back nothing from the time it was off.
+
+Agents have no switches. They read their notifications, mentions and assignments only, with `zamu inbox`
+(see [agents.md](agents.md#the-inbox)).
+
+### Open in desktop app
+
+Open in desktop app opens the task in Zamu for desktop. It is in the task's menu and the palette, and
+Shift+O does the same in the task view. The page can't tell whether the app is installed, so when
+nothing has opened after 2 seconds, a toast offers the download.
+
+Settings > You > Notifications links to the download too. The desktop app is not part of 0.13.0; until it is
+released, nothing opens and the toast shows. From the terminal, `zamu open PAY-142` opens a task in the app
+when it is installed, else in the browser.
 
 ## List and board
 
@@ -297,7 +384,7 @@ Type to find:
 
 | Kind       | What you find                                                                                        |
 | ---------- | ---------------------------------------------------------------------------------------------------- |
-| Pages      | Home, and the list, board, milestones, cycles and settings of each project                           |
+| Pages      | Home, the Inbox, and the list, board, milestones, cycles and settings of each project                |
 | Projects   | G then P opens the palette on projects only                                                          |
 | Tasks      | By key (`PAY-142`) or by words of the title. Archived tasks come last, tagged Archived               |
 | Actions    | Create a task or a project, switch the theme, collapse the sidebar, open the shortcut list           |
@@ -307,7 +394,7 @@ Create task "…" starts quick create, the dialog C opens, with the words you ty
 
 On a task, or with tasks selected, the palette starts with their actions: Change status, Set priority,
 Assign, Add labels, Set due date, Move to milestone, Add to cycle, Add blocker, Add subtask, Assign to me,
-Copy key and Copy link.
+Copy key, Copy link and Open in desktop app.
 
 Some actions have a second step, such as Set status with the six statuses. Backspace in an empty step goes
 back to the actions.
@@ -741,5 +828,6 @@ page for [people without a workspace](#without-a-workspace).
 
 ### Your own settings
 
-Appearance holds your theme, and it is yours in every workspace. Your API keys lists your keys for the
-workspace you are in.
+Appearance holds your theme, and it is yours in every workspace. Notifications holds a switch for each kind
+of [notification](#notification-settings), also yours in every workspace. Your API keys lists your keys for
+the workspace you are in.

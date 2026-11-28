@@ -6,10 +6,13 @@ import { generalSettingsHref } from '~/features/workspaces/paths';
 import { WorkspaceTile } from '~/features/workspaces/WorkspaceTile';
 import { asWorkspaceSlug, type WorkspaceUrlSlug, workspacePath } from '~/lib/workspace-paths';
 import { ArchiveGlyph, GearGlyph, PlusGlyph, ProjectTile, SidebarGlyph } from '~/ui';
+import { DESKTOP_DOWNLOAD_URL } from './desktop-app';
 import {
   archivedTasksHref,
   homeHref,
+  inboxHref,
   myKeysHref,
+  notificationSettingsHref,
   type ProjectPage,
   projectHref,
   projectPageHref,
@@ -17,7 +20,8 @@ import {
 
 // The palette's built-in commands: pages, projects and their pages, the person's other workspaces,
 // create (tasks, projects, workspaces), theme, sidebar, shortcuts, and (M7, frame 086) "Show archived
-// tasks in <project>" for the project on screen.
+// tasks in <project>" for the project on screen. M9: Go to Inbox (G then I), Notification settings and
+// Download the desktop app.
 
 export interface ShellCommandsInput {
   /** The workspace's slug: every page the commands open is under /w/<slug>/. */
@@ -41,6 +45,8 @@ export interface ShellCommandsInput {
   setTheme: (theme: Theme) => void;
   toggleSidebar: () => void;
   openShortcuts: () => void;
+  /** Opens an address outside the app in a new tab (the desktop app's download page). */
+  openExternal?: (href: string) => void;
 }
 
 const PAGE_LABELS: Record<ProjectPage, string> = {
@@ -135,11 +141,22 @@ export function buildShellCommands(input: ShellCommandsInput): Command[] {
       id: 'navigate.home',
       title: 'Go to Home',
       section: 'navigate',
-      keywords: ['dashboard', 'inbox', 'my tasks'],
+      keywords: ['dashboard', 'my tasks'],
       shortcut: 'g h',
       icon: <Arrow />,
       run: () => {
         navigate(homeHref(workspace));
+      },
+    },
+    {
+      id: 'navigate.inbox',
+      title: 'Go to Inbox',
+      section: 'navigate',
+      keywords: ['notifications', 'mentions', 'unread'],
+      shortcut: 'g i',
+      icon: <Arrow />,
+      run: () => {
+        navigate(inboxHref(workspace));
       },
     },
     {
@@ -222,6 +239,16 @@ export function buildShellCommands(input: ShellCommandsInput): Command[] {
       },
     },
     {
+      id: 'navigate.notification-settings',
+      title: 'Notification settings',
+      section: 'navigate',
+      keywords: ['notifications', 'inbox', 'mentions', 'desktop', 'switches'],
+      icon: <GearGlyph className="size-3.5" />,
+      run: () => {
+        navigate(notificationSettingsHref(workspace));
+      },
+    },
+    {
       id: 'navigate.my-keys',
       title: 'Go to My API keys',
       section: 'navigate',
@@ -273,6 +300,17 @@ export function buildShellCommands(input: ShellCommandsInput): Command[] {
       },
     },
     {
+      id: 'app.desktop-download',
+      title: 'Download the desktop app',
+      section: 'app',
+      keywords: ['desktop', 'install', 'mac', 'windows', 'linux', 'notifications'],
+      hint: 'macOS, Windows, Linux',
+      icon: <Arrow />,
+      run: () => {
+        (input.openExternal ?? openInNewTab)(DESKTOP_DOWNLOAD_URL);
+      },
+    },
+    {
       id: 'app.shortcuts',
       title: 'Keyboard shortcuts',
       section: 'app',
@@ -285,6 +323,10 @@ export function buildShellCommands(input: ShellCommandsInput): Command[] {
     },
   );
   return commands;
+}
+
+function openInNewTab(href: string) {
+  window.open(href, '_blank', 'noreferrer');
 }
 
 /** The ids under Suggested on the empty palette (frame 089). */
@@ -330,6 +372,7 @@ export function useShellCommands(input: ShellCommandsInput): void {
         setTheme: (next) => ref.current.setTheme(next),
         toggleSidebar: () => ref.current.toggleSidebar(),
         openShortcuts: () => ref.current.openShortcuts(),
+        openExternal: (href) => (ref.current.openExternal ?? openInNewTab)(href),
       }),
     [
       workspace,

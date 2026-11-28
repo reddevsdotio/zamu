@@ -74,6 +74,9 @@ describe('CLI output', () => {
       'labels.create',
       'labels.update',
       'labels.delete',
+      'inbox',
+      'inbox.read',
+      'open',
       'error',
     ]);
   });

@@ -1,6 +1,7 @@
 // Runs a background job in a stack's worker container right away, and reads the stack's database, for the
 // specs that can't wait for a schedule: the nightly archive (tasks.archive-due at 02:30) takes a `now` in its
-// payload, so a spec runs it with the clock it needs and reads the job's output.
+// payload, as does the 07:00 notifications.dates job (0.13.0), so a spec runs it with the clock it needs and
+// reads the job's output.
 //
 // The job goes through pg-boss in the worker container (its node_modules has pg-boss, and DATABASE_URL points
 // at the stack's Postgres), so the running worker picks it up and runs it like a scheduled one. The script

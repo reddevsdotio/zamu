@@ -62,6 +62,13 @@ Set the project name, the ports and the image tag when another checkout runs the
   dimmed card, Display options' "Waiting tasks: Hidden" with the column footer, a day that has come on the
   board and in Home's Check again group, and `zamu tasks update --check-again`, `--no-check-again`,
   `tasks list --waiting` and `--ready-to-check`.
+- `notifications.spec.ts`: the Inbox. A person mentions a second, invited person from the comment box; the
+  second sees the sidebar count, opens the Inbox with G then I and lands on the comment (`?n=` and
+  `&comment=`, the marked comment, "Back to Inbox"), the count drops and Esc goes back. An agent's key moves a
+  task to In review and its person gets "finished and moved it to In review" and no review row. The
+  `notifications.dates` job, run twice with a fixed clock (`jobs.ts`), notifies a check-again day once.
+  `zamu inbox --json` and `zamu inbox read` as the agent; Shift+U marks all read and ⌘Z (Ctrl+Z) undoes
+  exactly that; with Mentions off in Settings > You > Notifications a new mention writes nothing.
 - `pull-requests.spec.ts`: starts its own Forgejo container from `docker/forgejo/`, attaches it to the stack's
   network and adds the webhook through Forgejo's API. It covers the Repository page, the work branch from
   `zamu`, a draft request linking by branch and by a `Closes:` line, In review when it is ready and Done on

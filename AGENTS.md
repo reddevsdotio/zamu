@@ -110,6 +110,13 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   `OPEN_ITEMS`, and moves from `setStatusFromSource` are never refused. A task's wave changes go through
   `applyTaskPatch`, and changing its milestone clears its wave. Wave writes that touch tasks lock the task
   rows (id order) before the milestone row.
+- Notifications are written only through `packages/core/src/notifications.ts`, inside the transaction of
+  the change that causes them: `notifyMentions` from `comments.ts`, `notifyTaskChange` and
+  `notifyTaskChanges` from `createTask`, `applyTaskPatch` and `setStatusFromSource` in `tasks.ts`. No job or
+  outbox sits in between, so a rolled-back change leaves none. Nobody is notified about their own change,
+  agents get only `mention` and `assigned`, and Backlog.md refreshes write none. The jobs
+  `notifications.dates` (07:00) and `notifications.prune` (03:00, rows past 90 days) run in `APP_TIME_ZONE`.
+  Every Inbox query filters by recipient as well as `actor.workspaceId`.
 - Backlog.md has one owner at a time. A mirrored project reads its files and refuses writes to what they
   own; a project owned by Zamu (imported, or switched in its settings) can be written back out as a copy with
   `zamu backlog export`. The server never writes to a repository.

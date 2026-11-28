@@ -28,6 +28,8 @@ const api = vi.hoisted(() => ({
   theme: 'system' as 'system' | 'light' | 'dark',
   themeUpdates: [] as string[],
   homeTotal: 8,
+  inboxUnread: 3,
+  marked: [] as string[][],
 }));
 
 vi.mock('~/lib/auth-client', () => ({ useSignOut: () => async () => {} }));
@@ -121,6 +123,15 @@ const workspace = (() => {
         total: api.homeTotal,
       }),
     },
+    // M9: the sidebar's Inbox count, and marking (any mutation refreshes the count).
+    inbox: {
+      count: async () => ({ unread: api.inboxUnread }),
+      read: async ({ ids }: { ids: string[] }) => {
+        api.marked.push(ids);
+        api.inboxUnread = Math.max(0, api.inboxUnread - ids.length);
+        return { marked: ids.length, ids };
+      },
+    },
     tasks: { list: async () => ({ items: [], nextCursor: null }), get: async () => null },
     members: { list: async () => ({ items: [] }) },
     milestones: { list: async () => ({ items: [] }) },
@@ -156,6 +167,8 @@ function renderShell(url: string) {
     createRoute({ getParentRoute: () => root, path, component: () => <p>{text}</p> });
   const routes = [
     page('/w/$workspace', 'home page'),
+    page('/w/$workspace/inbox', 'inbox page'),
+    page('/w/$workspace/settings/notifications', 'notification settings page'),
     page('/w/$workspace/p/$projectKey', 'list page'),
     page('/w/$workspace/p/$projectKey/milestones', 'milestones page'),
     page('/w/$workspace/p/$projectKey/cycles', 'cycles page'),
@@ -175,7 +188,7 @@ function renderShell(url: string) {
       </WorkspaceProvider>
     </QueryClientProvider>,
   );
-  return { router };
+  return { router, queryClient };
 }
 
 const sidebar = () => screen.getByRole('navigation', { name: 'Main' });
@@ -186,6 +199,8 @@ beforeEach(() => {
   api.theme = 'system';
   api.themeUpdates = [];
   api.homeTotal = 8;
+  api.inboxUnread = 3;
+  api.marked = [];
   workspaces.canCreate = true;
   workspaces.created = [];
 });
@@ -363,6 +378,65 @@ describe('sidebar', () => {
     );
     await user.click(within(account).getByRole('menuitem', { name: /Keyboard shortcuts/ }));
     expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })).toBeInTheDocument();
+  });
+});
+
+describe('Inbox (M9)', () => {
+  it('sits under Home with the unread count, current on the Inbox, 99+ above 99', async () => {
+    renderShell('/w/acme/inbox');
+    await screen.findByText('inbox page');
+    const item = await within(sidebar()).findByRole('link', { name: 'Inbox, 3 unread' });
+    expect(item).toHaveAttribute('href', '/w/acme/inbox');
+    expect(item).toHaveAttribute('aria-current', 'page');
+    const links = within(sidebar()).getAllByRole('link');
+    expect(links.indexOf(item)).toBe(
+      links.findIndex((link) => link.getAttribute('aria-label')?.startsWith('Home')) + 1,
+    );
+  });
+
+  it('shows 99+ above 99 and no count at none', async () => {
+    api.inboxUnread = 120;
+    renderShell('/w/acme');
+    await screen.findByText('home page');
+    const item = await within(sidebar()).findByRole('link', { name: 'Inbox, 120 unread' });
+    expect(item).toHaveTextContent('99+');
+    expect(item).not.toHaveAttribute('aria-current');
+  });
+
+  it('refreshes the count after marking', async () => {
+    const { queryClient } = renderShell('/w/acme');
+    await screen.findByText('home page');
+    await within(sidebar()).findByRole('link', { name: 'Inbox, 3 unread' });
+    await act(async () => {
+      await queryClient
+        .getMutationCache()
+        .build(queryClient, { mutationFn: () => workspace.api.client.inbox.read({ ids: ['x'] }) })
+        .execute(undefined);
+    });
+    expect(await within(sidebar()).findByRole('link', { name: 'Inbox, 2 unread' })).toBeInTheDocument();
+  });
+
+  it('G then I goes to the Inbox; the palette has Go to Inbox and Notification settings', async () => {
+    const user = userEvent.setup();
+    const { router } = renderShell('/w/acme');
+    await screen.findByText('home page');
+    await user.keyboard('gi');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/w/acme/inbox'));
+    await user.keyboard('{Control>}k{/Control}');
+    let palette = await screen.findByRole('dialog', { name: 'Command palette' });
+    await user.type(within(palette).getByRole('combobox'), 'notification settings');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/w/acme/settings/notifications'));
+    await user.keyboard('{Control>}k{/Control}');
+    palette = await screen.findByRole('dialog', { name: 'Command palette' });
+    await user.type(within(palette).getByRole('combobox'), 'inbox');
+    // "inbox" no longer finds Home.
+    await waitFor(() =>
+      expect(within(palette).getByRole('option', { name: 'Go to Inbox' })).toBeInTheDocument(),
+    );
+    expect(within(palette).queryByRole('option', { name: 'Go to Home' })).toBeNull();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/w/acme/inbox'));
   });
 });
 

@@ -109,6 +109,15 @@ describe('can', () => {
     );
   });
 
+  it('M9: lets sessions and write keys mark notifications, and refuses read-only keys', () => {
+    expect(can(person('member'), 'inbox.mark')).toBe(true);
+    expect(can(agent({ projects: [p1], access: 'write' }), 'inbox.mark')).toBe(true);
+    expect(can(agent({ projects: 'all', access: 'read' }), 'inbox.mark')).toBe(false);
+    expect(() => authorize(person('owner', { projects: 'all', access: 'read' }), 'inbox.mark')).toThrow(
+      'This API key is read-only',
+    );
+  });
+
   it('covers M2 planning and comment writes with task.write and feature switches with project.update', () => {
     const scoped = agent({ projects: [p1], access: 'write' });
     expect(can(scoped, 'task.write', project(p1))).toBe(true);

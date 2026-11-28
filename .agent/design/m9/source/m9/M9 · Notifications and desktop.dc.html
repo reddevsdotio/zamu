@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>M9 · Notifications and desktop</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<meta name="design_doc_mode" content="canvas" />
+<link rel="stylesheet" href="../r2/margin.css" />
+<link rel="stylesheet" href="./m9.css" />
+<style>
+body{margin:0;background:#ecebe7;font-family:system-ui,sans-serif}
+a{color:#1a1a1a}a:hover{color:#2a78d6}
+.cv-hd{padding:48px 56px 8px}
+.cv-t{font:600 26px/1.2 system-ui,sans-serif;color:#1a1a1a}
+.cv-d{margin-top:10px;max-width:1040px;font:14px/1.55 system-ui,sans-serif;color:rgba(0,0,0,.62)}
+.cv-rel{padding:40px 56px 0;font:600 13px system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:rgba(0,0,0,.5)}
+.cv-sec{padding:36px 56px 28px;border-bottom:1px solid rgba(0,0,0,.08)}
+.cv-sh{display:flex;align-items:baseline;gap:12px;margin:0 0 18px}
+.cv-n{font:600 12px ui-monospace,Menlo,monospace;padding:4px 8px;background:#1a1a1a;color:#fff;border-radius:4px}
+.cv-st{font:600 20px/1.2 system-ui,sans-serif;color:#1a1a1a}
+.cv-sd{font:14px/1.4 system-ui,sans-serif;color:rgba(0,0,0,.55);max-width:1100px}
+.cv-rows{display:flex;flex-direction:column;gap:28px}
+.cv-row{display:flex;gap:28px;align-items:flex-start}
+.fr{display:flex;flex-direction:column;gap:8px;flex:none}
+.fcap{font:500 12px system-ui,sans-serif;color:rgba(0,0,0,.55)}
+.cvf{background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.06);overflow:hidden}
+.bare{overflow:visible}
+.w1440{width:1440px;height:900px}.w1280{width:1280px;height:820px}.w1024{width:1024px;height:768px}
+.wd{width:1280px;height:800px;background:transparent;border:0;box-shadow:none;border-radius:10px}
+.wd1024{width:1024px;height:640px;background:transparent;border:0;box-shadow:none;border-radius:10px}
+.wos{width:760px;height:420px;border:0;border-radius:10px}
+.wside{width:236px;height:620px}
+.wico{width:1440px;height:960px}
+.sidewrap{display:block;width:236px;height:620px}
+</style>
+</helmet>
+<div class="cv-hd" data-screen-label="M9 intro">
+<div class="cv-t">M9 · Notifications, the Inbox and the desktop app</div>
+<div class="cv-d">Two releases. Release 1 adds notifications for people and agents, the Inbox, a sidebar count, notification settings and “Open in desktop app”. Release 2 is the desktop app for macOS, Windows and Linux: a window onto a Zamu server, with its own few pages, OS notifications, a tray and icons. Built on the Margin kit and the M6 to M8 pieces; no token was added. Light row above dark row in each section. Notes, keys and open questions are at the bottom.</div>
+</div>
+<sc-for list="{{ releases }}" as="rel" hint-placeholder-count="2">
+<div class="cv-rel">{{ rel.name }}</div>
+<sc-for list="{{ rel.sections }}" as="sec" hint-placeholder-count="2">
+<section class="cv-sec" id="{{ sec.id }}">
+<div class="cv-sh"><span class="cv-n">{{ sec.n }}</span><span class="cv-st">{{ sec.title }}</span><span class="cv-sd">{{ sec.sub }}</span></div>
+<div class="cv-rows">
+<sc-for list="{{ themes }}" as="th" hint-placeholder-count="2">
+<div class="cv-row">
+<sc-for list="{{ sec.frames }}" as="f" hint-placeholder-count="2">
+<div class="fr">
+<span class="fcap">{{ f.cap }} · {{ th.id }}</span>
+<div class="{{ f.box }}">
+<sc-if value="{{ f.isI }}" hint-placeholder-val="{{ false }}"><dc-import name="Inbox" theme="{{ th.id }}" state="{{ f.state }}" frame="{{ f.frame }}" hint-size="1440px,900px"></dc-import></sc-if>
+<sc-if value="{{ f.isW }}" hint-placeholder-val="{{ false }}"><dc-import name="Web9" theme="{{ th.id }}" state="{{ f.state }}" hint-size="1440px,900px"></dc-import></sc-if>
+<sc-if value="{{ f.isD }}" hint-placeholder-val="{{ false }}"><dc-import name="Desk" theme="{{ th.id }}" state="{{ f.state }}" os="{{ f.os }}" hint-size="1280px,800px"></dc-import></sc-if>
+<sc-if value="{{ f.isX }}" hint-placeholder-val="{{ false }}"><dc-import name="Window9" theme="{{ th.id }}" state="{{ f.state }}" hint-size="1280px,800px"></dc-import></sc-if>
+<sc-if value="{{ f.isN }}" hint-placeholder-val="{{ false }}"><dc-import name="Native" theme="{{ th.id }}" state="{{ f.state }}" hint-size="760px,420px"></dc-import></sc-if>
+<sc-if value="{{ f.isC }}" hint-placeholder-val="{{ false }}"><dc-import name="Icons" theme="{{ th.id }}" hint-size="1440px,960px"></dc-import></sc-if>
+<sc-if value="{{ f.isS }}" hint-placeholder-val="{{ false }}"><div class="{{ th.app }}"><dc-import name="Side9" theme="{{ th.id }}" count="{{ f.state }}" home="{{ false }}" hint-size="236px,620px"></dc-import></div></sc-if>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-for>
+</sc-for>
+
+<section class="cv-sec" id="m9-notes">
+<div class="cv-sh"><span class="cv-n">N</span><span class="cv-st">Notes, keys and open questions</span></div>
+<div class="nb">
+<div>
+<h3>Calls made in the design</h3>
+<ul>
+<li><b>Two counts in the sidebar.</b> Home keeps its filled pill: things that wait on you. Inbox shows a plain number in the text colour, 99+ above 99: something to read, not an alarm. Collapsed at 1024, Inbox gets a small accent dot on its icon and Home shows nothing new. (R1)</li>
+<li><b>Inbox rows are two lines:</b> who and what, then the task key, status and title. Mentions add two lines of the text with the mention marked; agent finished adds the summary’s first line. Read rows lose the dot and the weight. (R1)</li>
+<li><b>Grouping</b> merges notifications from one actor on one task within 30 minutes: “review-bot mentioned you 3 times”, opened with →. (R1)</li>
+<li><b>Task keys work on a focused row</b> (S status, A assignee, M reply) and act on its task, as in lists. (R1)</li>
+<li><b>“Open in desktop app”</b> can’t know whether the app is installed. The browser tries the <code>zamu://</code> link; if the page still has focus after 2 seconds, a toast offers the download. (R1)</li>
+<li><b>Window:</b> macOS uses a hidden title bar with the buttons over the sidebar; Windows uses the title-bar overlay with its buttons over the view header. Both drag from the view header and the sidebar top. Linux keeps the native title bar. (R2)</li>
+<li><b>Update prompt</b> sits at the foot of the sidebar, drawn by the web page through the app bridge, so it never covers work. (R2)</li>
+<li><b>The tray menu</b> lists the latest three, then Open Inbox, Open Zamu, the server, a one-hour pause, Settings and Quit. (R2)</li>
+<li><b>Screen 11</b> shows the Inbox inside the window rather than the board: the chrome is the subject, and the Inbox is this release’s page. (R2)</li>
+</ul>
+</div>
+<div>
+<h3>New keys</h3>
+<table>
+<tr><th>Key</th><th>Action</th><th>Conflict</th></tr>
+<tr><td>G then I</td><td>Go to Inbox</td><td>None: G sequences use H P L B M Y</td></tr>
+<tr><td>U</td><td>Mark the focused row read or unread</td><td>None</td></tr>
+<tr><td>⇧U</td><td>Mark all read, with Undo (⌘Z)</td><td>None</td></tr>
+<tr><td>V</td><td>Switch Unread and All</td><td>V switches list and board elsewhere; the Inbox has no board</td></tr>
+<tr><td>J K ↵ Space Esc</td><td>Move, open, peek, back</td><td>Same as lists</td></tr>
+<tr><td>⇧O</td><td>Open the task in the desktop app (browser only)</td><td>None</td></tr>
+<tr><td>⌘1 to ⌘9</td><td>Switch to saved server 1 to 9 (app)</td><td>None in the web app</td></tr>
+<tr><td>⌘,</td><td>App settings (app)</td><td>macOS standard; Ctrl+, on Windows and Linux</td></tr>
+<tr><td>⌘W / ⌘Q</td><td>Close the window and keep running / quit</td><td>OS standard; Ctrl+W, Ctrl+Q elsewhere</td></tr>
+<tr><td>⌘I</td><td>Open Inbox, from the tray menu</td><td>Tray menu only</td></tr>
+</table>
+<h3 style="margin-top:16px">Open questions for the product owner</h3>
+<ul>
+<li>Check-again and due notifications are sent at 7:00 the person’s time. Fine, or should it follow <code>APP_TIME_ZONE</code>? (R1)</li>
+<li>Pause notifications for 1 hour in the tray: keep, or leave it to the OS’s Focus modes? (R2)</li>
+<li>Should mark-all-read apply to the Unread tab only, or also clear grouped rows that are partly read? The design clears everything visible. (R1)</li>
+</ul>
+</div>
+</div>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{}'>
+class Component extends DCLogic {
+  renderVals() {
+    const box = { I: 'cvf w1440', W: 'cvf w1440', D: 'wd', X: 'wd', N: 'cvf wos', C: 'cvf wico', S: 'cvf wside' };
+    const F = (k, state, cap, o) => {
+      o = o || {};
+      let b = box[k];
+      if (k === 'I' && state === 'all1280') b = 'cvf w1280';
+      if (k === 'I' && o.frame === 'narrow') b = 'cvf w1024';
+      if (k === 'X' && /1024$/.test(state)) b = 'wd1024';
+      return { state, cap, frame: o.frame || '', os: o.os || 'mac', box: b, isI: k === 'I', isW: k === 'W', isD: k === 'D', isX: k === 'X', isN: k === 'N', isC: k === 'C', isS: k === 'S' };
+    };
+    const r1 = [
+      { id: 'm9-1', n: '1', title: 'Sidebar with Inbox', sub: 'Inbox sits under Home. Home keeps its filled pill; Inbox shows a plain number. Collapsed at 1024, a dot on the icon.', frames: [F('S', '', 'No unread'), F('S', '3', '3 unread'), F('S', '99+', '120 unread'), F('I', 'unread', 'Collapsed at 1024', { frame: 'narrow' })] },
+      { id: 'm9-2', n: '2', title: 'Inbox', sub: 'Unread and All tabs, grouped by day, every kind of notification, a grouped row open. Also at 1280.', frames: [F('I', 'unread', 'Unread'), F('I', 'all', 'All, grouped row open'), F('I', 'all1280', 'All at 1280')] },
+      { id: 'm9-3', n: '3', title: 'Inbox actions', sub: 'A focused row with its key hints next to a hovered one; the peek from a row; mark all read with Undo.', frames: [F('I', 'focus', 'Focused row'), F('I', 'peek', 'Peek'), F('I', 'markall', 'Mark all read')] },
+      { id: 'm9-4', n: '4', title: 'Empty, loading, error', sub: 'Never had a notification; loading; the request failed. “All read” is in section 3.', frames: [F('I', 'never', 'Nothing yet'), F('I', 'loading', 'Loading'), F('I', 'error', 'Error')] },
+      { id: 'm9-5', n: '5', title: 'Long content', sub: 'Earlier notifications with paging, a mention of three paragraphs and a title that wraps.', frames: [F('I', 'long', '236 notifications')] },
+      { id: 'm9-6', n: '6', title: 'Landing on a mention', sub: 'The task view opens on the comment and marks it; Esc goes back to the Inbox.', frames: [F('W', 'landing', 'PAY-142 from the Inbox')] },
+      { id: 'm9-7', n: '7', title: 'Settings › You › Notifications', sub: 'One switch per kind, all on by default; the desktop app; agents. Two switched off, one with keyboard focus.', frames: [F('W', 'settings', 'All on'), F('W', 'settingsoff', 'Two off')] },
+      { id: 'm9-8', n: '8', title: 'Open in desktop app', sub: 'In the task menu and the palette; the toast when nothing opened.', frames: [F('W', 'taskmenu', 'Task menu'), F('W', 'palette', 'Palette'), F('W', 'noapp', 'Nothing opened')] }
+    ];
+    const r2 = [
+      { id: 'm9-9', n: '9', title: 'First launch', sub: 'Add a server: typing, checking, not a Zamu server, can’t be reached, too old, found; then the server’s own sign-in page in the window.', frames: [F('D', 'welcome', 'Welcome'), F('D', 'checking', 'Checking'), F('D', 'notzamu', 'Not a Zamu server'), F('D', 'unreachable', 'Can’t be reached'), F('D', 'tooold', 'Too old'), F('D', 'connected', 'Found'), F('D', 'signin', 'Server sign-in')] },
+      { id: 'm9-10', n: '10', title: 'Servers', sub: 'Two saved servers in App settings; the row menu; renaming; adding; removing with confirm; switching from the person menu in the web page.', frames: [F('D', 'servers', 'Servers'), F('D', 'menu', 'Row menu'), F('D', 'rename', 'Rename'), F('D', 'add', 'Adding'), F('D', 'remove', 'Remove'), F('X', 'macmenu', 'Switch from the person menu')] },
+      { id: 'm9-11', n: '11', title: 'Window', sub: 'macOS: hidden title bar, buttons over the sidebar. Windows: title-bar overlay, buttons over the view header. Drag areas marked. Also at the 1024 × 640 smallest size.', frames: [F('X', 'mac', 'macOS 1280 × 800'), F('X', 'win', 'Windows 1280 × 800'), F('X', 'mac1024', 'macOS 1024 × 640'), F('X', 'win1024', 'Windows 1024 × 640')] },
+      { id: 'm9-12', n: '12', title: 'Notifications', sub: 'One mention, agent finished, five at once collapsed. Clicking opens the task, or the Inbox for a batch.', frames: [F('N', 'macnotes', 'macOS'), F('N', 'winnote', 'Windows, one'), F('N', 'winbatch', 'Windows, batch'), F('N', 'gnome', 'GNOME')] },
+      { id: 'm9-13', n: '13', title: 'Tray', sub: 'The menu with 3 unread on macOS and Windows. Every icon variant is in section 17.', frames: [F('N', 'macmenu', 'macOS menu bar'), F('N', 'winmenu', 'Windows tray')] },
+      { id: 'm9-14', n: '14', title: 'zamu:// links', sub: 'A link to a saved server opens the task straight away and switches server if needed. A link to a server that isn’t saved asks first, before anything loads.', frames: [F('D', 'link', 'Unsaved server')] },
+      { id: 'm9-15', n: '15', title: 'Server can’t be reached', sub: 'The app keeps its window and retries every 30 seconds; then the server answers again.', frames: [F('D', 'offline', 'Can’t reach Northwind', { os: 'win' }), F('D', 'back', 'Back online', { os: 'win' })] },
+      { id: 'm9-16', n: '16', title: 'App settings and the update prompt', sub: 'General: desktop notifications, keep running, open at login, theme, updates. The update prompt at the sidebar foot.', frames: [F('D', 'general', 'General'), F('X', 'macupdate', 'Update ready')] },
+      { id: 'm9-17', n: '17', title: 'Icons', sub: 'App icons per OS and tray icons in every variant.', frames: [F('C', '', 'Icon sheet')] }
+    ];
+    return {
+      releases: [{ name: 'Release 1 · notifications and the Inbox', sections: r1 }, { name: 'Release 2 · the desktop app', sections: r2 }],
+      themes: [{ id: 'light', app: 'app light sidewrap' }, { id: 'dark', app: 'app dark sidewrap' }]
+    };
+  }
+}
+</script>
+</body>
+</html>

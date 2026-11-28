@@ -15,11 +15,15 @@ export const LOCK_STALE_MS = 30_000;
 /** How long a command waits for another zamu process to finish with a file. */
 const LOCK_WAIT_MS = 40_000;
 
-/** $XDG_STATE_HOME/zamu, else ~/.local/state/zamu. Relative XDG values are ignored, as the spec says. */
-export function stateDir(io: FileIo): string {
+/** $XDG_STATE_HOME, else ~/.local/state. Relative XDG values are ignored, as the spec says. */
+export function stateBase(io: FileIo): string {
   const xdg = io.env.XDG_STATE_HOME;
-  const base = xdg && isAbsolute(xdg) ? xdg : join(io.homeDir, '.local', 'state');
-  return join(base, CLI_QUEUE_DIR);
+  return xdg && isAbsolute(xdg) ? xdg : join(io.homeDir, '.local', 'state');
+}
+
+/** $XDG_STATE_HOME/zamu, else ~/.local/state/zamu. */
+export function stateDir(io: FileIo): string {
+  return join(stateBase(io), CLI_QUEUE_DIR);
 }
 
 /** Another zamu process held the lock for longer than a command waits. */

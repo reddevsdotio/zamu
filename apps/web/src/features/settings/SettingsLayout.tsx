@@ -1,6 +1,6 @@
 // Settings area: the 220px settings nav and the current settings page beside it. Sits in the content
 // area right of the app rail: General (name, address, leave, delete), Members, API keys (admins) and
-// Git connections for the workspace; Your API keys and Appearance for you.
+// Git connections for the workspace; Your API keys, Appearance and Notifications (M9) for you.
 import { useQuery } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -19,6 +19,7 @@ export const SETTINGS_PATHS = {
   connections: '/settings/connections',
   myKeys: '/settings/my-keys',
   appearance: '/settings/appearance',
+  notifications: '/settings/notifications',
 } as const;
 
 export function settingsSections(
@@ -48,6 +49,7 @@ export function settingsSections(
       items: [
         item('my-keys', 'Your API keys', SETTINGS_PATHS.myKeys),
         item('appearance', 'Appearance', SETTINGS_PATHS.appearance),
+        item('notifications', 'Notifications', SETTINGS_PATHS.notifications),
       ],
     },
   ];

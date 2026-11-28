@@ -5,14 +5,15 @@ import { cn } from '../cn';
 import { Kbd } from '../Kbd';
 import { Tooltip, TooltipTrigger } from '../Tooltip';
 import { ProjectTile } from './ProjectTile';
-import { GearGlyph, HomeGlyph, SearchGlyph } from './ShellGlyphs';
+import { GearGlyph, HomeGlyph, InboxGlyph, SearchGlyph } from './ShellGlyphs';
 
 /*
  * The Margin sidebar (frames 003–010; margin.css .side, .ws, .cmdk, .nav-i, .sec, .sub-i, .side-foot, .narrow):
  *
  *   [N] Northwind Labs ▾          workspace switcher (the shell puts its menu around SidebarWorkspaceButton)
  *   [⌕ Search or jump to    ⌘K]   opens the command palette
- *   ⌂ Home                   8    the count of what needs you
+ *   ⌂ Home                   8    the count of what needs you (a filled accent pill)
+ *   ⊡ Inbox                  3    unread notifications (plain bold text; a dot on the icon while any are unread)
  *   Projects                 +    the "+" menu (New project, New from Backlog.md)
  *   [H] Harbor             123    projects; the current one lists its pages
  *       List · Board · Milestones · Cycles · Settings
@@ -54,6 +55,15 @@ export interface SidebarProject {
   isExpanded?: boolean;
 }
 
+export interface SidebarInbox {
+  href: string;
+  isCurrent?: boolean;
+  /** Unread notifications; 0 or unset shows no count and no dot. Above 99 reads "99+". */
+  count?: number;
+  /** Wording of the count in the accessible name. Defaults to "Inbox, 3 unread" (the exact number). */
+  countLabel?: (count: number) => string;
+}
+
 export interface SidebarProps {
   collapsed?: boolean;
   /** The workspace switcher: SidebarWorkspaceButton inside its MenuTrigger. */
@@ -68,6 +78,12 @@ export interface SidebarProps {
     /** Wording of the count in the accessible name: "Home, 8 items need you". */
     countLabel?: (count: number) => string;
   };
+  /**
+   * The Inbox item under Home (M9 frames 001–008). Left out, the sidebar has no Inbox. Its count is plain
+   * bold text, not Home's pill, and the icon carries an accent dot while anything is unread (expanded and
+   * collapsed).
+   */
+  inbox?: SidebarInbox;
   projects: readonly SidebarProject[];
   /** Right end of the Projects heading: the "+" menu. */
   projectsAction?: ReactNode;
@@ -110,6 +126,7 @@ export function Sidebar({
   workspace,
   onSearch,
   home,
+  inbox,
   projects,
   projectsAction,
   settings,
@@ -170,6 +187,7 @@ export function Sidebar({
             ) : null}
           </Link>
         </CollapsedTip>
+        {inbox ? <SidebarInboxItem inbox={inbox} collapsed={collapsed} /> : null}
         <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden">
           {collapsed ? null : (
             <div className="mt-3 flex h-6.5 shrink-0 items-center pr-0.5 pl-2 text-xs font-medium text-fg-3">
@@ -202,6 +220,47 @@ export function Sidebar({
         </div>
       </nav>
     </CollapsedContext.Provider>
+  );
+}
+
+/** Inbox under Home: the tray glyph with its unread dot, the name and the plain count. */
+function SidebarInboxItem({ inbox, collapsed }: { inbox: SidebarInbox; collapsed: boolean }) {
+  const count = Math.max(0, inbox.count ?? 0);
+  const label =
+    count > 0 ? `Inbox, ${inbox.countLabel ? inbox.countLabel(count) : `${count} unread`}` : 'Inbox';
+  return (
+    <CollapsedTip label="Inbox">
+      <Link
+        href={inbox.href}
+        aria-current={inbox.isCurrent ? 'page' : undefined}
+        aria-label={label}
+        data-sidebar-item="inbox"
+        className={cn('group/inbox', itemClass(collapsed, inbox.isCurrent))}
+      >
+        <span className="relative grid size-4 shrink-0 place-items-center">
+          <InboxGlyph />
+          {count > 0 ? (
+            <span
+              aria-hidden
+              data-inbox-dot
+              className={cn(
+                // The ring takes the colour behind the item, so the dot reads apart from the glyph.
+                'absolute -top-0.75 -right-1 size-1.75 rounded-full bg-accent',
+                inbox.isCurrent
+                  ? 'shadow-[0_0_0_2px_var(--bg-lane)]'
+                  : 'shadow-[0_0_0_2px_var(--bg-side)] group-hover/inbox:shadow-[0_0_0_2px_var(--bg-lane)]',
+              )}
+            />
+          ) : null}
+        </span>
+        {collapsed ? null : <span className="min-w-0 flex-1 truncate">Inbox</span>}
+        {count > 0 && !collapsed ? (
+          <span aria-hidden data-count={count} className="text-xs font-semibold text-fg tabular-nums">
+            {formatSidebarCount(count)}
+          </span>
+        ) : null}
+      </Link>
+    </CollapsedTip>
   );
 }
 
