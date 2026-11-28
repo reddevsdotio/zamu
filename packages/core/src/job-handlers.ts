@@ -13,12 +13,15 @@ import {
   type JobName,
   type JobPayload,
   type JobQueue,
+  NOTIFICATIONS_DATES,
+  NOTIFICATIONS_PRUNE,
   parseJobPayload,
   REPOSITORY_EVENT,
   REPOSITORY_POLL,
   REPOSITORY_SYNC,
   TASKS_ARCHIVE_DUE,
 } from './jobs';
+import { pruneNotifications, sendDateNotifications } from './notifications';
 import { handleRepositoryEvent } from './pull-requests';
 import { pollRepositories, syncRepository } from './repository';
 
@@ -26,7 +29,8 @@ import { pollRepositories, syncRepository } from './repository';
  * What handlers get from the worker: the database and the clock (APP_TIME_ZONE as `timeZone`).
  * The Backlog.md and repository jobs also use the git settings (APP_ENCRYPTION_KEY,
  * GIT_ALLOW_PRIVATE_HOSTS, GIT_HTTP_HOSTS, the provider factory) and the job queue (the polls
- * enqueue refreshes and checks). The archive job counts days in `timeZone`.
+ * enqueue refreshes and checks). The archive job and M9's date notifications count days in
+ * `timeZone`.
  */
 export type JobContext = DbContext & ClockContext & GitContext & { jobs?: JobQueue };
 
@@ -49,6 +53,10 @@ export const jobHandlers: { [N in JobName]: JobHandler<N> } = {
   [REPOSITORY_POLL]: (ctx, payload) => pollRepositories(withClock(ctx, payload.now)),
   [TASKS_ARCHIVE_DUE]: (ctx, payload) =>
     archiveDueTasks(ctx, payload.now ? { now: new Date(payload.now) } : {}),
+  [NOTIFICATIONS_DATES]: (ctx, payload) =>
+    sendDateNotifications(ctx, payload.now ? { now: new Date(payload.now) } : {}),
+  [NOTIFICATIONS_PRUNE]: (ctx, payload) =>
+    pruneNotifications(ctx, payload.now ? { now: new Date(payload.now) } : {}),
 };
 
 /** Parses `data` for `name` and runs its handler. Throws on an invalid payload, which fails the job. */

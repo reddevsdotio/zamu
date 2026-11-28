@@ -16,6 +16,8 @@ import {
   JOB_SCHEDULES,
   type JobQueue,
   jobSchedules,
+  NOTIFICATIONS_DATES,
+  NOTIFICATIONS_PRUNE,
   parseJobPayload,
   REPOSITORY_EVENT,
   REPOSITORY_POLL,
@@ -58,6 +60,8 @@ describe('jobs', () => {
       'repository.sync',
       'repository.poll',
       'tasks.archive-due',
+      'notifications.dates',
+      'notifications.prune',
     ]);
     expect(isJobName('invitations.expire')).toBe(true);
     expect(isJobName('cycles.end-due')).toBe(true);
@@ -76,6 +80,23 @@ describe('jobs', () => {
       data: {},
     });
     expect(jobSchedules('Europe/Paris')[REPOSITORY_POLL]?.tz).toBe('UTC');
+    // M9: both notification jobs run in APP_TIME_ZONE.
+    expect(JOB_SCHEDULES[NOTIFICATIONS_DATES]).toEqual({ cron: '0 7 * * *', tz: 'UTC', data: {} });
+    expect(jobSchedules('Europe/Paris')[NOTIFICATIONS_DATES]).toEqual({
+      cron: '0 7 * * *',
+      tz: 'Europe/Paris',
+      data: {},
+    });
+    expect(jobSchedules('Europe/Paris')[NOTIFICATIONS_PRUNE]).toEqual({
+      cron: '0 3 * * *',
+      tz: 'Europe/Paris',
+      data: {},
+    });
+    expect(parseJobPayload(NOTIFICATIONS_DATES, { now: '2040-01-01T07:00:00Z' })).toEqual({
+      now: '2040-01-01T07:00:00Z',
+    });
+    expect(parseJobPayload(NOTIFICATIONS_PRUNE, {})).toEqual({});
+    expect(() => parseJobPayload(NOTIFICATIONS_PRUNE, { now: 'tonight' })).toThrow();
     expect(JOB_SCHEDULES[REPOSITORY_SYNC]).toBeUndefined();
     expect(JOB_SCHEDULES[REPOSITORY_EVENT]).toBeUndefined();
     expect(JOB_QUEUE_OPTIONS[REPOSITORY_SYNC]).toEqual({ policy: 'stately' });

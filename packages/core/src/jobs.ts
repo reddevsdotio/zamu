@@ -55,6 +55,19 @@ export const REPOSITORY_POLL = 'repository.poll';
  */
 export const TASKS_ARCHIVE_DUE = 'tasks.archive-due';
 
+/**
+ * M9: daily at 07:00 in APP_TIME_ZONE, writes the check-again and due notifications of the day
+ * (notifications.ts sendDateNotifications). Payload: `{}` (`now` overrides the clock). A re-run on
+ * the same day sends nothing twice.
+ */
+export const NOTIFICATIONS_DATES = 'notifications.dates';
+
+/**
+ * M9: daily at 03:00 in APP_TIME_ZONE, deletes notifications older than the retention period
+ * (notifications.ts pruneNotifications). Payload: `{}` (`now` overrides the clock).
+ */
+export const NOTIFICATIONS_PRUNE = 'notifications.prune';
+
 /** Payload of jobs that only take an optional clock override. */
 const ClockPayload = z.object({
   /** ISO timestamp to treat as "now". Omitted in production: the worker uses the current time. */
@@ -106,6 +119,8 @@ export const jobPayloadSchemas = {
   [REPOSITORY_SYNC]: z.object({ linkId: z.uuid() }),
   [REPOSITORY_POLL]: ClockPayload,
   [TASKS_ARCHIVE_DUE]: ClockPayload,
+  [NOTIFICATIONS_DATES]: ClockPayload,
+  [NOTIFICATIONS_PRUNE]: ClockPayload,
 } as const;
 
 export type JobName = keyof typeof jobPayloadSchemas;
@@ -133,8 +148,9 @@ export const BACKLOG_POLL_CRON_MINUTE = 15;
 export const REPOSITORY_POLL_CRON_MINUTE = 45;
 
 /**
- * Recurring jobs with the archive job at 02:30 in `timeZone` (APP_TIME_ZONE; default UTC). The
- * worker passes each to boss.schedule(name, cron, data, { tz }).
+ * Recurring jobs with the archive job at 02:30, M9's date notifications at 07:00 and pruning at
+ * 03:00, all in `timeZone` (APP_TIME_ZONE; default UTC). The worker passes each to
+ * boss.schedule(name, cron, data, { tz }).
  */
 export function jobSchedules(timeZone = 'UTC'): Partial<Record<JobName, JobSchedule>> {
   return {
@@ -149,6 +165,11 @@ export function jobSchedules(timeZone = 'UTC'): Partial<Record<JobName, JobSched
     [REPOSITORY_POLL]: { cron: `${REPOSITORY_POLL_CRON_MINUTE} * * * *`, tz: 'UTC', data: {} },
     // Daily at 02:30 where the workspace lives; the handler counts days in the same zone.
     [TASKS_ARCHIVE_DUE]: { cron: '30 2 * * *', tz: timeZone, data: {} },
+    // M9: the day's check-again and due notifications at 07:00 server time; "today" is the day in
+    // the same zone.
+    [NOTIFICATIONS_DATES]: { cron: '0 7 * * *', tz: timeZone, data: {} },
+    // M9: notifications past the retention period, daily at 03:00 server time.
+    [NOTIFICATIONS_PRUNE]: { cron: '0 3 * * *', tz: timeZone, data: {} },
   };
 }
 

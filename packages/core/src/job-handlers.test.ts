@@ -3,7 +3,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { recordingJobQueue, TEST_ENCRYPTION_KEY } from './backlog/testing';
 import { type JobContext, jobHandlers, runJob } from './job-handlers';
-import { REPOSITORY_EVENT, REPOSITORY_POLL, REPOSITORY_SYNC, TASKS_ARCHIVE_DUE } from './jobs';
+import {
+  NOTIFICATIONS_DATES,
+  NOTIFICATIONS_PRUNE,
+  REPOSITORY_EVENT,
+  REPOSITORY_POLL,
+  REPOSITORY_SYNC,
+  TASKS_ARCHIVE_DUE,
+} from './jobs';
 import { type TestContext, testContext } from './testing/fixtures';
 import { FakeRequestHost, fakeRequestFactory, requestInfo } from './testing/requests';
 
@@ -41,9 +48,22 @@ describe('M7 job handlers', () => {
     await expect(runJob(ctx, REPOSITORY_SYNC, {})).rejects.toThrow();
   });
 
-  it('has a handler for every M7 job', () => {
-    for (const name of [REPOSITORY_EVENT, REPOSITORY_SYNC, REPOSITORY_POLL, TASKS_ARCHIVE_DUE] as const) {
+  it('has a handler for every M7 and M9 job', () => {
+    for (const name of [
+      REPOSITORY_EVENT,
+      REPOSITORY_SYNC,
+      REPOSITORY_POLL,
+      TASKS_ARCHIVE_DUE,
+      NOTIFICATIONS_DATES,
+      NOTIFICATIONS_PRUNE,
+    ] as const) {
       expect(typeof jobHandlers[name]).toBe('function');
     }
+  });
+
+  // notifications.test.ts runs both M9 jobs with a clock; here only the payload check.
+  it('refuses a malformed notification payload before running anything', async () => {
+    await expect(runJob(ctx, NOTIFICATIONS_DATES, { now: 'at seven' })).rejects.toThrow();
+    await expect(runJob(ctx, NOTIFICATIONS_PRUNE, { now: 42 })).rejects.toThrow();
   });
 });

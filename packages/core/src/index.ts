@@ -21,6 +21,7 @@ export * from './me';
 export * from './members';
 export * from './mentions';
 export * from './milestones';
+export * from './notifications';
 export * from './projects';
 export * from './pull-requests';
 export * from './relations';

@@ -1,3 +1,5 @@
+import { schema } from '@zamu/db';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Forbidden, Invalid } from './errors';
 import { getMe, updateMe } from './me';
@@ -71,5 +73,45 @@ describe('me', () => {
     const { scope: _scope, apiKeyId: _key, ...agentSession } = world.agentActor;
     await expect(updateMe(ctx, agentSession, { theme: 'dark' })).rejects.toThrow(Forbidden);
     await expect(getMe(ctx, world.agentActor)).resolves.toMatchObject({ user: { theme: 'system' } });
+  });
+
+  it('M9: reads every notification switch on by default, and all on for agents', async () => {
+    const all = { mention: true, assigned: true, review: true, agentFinished: true, dates: true };
+    await expect(getMe(ctx, world.memberActor)).resolves.toMatchObject({ notifications: all });
+    await expect(getMe(ctx, world.agentActor)).resolves.toMatchObject({ notifications: all });
+  });
+
+  it('M9: saves switches without touching the theme, and switches them back on', async () => {
+    const w = await createWorld(ctx.db);
+    await updateMe(ctx, w.memberActor, { theme: 'dark' });
+    const off = await updateMe(ctx, w.memberActor, { notifications: { review: false, dates: false } });
+    expect(off.user.theme).toBe('dark');
+    expect(off.notifications).toEqual({
+      mention: true,
+      assigned: true,
+      review: false,
+      agentFinished: true,
+      dates: false,
+    });
+    // Switching off again is a no-op; one switch back on leaves the other off.
+    await updateMe(ctx, w.memberActor, { notifications: { review: false } });
+    const back = await updateMe(ctx, w.memberActor, { theme: 'light', notifications: { review: true } });
+    expect(back.user.theme).toBe('light');
+    expect(back.notifications).toMatchObject({ review: true, dates: false });
+    const rows = await ctx.db
+      .select()
+      .from(schema.notificationSetting)
+      .where(eq(schema.notificationSetting.userId, w.member.id));
+    expect(rows).toEqual([{ userId: w.member.id, kind: 'dates', enabled: false }]);
+    // Other people keep theirs.
+    await expect(getMe(ctx, w.ownerActor)).resolves.toMatchObject({ notifications: { dates: true } });
+  });
+
+  it('M9: refuses switches through API keys and empty changes', async () => {
+    await expect(updateMe(ctx, world.agentActor, { notifications: { mention: false } })).rejects.toThrow(
+      Forbidden,
+    );
+    await expect(updateMe(ctx, world.memberActor, {})).rejects.toThrow(Invalid);
+    await expect(updateMe(ctx, world.memberActor, { notifications: {} })).rejects.toThrow(Invalid);
   });
 });

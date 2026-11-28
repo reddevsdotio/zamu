@@ -5,6 +5,8 @@
 // M6: a comment of kind note is a work note ("Migration written and tested"). It notifies only the
 // people it mentions, like any comment, and a task mirrored from Backlog.md takes none (its notes
 // live in the file). Comments and notes keep the machine and branch the CLI sent.
+// M9: mentions write notifications in the same transaction (notifications.ts): every mention on
+// create, only the newly mentioned members on edit. Deleting leaves them ("Comment deleted").
 import {
   type Comment,
   CommentList,
@@ -36,6 +38,7 @@ import {
   userRef,
 } from './internal';
 import { mentionedUserIds, resolveMentions } from './mentions';
+import { notifyMentions } from './notifications';
 
 const { comment, commentMention, project, task } = schema;
 
@@ -203,12 +206,12 @@ export async function listComments(
  * request are kept.
  */
 export async function createComment(
-  { db }: DbContext,
+  ctx: DbContext,
   actor: Actor,
   input: z.input<typeof CreateCommentInput>,
 ): Promise<Comment> {
   const parsed = parseInput(CreateCommentInput, input);
-  return db.transaction(async (tx) => {
+  return ctx.db.transaction(async (tx) => {
     const { project: projectRow, task: taskRow } = await findTask(tx, actor, parsed.key, {
       project: parsed.project,
     });
@@ -236,6 +239,13 @@ export async function createComment(
       .returning();
     if (!row) throw new Error('comment insert returned no row');
     await replaceMentions(tx, row.id, userIds);
+    await notifyMentions(tx, ctx, {
+      workspaceId: actor.workspaceId,
+      taskId: taskRow.id,
+      commentId: row.id,
+      actor,
+      userIds,
+    });
     return toComment(tx, formatTaskKey(projectRow.key, taskRow.number, taskRow.keySuffix), row);
   });
 }
@@ -245,12 +255,12 @@ export async function createComment(
  * author; Conflict once deleted. An unchanged body is not marked as edited.
  */
 export async function updateComment(
-  { db }: DbContext,
+  ctx: DbContext,
   actor: Actor,
   input: z.input<typeof UpdateCommentInput>,
 ): Promise<Comment> {
   const parsed = parseInput(UpdateCommentInput, input);
-  return db.transaction(async (tx) => {
+  return ctx.db.transaction(async (tx) => {
     const { row: current, taskKey } = await findOwnComment(tx, actor, parsed.id, 'edit');
     const { body, userIds } = await prepareBody(tx, actor, parsed.body);
     if (body === current.body) return toComment(tx, taskKey, current);
@@ -261,6 +271,15 @@ export async function updateComment(
       .returning();
     if (!row) throw new Error('comment update returned no row');
     await replaceMentions(tx, row.id, userIds);
+    // M9: only members the edit adds are notified; the others heard about it already.
+    const before = new Set(current.body === null ? [] : mentionedUserIds(current.body));
+    await notifyMentions(tx, ctx, {
+      workspaceId: actor.workspaceId,
+      taskId: row.taskId,
+      commentId: row.id,
+      actor,
+      userIds: userIds.filter((id) => !before.has(id)),
+    });
     return toComment(tx, taskKey, row);
   });
 }

@@ -23,6 +23,8 @@
 // M6: a project's task defaults (default done items) are for owners and admins, people only;
 //   through an API key only a workspace-wide write key. The request actor also carries the machine
 //   and branch the CLI sent, which core writes on activity rows and comments.
+// M9: everyone reads their own Inbox (workspace.read); marking notifications read or unread needs a
+//   key with write access. Notification switches are preferences: profile.update.
 import type { Actor as RequestActor, WorkspaceRole } from '@zamu/auth';
 import type { EntrySource } from '@zamu/contracts';
 import { Forbidden } from './errors';
@@ -83,7 +85,9 @@ export type Action =
   /** Read a project's Backlog.md source status and problems. */
   | 'backlog.read'
   /** M6: change what new tasks of a project start with (default done items). Owners and admins. */
-  | 'project.defaults';
+  | 'project.defaults'
+  /** M9: mark the caller's own notifications read or unread. Keys need write access. */
+  | 'inbox.mark';
 
 export function isAdmin(actor: Actor): boolean {
   return actor.role === 'owner' || actor.role === 'admin';
@@ -182,6 +186,8 @@ export function can(actor: Actor, action: Action, resource?: Resource): boolean 
         projectId !== null && isAdmin(actor) && canManageSettings(actor) && keyCoversProject(actor, projectId)
       );
     }
+    case 'inbox.mark':
+      return keyCanWrite(actor);
   }
 }
 
@@ -203,6 +209,7 @@ const MESSAGES: Record<Action, string> = {
   'backlog.refresh': 'Only workspace admins and agents with write access can refresh Backlog.md',
   'backlog.read': 'Your API key does not cover this project',
   'project.defaults': 'Only owners and admins can change the task defaults of a project',
+  'inbox.mark': 'Marking notifications needs a key with write access',
 };
 
 /** Throws Forbidden unless `actor` may perform `action` on `resource`. */
