@@ -1,13 +1,50 @@
 # Changelog
 
+## Unreleased
+
+Zamu for desktop brings the Inbox to macOS, Windows and Linux: the server's own pages in a window, OS
+notifications, a tray with the unread count, `zamu://` links and several saved servers. It needs a server on
+0.14.0 or later, the first whose `/api/healthz` reports its version.
+
+### Added
+
+- Zamu for desktop. On first launch it asks for the server's address, checks it, and opens the server's own
+  sign-in page in its window. Each saved server keeps its own session; ⌘1 to ⌘9 (Ctrl on Windows and Linux)
+  switch between them. See [docs/desktop.md](docs/desktop.md).
+- OS notifications for new Inbox items of the workspace on screen, checked every 30 seconds with the window
+  open and every 60 from the tray. Three or more at once fold into one that opens the Inbox. A click opens
+  the task and marks the notification read.
+- A tray (menu bar on macOS) with the unread count, the latest three items, Open Inbox, Open Zamu, the
+  servers, Pause notifications for 1 hour, Settings and Quit. Closing the window keeps the app running, and
+  Open at login starts it in the tray; both are switches in App settings.
+- `zamu://` links open the task in the app, from "Open in desktop app" in the browser, from `zamu open`, or
+  from anywhere else. A link to a server that isn't saved asks before anything of it loads.
+- An offline page when the server can't be reached, which tries again every 30 seconds.
+- Updates from the GitHub release for macOS, Windows and the AppImage, checked every 6 hours. The `.deb` and
+  the Flatpak bundle update by installing the next release.
+- Packages on each GitHub release: dmgs for Apple silicon and Intel, a Windows installer (not signed yet),
+  an AppImage, a `.deb` and a `.flatpak`. `brew install --cask reddevsdotio/tap/zamu-desktop` installs the
+  Mac app.
+- On Linux, the AppImage adds its own menu entry and icon on first launch and registers `zamu://` links,
+  and moves with the file. Open at login under Flatpak writes the host's `~/.config/autostart` entry.
+- Inside the desktop app, the person menu lists the app's servers with Add a server… and App settings, a
+  sidebar card offers Restart now or On next launch once an update has downloaded, the sidebar top and the
+  view header drag the window, and the keyboard shortcut list shows the app's keys.
+- `/api/healthz` reports the server's version and `app: "zamu"` next to `status`. Release images report
+  their tag; other builds report `0.0.0-dev`.
+
+### Changed
+
+- Inside the desktop app, "Open in desktop app" and Shift+O are left out, and Settings > You >
+  Notifications points to the app's own switch instead of the download.
+- `X.Y.Z-rc.N` tags build a release candidate: the image as `:X.Y.Z-rc.N` and the desktop app into a GitHub
+  pre-release, with no npm publish and no tap or cask update.
+
 ## 0.13.0
 
 Notifications and the Inbox. Zamu now tells a person when something needs them: a mention, an assignment, a
 review that waits on them, their agent finishing, a check-again day or a due date. Agents get their own
 notifications through `zamu inbox`. Zamu also has an official Helm chart for Kubernetes.
-
-Zamu for desktop brings those notifications to macOS, Windows and Linux: the server's own pages in a window,
-OS notifications, a tray with the unread count, `zamu://` links and several saved servers.
 
 ### Added
 
@@ -43,40 +80,12 @@ OS notifications, a tray with the unread count, `zamu://` links and several save
   See [docs/agents.md](docs/agents.md#the-inbox).
 - Two daily jobs: `notifications.dates` at 07:00 writes the day's check-again and due notifications, and
   `notifications.prune` at 03:00 deletes notifications older than 90 days, both in `APP_TIME_ZONE`.
-- Zamu for desktop. On first launch it asks for the server's address, checks it, and opens the server's own
-  sign-in page in its window. Each saved server keeps its own session; ⌘1 to ⌘9 (Ctrl on Windows and Linux)
-  switch between them. See [docs/desktop.md](docs/desktop.md).
-- OS notifications for new Inbox items of the workspace on screen, checked every 30 seconds with the window
-  open and every 60 from the tray. Three or more at once fold into one that opens the Inbox. A click opens
-  the task and marks the notification read.
-- A tray (menu bar on macOS) with the unread count, the latest three items, Open Inbox, Open Zamu, the
-  servers, Pause notifications for 1 hour, Settings and Quit. Closing the window keeps the app running, and
-  Open at login starts it in the tray; both are switches in App settings.
-- `zamu://` links open the task in the app, from "Open in desktop app" in the browser, from `zamu open`, or
-  from anywhere else. A link to a server that isn't saved asks before anything of it loads.
-- An offline page when the server can't be reached, which tries again every 30 seconds.
-- Updates from the GitHub release for macOS, Windows and the AppImage, checked every 6 hours. The `.deb` and
-  the Flatpak bundle update by installing the next release.
-- Packages on each GitHub release: dmgs for Apple silicon and Intel, a Windows installer (not signed yet),
-  an AppImage, a `.deb` and a `.flatpak`. `brew install --cask reddevsdotio/tap/zamu-desktop` installs the
-  Mac app.
-- On Linux, the AppImage adds its own menu entry and icon on first launch and registers `zamu://` links,
-  and moves with the file. Open at login under Flatpak writes the host's `~/.config/autostart` entry.
-- Inside the desktop app, the person menu lists the app's servers with Add a server… and App settings, a
-  sidebar card offers Restart now or On next launch once an update has downloaded, the sidebar top and the
-  view header drag the window, and the keyboard shortcut list shows the app's keys.
-- `/api/healthz` reports the server's version and `app: "zamu"` next to `status`. Release images report
-  their tag; other builds report `0.0.0-dev`.
 - The dev seed fills Ana's Inbox in Reddevs: eight unread notifications from today, among them review-bot's
   three grouped mentions, and 30 read ones from the last two weeks. review-bot is a new agent acting for
   Tomás.
 
 ### Changed
 
-- Inside the desktop app, "Open in desktop app" and Shift+O are left out, and Settings > You >
-  Notifications points to the app's own switch instead of the download.
-- `X.Y.Z-rc.N` tags build a release candidate: the image as `:X.Y.Z-rc.N` and the desktop app into a GitHub
-  pre-release, with no npm publish and no tap or cask update.
 - Mentions now notify the people and agents they name. Editing a comment notifies only the members the edit
   adds, and the mention picker says "Mentioned members get a notification."
 
