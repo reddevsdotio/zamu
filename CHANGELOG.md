@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
 
 Zamu for desktop brings the Inbox to macOS, Windows and Linux: the server's own pages in a window, OS
 notifications, a tray with the unread count, `zamu://` links and several saved servers. It needs a server on
