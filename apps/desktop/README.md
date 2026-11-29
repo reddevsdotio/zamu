@@ -102,7 +102,7 @@ The release workflow (`.github/workflows/release.yml`) builds the app for every 
 
 The jobs, in order:
 1. `github-release` creates the release for the tag as a draft (a pre-release for `-rc.N`).
-2. `desktop` builds on `macos-14` (dmg and zip, arm64 and x64), `windows-2022` (NSIS) and `ubuntu-24.04`
+2. `desktop` builds on `macos-26` (dmg and zip, arm64 and x64), `windows-2022` (NSIS) and `ubuntu-24.04`
    (AppImage and `.deb`), sets the version from the tag and uploads with `--publish always`, together with
    the `latest*.yml` files electron-updater reads.
 3. `flatpak` builds the `.flatpak` on its own runner and uploads it with `gh`. It may fail without failing
