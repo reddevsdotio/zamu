@@ -16,6 +16,7 @@ The other sections are optional:
 | [Kubernetes](#kubernetes)                                        | You run Zamu on a Kubernetes cluster with the Helm chart.                    |
 | [Container user](#container-user)                                | You mount files into the containers, or run the image on Kubernetes.         |
 | [The CLI in the image](#the-cli-in-the-image)                    | You want to check an API key from the server.                                |
+| [Zamu for desktop](#zamu-for-desktop)                            | People use the desktop app with your server.                                 |
 
 ## Requirements
 
@@ -88,7 +89,8 @@ curl http://localhost:3000/api/healthz
 What to expect:
 - The first build takes a few minutes.
 - `docker compose ps` lists `migrate` as exited (code 0). That is expected.
-- `/api/healthz` answers `{"status":"ok"}` once the web app can reach Postgres.
+- `/api/healthz` answers `{"status":"ok","version":"0.0.0-dev","app":"zamu"}` once the web app can reach
+  Postgres. A released image reports its release instead of `0.0.0-dev`.
 
 To follow the logs, run `docker compose logs -f web worker`.
 
@@ -812,3 +814,19 @@ docker compose exec -e ZAMU_KEY=zamu_live_... web zamu whoami
 ```
 
 Agents normally run `zamu` on their own machine. See [agents.md](agents.md).
+
+## Zamu for desktop
+
+[Zamu for desktop](desktop.md) needs nothing on the server beyond Zamu 0.14.0 or later. People add the
+server by the address they use in the browser, which is `BETTER_AUTH_URL`, and the app shows the server's
+own pages from there. Sign-in happens on that same origin, so SSO works as it does in the browser once
+`BETTER_AUTH_URL` is the public address.
+
+Before it saves a server, the app reads `/api/healthz` and checks `app` and `version`. An image you build
+yourself without a release version reports `0.0.0-dev`, which the app accepts.
+
+The app uses https for every host but `localhost`, `127.0.0.1` and `[::1]`. A server that people reach
+over plain http on another address can't be added; put it behind [HTTPS](#https) first.
+
+Some identity providers refuse sign-in inside an embedded window. Google is one. People can still sign in
+with a password where `PASSWORD_LOGIN` allows it, or keep using the browser.

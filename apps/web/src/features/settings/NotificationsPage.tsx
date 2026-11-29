@@ -4,6 +4,7 @@
 
 import { ORPCError } from '@orpc/client';
 import { useQuery } from '@tanstack/react-query';
+import { useDesktop } from '~/features/desktop';
 import { DESKTOP_DOWNLOAD_URL } from '~/features/shell/desktop-app';
 import { describeError } from '~/features/tasks/errors';
 import { useApi } from '~/lib/workspace';
@@ -39,6 +40,7 @@ export function NotificationsPage() {
   const me = useQuery(meQuery(api)).data;
   const members = useQuery(membersQuery(api)).data?.items;
   const save = useSaveNotificationSetting();
+  const desktop = useDesktop();
   const settings = notificationSettingsOf(me);
   const myAgent = members?.find(
     (member) => member.kind === 'agent' && member.responsible?.id === me?.user.id,
@@ -89,33 +91,49 @@ export function NotificationsPage() {
             <h2 id="desktop-app" className="m-0 text-md font-semibold">
               Desktop app
             </h2>
-            <div className="flex items-center gap-4 rounded-md border border-line-soft bg-surface px-4 py-3.5">
-              <ZamuMark size={36} />
-              <div className="flex min-w-0 flex-col gap-1">
-                <span className="font-semibold">Get these on your desktop</span>
-                <span className="text-sm leading-normal text-fg-2">
-                  The Zamu app shows a notification for each new item, keeps a count in the menu bar or tray,
-                  and opens task links from your terminal.
-                </span>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {PLATFORMS.map((platform) => (
-                <a
-                  key={platform}
-                  href={DESKTOP_DOWNLOAD_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`Download for ${platform}`}
-                  className={buttonStyles({ variant: 'secondary', size: 'sm' })}
+            {desktop ? (
+              <p className="m-0 text-sm leading-normal text-fg-2">
+                You're in Zamu for desktop. Its notifications have their own switch in{' '}
+                <button
+                  type="button"
+                  className="cursor-pointer text-accent-text underline-offset-2 hover:underline"
+                  onClick={() => desktop.openSettings()}
                 >
-                  {platform}
-                </a>
-              ))}
-              <span className="text-xs text-fg-3">
-                Desktop notifications have their own switch in the app's settings.
-              </span>
-            </div>
+                  App settings
+                </button>
+                .
+              </p>
+            ) : (
+              <>
+                <div className="flex items-center gap-4 rounded-md border border-line-soft bg-surface px-4 py-3.5">
+                  <ZamuMark size={36} />
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className="font-semibold">Get these on your desktop</span>
+                    <span className="text-sm leading-normal text-fg-2">
+                      The Zamu app shows a notification for each new item, keeps a count in the menu bar or
+                      tray, and opens task links from your terminal.
+                    </span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {PLATFORMS.map((platform) => (
+                    <a
+                      key={platform}
+                      href={DESKTOP_DOWNLOAD_URL}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`Download for ${platform}`}
+                      className={buttonStyles({ variant: 'secondary', size: 'sm' })}
+                    >
+                      {platform}
+                    </a>
+                  ))}
+                  <span className="text-xs text-fg-3">
+                    Desktop notifications have their own switch in the app's settings.
+                  </span>
+                </div>
+              </>
+            )}
           </section>
 
           <section aria-labelledby="agents" className="flex flex-col gap-2 border-t border-line-soft pt-5.5">

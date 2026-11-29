@@ -2,6 +2,7 @@
 // core, the oRPC API, the web app and the zamu CLI.
 export * from './cli';
 export * from './contract';
+export * from './desktop';
 export * from './desktop-links';
 export * from './entities';
 export * from './inputs';

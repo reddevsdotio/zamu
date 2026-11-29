@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import type { ProjectWithCounts } from '@zamu/contracts';
 import { lazy, type ReactNode, Suspense, useCallback, useMemo, useRef } from 'react';
+import { DesktopChrome, useDesktop, useReportWorkspace, useUpdateReady } from '~/features/desktop';
 import { inboxCountLabel, useInboxCount } from '~/features/inbox/queries';
 import { CommandPalette } from '~/features/palette/CommandPalette';
 import { openPalette } from '~/features/palette/registry';
@@ -24,7 +25,7 @@ import { myWorkspacesQuery } from '~/features/workspaces/queries';
 import { useSignOut } from '~/lib/auth-client';
 import { useApi, useWorkspace, useWorkspaceId, useWorkspaceSlug } from '~/lib/workspace';
 import { asWorkspaceSlug, workspacePath } from '~/lib/workspace-paths';
-import { AppFrame, Sidebar, type SidebarProject } from '~/ui';
+import { AppFrame, Sidebar, type SidebarProject, UpdateCard } from '~/ui';
 import { DesktopAppToast } from './desktop-app';
 import { homeCountLabel, useHomeCount, useRefreshCountsAfterEdits } from './home-count';
 import { useGoToHotkeys, useShellHotkeys } from './hotkeys';
@@ -72,7 +73,10 @@ export interface AppShellProps {
  * Backlog.md, the shortcut list). Pages render inside the content area. Quick create refuses projects
  * whose tasks come from Backlog.md, with the New button's tooltip text. M7: Shift+E archives the
  * selection of whichever list, board or Home is mounted (ArchiveKeys). M9: Inbox under Home with the
- * unread count (GET /inbox/count on the app-wide poll), G then I, and the desktop app's toast.
+ * unread count (GET /inbox/count on the app-wide poll), G then I, and the desktop app's toast. M9 R2,
+ * inside Zamu for desktop (window.zamuDesktop): the window's drag areas, the servers and App settings in the
+ * person menu, the update card at the sidebar foot, no "Open in desktop app", and the workspace on screen
+ * reported to the app on every route change.
  */
 export function AppShell({ user, children }: AppShellProps) {
   const api = useApi();
@@ -151,6 +155,9 @@ function ShellFrame({ user, userId, children }: AppShellProps & { userId: string
   const workspaceId = useWorkspaceId();
   const onHome = isHomePath(pathname);
   const onInbox = isInboxPath(pathname);
+  const desktop = useDesktop();
+  const update = useUpdateReady(desktop);
+  useReportWorkspace(desktop, pathname);
 
   // The last project visited: G then L, B, M, Y use it outside a project.
   const lastProject = useRef<string | undefined>(currentKey);
@@ -221,6 +228,7 @@ function ShellFrame({ user, userId, children }: AppShellProps & { userId: string
     setTheme: theme.change,
     toggleSidebar: sidebar.toggle,
     openShortcuts: shortcuts.open,
+    inDesktopApp: desktop != null,
   });
 
   // me answers after a rename; the route context holds the name the page was entered with.
@@ -283,6 +291,11 @@ function ShellFrame({ user, userId, children }: AppShellProps & { userId: string
             <NewProjectMenu onNewProject={newProject.open} onNewFromBacklog={newProject.openFromBacklog} />
           }
           settings={{ href: generalHref, isCurrent: isSettingsPath(pathname) }}
+          update={
+            update.version ? (
+              <UpdateCard version={update.version} onRestart={update.restart} onLater={update.dismiss} />
+            ) : null
+          }
           person={
             <PersonMenu
               user={{
@@ -296,6 +309,7 @@ function ShellFrame({ user, userId, children }: AppShellProps & { userId: string
               myKeysHref={myKeysHref(workspace)}
               onShortcuts={shortcuts.open}
               onSignOut={() => void signOut()}
+              desktop={desktop}
             />
           }
         />
@@ -307,6 +321,7 @@ function ShellFrame({ user, userId, children }: AppShellProps & { userId: string
       <DeletedProjectToast />
       <WorkspaceNoticeToast />
       <DesktopAppToast />
+      {desktop ? <DesktopChrome /> : null}
     </AppFrame>
   );
 }

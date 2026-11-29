@@ -1632,10 +1632,11 @@ async function seedInbox(
   await markAllRead(ctx, admin, { before: new Date(now).toISOString() });
   await markAllRead(ctx, agent, { before: new Date(now).toISOString() });
 
-  // Unread, from today, oldest first. The date job runs four hours back, which is still today
-  // unless the seed runs just after midnight; the two dated tasks take the job's day.
-  const jobAt = now - 4 * HOUR;
-  const jobDay = todayIn(at(jobAt));
+  // Unread, from today, oldest first. The date job runs four hours back, or a minute back when four
+  // hours back is yesterday: a run on yesterday would also send the planning sample's check-again
+  // from yesterday. The two dated tasks take the job's day.
+  const jobDay = todayIn(at(now));
+  const jobAt = todayIn(at(now - 4 * HOUR)) === jobDay ? now - 4 * HOUR : now - 60_000;
   const retry = await createTask(at(now - 5 * HOUR), admin, {
     project: 'PAY',
     title: 'Retry failed payouts',

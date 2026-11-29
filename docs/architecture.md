@@ -3,7 +3,7 @@
 This page is for contributors. Read it to find where a change belongs and why the code is laid out the way
 it is.
 
-Zamu is a TypeScript monorepo with three apps and six shared packages. Postgres holds all state: the data,
+Zamu is a TypeScript monorepo with four apps and six shared packages. Postgres holds all state: the data,
 the sessions and the job queue.
 
 ## Terms
@@ -22,7 +22,7 @@ Five terms come up all over this page.
 ## Components
 
 ```text
-            browser                         zamu CLI (agents, people)
+     browser, or Zamu for desktop               zamu CLI (agents, people)
                |  oRPC RPC + session cookie     |  REST + Bearer zamu_live_ key
                v                                v
    +-----------------------------------------------------------+
@@ -47,7 +47,7 @@ of routes:
 | `/api/auth`                     | Better Auth                                                                    |
 | `/api/webhooks/backlog/{id}`    | Push notifications from git hosts                                              |
 | `/api/webhooks/repository/{id}` | Pull and merge request events                                                  |
-| `/api/healthz`                  | The health check                                                               |
+| `/api/healthz`                  | The health check, with the server's version for the desktop app                |
 
 Every page lives under `/w/$workspace/`, where `$workspace` is the workspace's slug. Settings screens also
 call TanStack Start server functions.
@@ -65,6 +65,10 @@ step.
   `scripts/npm-package.ts` builds the folder npm gets. The pnpm workspace package `@zamu/cli` itself is
   never published.
 - `scripts/homebrew-formula.ts` writes the Homebrew formula from `docker/homebrew/zamu.rb.template`.
+
+`apps/desktop` is Zamu for desktop, an Electron app. It is a client like the browser: it loads a server's
+own pages and talks to the server only through them and the API. See
+[Zamu for desktop](#zamu-for-desktop) below and [apps/desktop/README.md](../apps/desktop/README.md).
 
 ### Packages
 
@@ -102,8 +106,8 @@ The helper creates a throwaway database and applies every migration to it.
 contents and returns typed tasks, milestones and errors. `write.ts` turns tasks and milestones back into
 file contents.
 
-Packages export their TypeScript source directly (`"exports": "./src/index.ts"`). Only the web app and the
-CLI have a build.
+Packages export their TypeScript source directly (`"exports": "./src/index.ts"`). Only the web app, the CLI
+and the desktop app have a build.
 
 ### Deployment
 
@@ -118,6 +122,9 @@ One Docker image holds all three apps. `docker/entrypoint.sh` picks a role from 
 
 `docker-compose.yml` runs Postgres, then `migrate`, then `web` and `worker`.
 [Self-hosting](self-hosting.md) covers configuration.
+
+The desktop app is not in the image. The release workflow builds it on macOS, Windows and Linux runners
+and attaches the packages to the GitHub release.
 
 ## Where data lives
 
@@ -420,6 +427,43 @@ flood every Inbox.
 `listInbox` and `inboxCount` filter by recipient and workspace, and by the projects of a scoped key. The mark
 functions filter the same way, so ids of someone else's notifications change nothing.
 
+### Zamu for desktop
+
+The app has three kinds of page, each in its own Electron session:
+- A server's pages, one session per saved server (`persist:server-<id>`), so each keeps its own cookies.
+  The preload `src/preload/server.ts` exposes `window.zamuDesktop` on the server's own origin. Its type,
+  `ZamuDesktopBridge`, is in `packages/contracts/src/desktop.ts`.
+- The app's own pages (first launch, App settings, the link prompt, offline), served from `app://zamu`.
+  They are a small React app in `apps/desktop/renderer`, built with Vite from the web app's UI kit through
+  an alias. Their preload exposes `window.zamuApp`.
+- Identity provider pages during a sign-in, in the server's session, with neither bridge.
+
+The web app reads the bridge with `useDesktop()` in `apps/web/src/features/desktop`. With it the pages mark
+the window's drag areas (CSS keyed on `data-desktop`, which the preload sets on `<html>`), list the saved
+servers in the person menu, show the update card in the sidebar, and leave out "Open in desktop app". They
+also report the workspace on screen through `workspaceChanged`. Without the bridge nothing changes, and
+`useDesktop()` returns null during hydration, so the server's HTML always matches the first render.
+
+Adding a server reads `/api/healthz`, which answers `{ status, version, app: "zamu" }`. The version comes
+from `ZAMU_VERSION` at build time (the release passes the tag) and reads `0.0.0-dev` without it. The app
+accepts 0.14.0 and later, and `0.0.0-dev`.
+
+The main process polls the Inbox of the reported workspace: `GET /api/v1/inbox/count`, and when the count
+changes, `GET /api/v1/inbox?tab=unread`. It calls `session.fetch` on the server's session, so the requests
+carry the person's session cookie, and it sends the workspace header as the page does. It polls every 30
+seconds with the window open and every 60 from the tray, and waits 5 minutes after a failure. Items newer
+than the last one seen become OS notifications, and three or more fold into one.
+
+The main process keeps each view to its server: a navigation guard lets a sign-in page hand over to its
+identity provider and back, sends every other link to the default browser and blocks other schemes. Views
+run with context isolation and the sandbox, the preloads pass only functions, IPC arguments are checked
+again in the main process, and Electron fuses turn off `RunAsNode` and the inspect flags.
+
+`zamu://<host>/w/<slug>/p/<PROJECT>/<KEY>` mirrors the web address. `packages/contracts/src/desktop-links.ts`
+converts both ways for the web app, the CLI and the desktop app. The app writes
+`$XDG_STATE_HOME/zamu/desktop.json` on each launch, and `zamu open` opens the `zamu://` link when it finds
+that file.
+
 ### From a mirror to Zamu as the source
 
 A mirror reads from the repository. The other direction starts with the switch. Settings > Backlog.md calls
@@ -530,6 +574,13 @@ do it after a warning.
 Gates are results that people and agents record with a note, not checks Zamu runs. Zamu reads no CI and runs
 nothing.
 
+### Electron for the desktop app
+
+The desktop app is Electron rather than Tauri. It is TypeScript like the rest of the repository, and its
+own pages reuse the web app's UI kit. It renders the server's pages in Chromium, the browser the
+Playwright suite tests, on all three systems, where Tauri would use each system's webview (WebKit on macOS
+and Linux). The cost is a larger download.
+
 ### React Aria Components for the UI kit
 
 The main screen is a keyboard-driven table. React Aria ships tables and grid lists with keyboard navigation,
@@ -547,4 +598,6 @@ compose starts web and worker only after it exits cleanly, so both start on the 
 - [Agents](agents.md) for API keys and running `zamu` in an agent's environment.
 - [Backlog.md](backlog-md.md) for connections, mirrors, imports, webhooks, the switch and the export.
 - [Repositories](repositories.md) for repository links, pull requests and their webhooks.
+- [Zamu for desktop](desktop.md) for what the app does, and
+  [apps/desktop/README.md](../apps/desktop/README.md) for its modules, packaging and release.
 - [AGENTS.md](../AGENTS.md) for commands and conventions.

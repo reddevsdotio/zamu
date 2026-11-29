@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { DesktopChrome, useDesktop } from '../features/desktop';
 import { colorSchemeFor, themeClass, useUrlWorkspaceSlug, useUserTheme } from '../features/theme/theme';
 import { requireSetUp } from '../lib/session';
 import type { RouterContext } from '../router';
@@ -44,6 +45,8 @@ function RootComponent() {
  */
 function RootDocument({ children }: { children: ReactNode }) {
   const theme = useUserTheme(useUrlWorkspaceSlug());
+  // In Zamu for desktop every page, sign-in and setup included, gets the window's drag areas (M9).
+  const desktop = useDesktop();
   return (
     <html lang="en" className={themeClass(theme)}>
       <head>
@@ -51,6 +54,7 @@ function RootDocument({ children }: { children: ReactNode }) {
         <meta name="color-scheme" content={colorSchemeFor(theme)} />
       </head>
       <body>
+        {desktop ? <DesktopChrome /> : null}
         {children}
         <Scripts />
       </body>

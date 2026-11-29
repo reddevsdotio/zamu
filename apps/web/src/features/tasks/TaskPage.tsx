@@ -10,6 +10,7 @@ import {
 } from 'react-aria-components';
 import { CommentComposer } from '~/features/comments/CommentComposer';
 import { TaskTimeline } from '~/features/comments/TaskTimeline';
+import { useDesktop } from '~/features/desktop';
 import { useMarkOpenedNotification } from '~/features/inbox/queries';
 import { type Command, useRegisterCommands } from '~/features/palette/registry';
 import { DESKTOP_DOWNLOAD_URL, openInDesktopApp } from '~/features/shell/desktop-app';
@@ -72,7 +73,7 @@ import { BlockedBySection, projectOfKey, SubtasksSection } from './TaskPageRelat
 // restore it first; a mirrored one shows the bar without Restore (Backlog.md's folder decides). M9: opened
 // from the Inbox (?n=), the page marks that notification read once, shows "Back to Inbox" after the crumb,
 // and Esc goes back there; ?comment= lands on the comment a mention points at. ⇧O, the more menu and the
-// palette open the task in the desktop app.
+// palette open the task in the desktop app; inside the desktop app they are left out.
 
 export interface TaskPageProps {
   projectKey: string;
@@ -128,10 +129,11 @@ export function TaskPage({ projectKey, taskKey, n, comment }: TaskPageProps) {
   const { copied, copy } = useCopy();
   const fromInbox = n != null;
   useMarkOpenedNotification(n);
+  const inApp = useDesktop() != null;
   const openInApp = () =>
     openInDesktopApp(`${window.location.origin}${taskWebPath(workspace, projectKey, taskKey)}`);
-  useDesktopCommands(taskKey, openInApp);
-  useHotkeys({ 'Shift+o': openInApp });
+  useDesktopCommands(taskKey, openInApp, !inApp);
+  useHotkeys({ 'Shift+o': inApp ? false : openInApp });
   // Esc: back to the Inbox when the task came from there, else to the view the task came from; without
   // one, the list with its last filters.
   const back = () => {
@@ -182,7 +184,7 @@ export function TaskPage({ projectKey, taskKey, n, comment }: TaskPageProps) {
             </Button>
             <MoreMenu
               onCopyKey={() => void copy(taskKey)}
-              onOpenInApp={openInApp}
+              onOpenInApp={inApp ? null : openInApp}
               fileUrl={task?.backlog?.fileUrl ?? null}
               archive={task && !mirror.isMirrored ? (task.archivedAt ? 'restore' : 'archive') : null}
               onArchive={() => (task ? toggleArchive(task) : undefined)}
@@ -263,25 +265,31 @@ function useArchiveToggle() {
   };
 }
 
-/** M9: "Open PAY-142 in the desktop app" in the palette, with ⇧O. */
-function useDesktopCommands(taskKey: string, openInApp: () => void) {
+/**
+ * M9: "Open PAY-142 in the desktop app" in the palette, with ⇧O; none when `enabled` is false (inside the
+ * desktop app).
+ */
+function useDesktopCommands(taskKey: string, openInApp: () => void, enabled: boolean) {
   const latest = useRef(openInApp);
   latest.current = openInApp;
   const commands = useMemo<Command[]>(
-    () => [
-      {
-        id: 'task.open-desktop',
-        title: `Open ${taskKey} in the desktop app`,
-        section: 'task',
-        context: taskKey,
-        keywords: ['desktop', 'app', 'zamu'],
-        shortcut: 'Shift+o',
-        run: () => {
-          latest.current();
-        },
-      },
-    ],
-    [taskKey],
+    () =>
+      enabled
+        ? [
+            {
+              id: 'task.open-desktop',
+              title: `Open ${taskKey} in the desktop app`,
+              section: 'task',
+              context: taskKey,
+              keywords: ['desktop', 'app', 'zamu'],
+              shortcut: 'Shift+o',
+              run: () => {
+                latest.current();
+              },
+            },
+          ]
+        : [],
+    [taskKey, enabled],
   );
   useRegisterCommands(commands);
 }
@@ -294,8 +302,8 @@ function MoreMenu({
   onArchive,
 }: {
   onCopyKey: () => void;
-  /** M9: hands the task's zamu:// link to the desktop app. */
-  onOpenInApp: () => void;
+  /** M9: hands the task's zamu:// link to the desktop app; null inside the app (no item, no download). */
+  onOpenInApp: (() => void) | null;
   fileUrl: string | null;
   /** M7: Archive or Restore in the menu; null for mirrored tasks. */
   archive?: 'archive' | 'restore' | null;
@@ -310,7 +318,7 @@ function MoreMenu({
         aria-label="More"
         onAction={(id) => {
           if (id === 'copy-key') onCopyKey();
-          else if (id === 'open-in-app') onOpenInApp();
+          else if (id === 'open-in-app') onOpenInApp?.();
           else if (id === 'archive') onArchive?.();
           else if (id === 'file' && fileUrl) window.open(fileUrl, '_blank', 'noreferrer');
         }}
@@ -318,9 +326,11 @@ function MoreMenu({
         <MenuItem id="copy-key" kbd="⌘C">
           Copy key
         </MenuItem>
-        <MenuItem id="open-in-app" kbd="⇧O">
-          Open in desktop app
-        </MenuItem>
+        {onOpenInApp ? (
+          <MenuItem id="open-in-app" kbd="⇧O">
+            Open in desktop app
+          </MenuItem>
+        ) : null}
         {archive ? (
           <MenuItem id="archive" kbd="⇧E">
             {archive === 'archive' ? 'Archive' : 'Restore'}
@@ -332,17 +342,21 @@ function MoreMenu({
             <MenuItem id="file">Open the file in Backlog.md</MenuItem>
           </>
         ) : null}
-        <MenuSeparator />
-        <MenuItem
-          id="download-app"
-          href={DESKTOP_DOWNLOAD_URL}
-          target="_blank"
-          rel="noreferrer"
-          textValue="Don't have the desktop app? Download"
-        >
-          <span className="text-xs text-fg-3">Don't have the desktop app?</span>{' '}
-          <span className="text-xs font-medium text-accent-text">Download</span>
-        </MenuItem>
+        {onOpenInApp ? (
+          <>
+            <MenuSeparator />
+            <MenuItem
+              id="download-app"
+              href={DESKTOP_DOWNLOAD_URL}
+              target="_blank"
+              rel="noreferrer"
+              textValue="Don't have the desktop app? Download"
+            >
+              <span className="text-xs text-fg-3">Don't have the desktop app?</span>{' '}
+              <span className="text-xs font-medium text-accent-text">Download</span>
+            </MenuItem>
+          </>
+        ) : null}
       </Menu>
     </MenuTrigger>
   );

@@ -20,6 +20,7 @@ import { ProjectTile } from './ProjectTile';
  *   actions     the primary action (New task) and other buttons on the right
  *
  * Below 1100px the sync status hides (the 1024 frames); screens swap the search for an icon button there.
+ * data-view-header: in the Windows desktop app the header keeps the window buttons' corner free (M9).
  */
 
 export interface ViewHeaderProps {
@@ -60,6 +61,7 @@ export function ViewHeader({
   );
   return (
     <header
+      data-view-header
       className={cn(
         'relative z-3 flex h-13 shrink-0 items-center gap-2 border-b border-line-soft pr-3.5 pl-4.5',
         className,

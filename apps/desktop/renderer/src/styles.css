@@ -1,0 +1,26 @@
+/* The app's own pages use the web app's styles as they are: Tailwind with the Margin tokens, the
+   self-hosted fonts and the React Aria variants. Tailwind scans these pages and the web kit they use. */
+@import '../../../web/src/styles/app.css';
+
+@source './';
+@source '../../../web/src/ui';
+
+/* Window chrome (the server pages' rules live in apps/web/src/features/desktop/chrome.tsx). main.tsx sets
+   data-desktop on <html>. On macOS and Windows the window has no title bar, so the strip at the top of
+   each page drags the window; on Linux the native frame stays and the strip isn't drawn. */
+html:is([data-desktop='mac'], [data-desktop='win']) [data-window-drag] {
+  display: flex;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+html:is([data-desktop='mac'], [data-desktop='win'])
+  :is(a[href], button, input, [role='button'], [role='switch'], [role='menu'], [data-modal-overlay]) {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+/* Windows draws its window buttons over the right end of the top 52px. */
+html[data-desktop='win'] [data-window-drag] {
+  height: var(--header-h);
+}

@@ -15,6 +15,7 @@ import {
   NotificationRowSkeleton,
 } from '../Notifications';
 import { SettingSwitchList, SettingSwitchRow } from '../SettingSwitchRow';
+import { UpdateCard } from '../UpdateCard';
 
 /**
  * /__ui, M9: the Inbox kit once per theme, in the states of frames 001 to 034: the sidebar's Inbox item
@@ -22,7 +23,7 @@ import { SettingSwitchList, SettingSwitchRow } from '../SettingSwitchRow';
  * of every kind (unread, read, focused, hovered with key hints, grouped closed and open, long text clamped
  * and in full, a deleted comment, an archived task, a git move), loading rows, "Back to Inbox", a comment
  * landed on from the Inbox, and the notification switches. Times are fixed strings, as a screen passes them
- * once useNow() has a value.
+ * once useNow() has a value. R2: the desktop app's update card at the sidebar foot (094, 096).
  */
 export function M9Gallery() {
   return (
@@ -113,14 +114,17 @@ function GallerySidebar({
   count,
   current,
   collapsed,
+  update,
 }: {
   count?: number;
   current?: boolean;
   collapsed?: boolean;
+  update?: boolean;
 }) {
   return (
     <Sidebar
       collapsed={collapsed}
+      update={update ? <UpdateCard version="0.15.0" onRestart={noop} onLater={noop} /> : null}
       workspace={<SidebarWorkspaceButton name="Northwind Labs" />}
       onSearch={noop}
       home={{ href: '#home', count: 7 }}
@@ -400,6 +404,12 @@ function M9Frame({ theme }: { theme: 'light' | 'dark' }) {
 
       <Sec title="Notification switches · two off, one focused (032, 034)">
         <Switches off />
+      </Sec>
+
+      <Sec title="Desktop app · an update is ready: Restart now or On next launch (094, 096)">
+        <SideBox caption="Sidebar foot">
+          <GallerySidebar count={8} update />
+        </SideBox>
       </Sec>
     </div>
   );

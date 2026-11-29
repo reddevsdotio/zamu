@@ -1,0 +1,144 @@
+# Packages Zamu for desktop with electron-builder: a dmg and a zip per Mac architecture (the zip feeds
+# updates), an NSIS installer for one user on Windows, and an AppImage, a .deb and a .flatpak on Linux.
+# The release workflow sets the version from the tag (-c.extraMetadata.version=X.Y.Z) and publishes to the
+# GitHub release of that tag; electron-updater reads the latest*.yml files it uploads there.
+#
+#   pnpm --filter zamu-desktop build     # main, preloads and the app's own pages
+#   pnpm --filter zamu-desktop pack      # unpacked app in dist/release/<os>-unpacked, no installers
+#   pnpm --filter zamu-desktop dist      # this OS's installers in dist/release
+#
+# Signing and notarization come from the environment and are skipped without it: CSC_LINK and
+# CSC_KEY_PASSWORD sign the Mac app, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID notarize it.
+# Windows builds are unsigned (PM-54). The icons in build/ come from scripts/icons.ts.
+
+appId: io.reddevs.Zamu
+productName: Zamu
+copyright: Copyright © 2026 Reddevs
+
+directories:
+  buildResources: build
+  output: dist/release
+
+# tsdown bundles the main process and the preloads with their dependencies, so the package needs no
+# node_modules: every dependency of zamu-desktop is a devDependency and none is copied.
+files:
+  - package.json
+  - dist/main/**
+  - dist/preload/**
+  - renderer/dist/**
+asar: true
+# No native modules to rebuild for Electron.
+npmRebuild: false
+
+extraMetadata:
+  main: dist/main/index.cjs
+  homepage: https://github.com/reddevsdotio/zamu
+  author:
+    name: Reddevs
+    email: contact@reddevs.io
+  # Electron uses it as the Linux app id (WM_CLASS, Wayland app_id) and as the desktop file that
+  # setAsDefaultProtocolClient registers; linux.syncDesktopName names the installed file after it.
+  desktopName: io.reddevs.Zamu.desktop
+
+protocols:
+  - name: Zamu link
+    schemes:
+      - zamu
+
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  # The app's own pages come from app://zamu, never file://.
+  grantFileProtocolExtraPrivileges: false
+
+artifactName: Zamu-${version}-${arch}.${ext}
+
+publish:
+  provider: github
+  owner: reddevsdotio
+  repo: zamu
+  # Release tags are X.Y.Z without a v.
+  vPrefixedTagName: false
+
+mac:
+  category: public.app-category.productivity
+  icon: icon.icns
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  # Notarizes when APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID are set and the app is signed.
+  notarize: true
+  extraResources:
+    - from: build/tray/mac
+      to: tray
+
+dmg:
+  title: Zamu ${version}
+
+win:
+  icon: icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+  extraResources:
+    - from: build/tray/win
+      to: tray
+
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Zamu-Setup-${version}.${ext}
+  shortcutName: Zamu
+  deleteAppDataOnUninstall: false
+
+linux:
+  icon: icons
+  executableName: zamu-desktop
+  syncDesktopName: true
+  category: Office;ProjectManagement
+  synopsis: Zamu for desktop
+  description: Inbox notifications, zamu:// links and your Zamu servers in one window.
+  maintainer: Reddevs <contact@reddevs.io>
+  vendor: Reddevs
+  target:
+    - AppImage
+    - deb
+    - flatpak
+  extraResources:
+    - from: build/tray/linux
+      to: tray
+  desktop:
+    entry:
+      Keywords: zamu;tasks;projects;inbox;
+
+deb:
+  artifactName: ${name}_${version}_${arch}.${ext}
+
+flatpak:
+  runtime: org.freedesktop.Platform
+  runtimeVersion: "26.08"
+  sdk: org.freedesktop.Sdk
+  base: org.electronjs.Electron2.BaseApp
+  baseVersion: "26.08"
+  finishArgs:
+    - --share=network
+    - --share=ipc
+    - --socket=x11
+    - --socket=wayland
+    - --device=dri
+    # Notifications, and the tray through the StatusNotifierItem protocol.
+    - --talk-name=org.freedesktop.Notifications
+    - --talk-name=org.kde.StatusNotifierWatcher
+    - --own-name=org.kde.*
+    # The marker file that tells the zamu CLI the app is installed (~/.local/state/zamu/desktop.json).
+    # Spelled as a home path: the flatpak 1.14 on Debian 12 and Ubuntu 24.04 doesn't know xdg-state.
+    - --filesystem=~/.local/state/zamu:create
+    # Open at login writes ~/.config/autostart/io.reddevs.Zamu.desktop.
+    - --filesystem=xdg-config/autostart:create

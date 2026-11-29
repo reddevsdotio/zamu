@@ -2,10 +2,13 @@
 // link to the operating system. A browser can't tell whether an app took the link, so the page waits two
 // seconds: when the app opens, the window loses focus; when the page still has focus and never lost
 // it, nothing opened, and a toast offers the download. The link mirrors the web address
-// (packages/contracts desktop-links.ts), so the app, the CLI and the web agree on it.
+// (packages/contracts desktop-links.ts), so the app, the CLI and the web agree on it. Inside the desktop
+// app (R2) there is nothing to open: the task menu, the palette and ⇧O leave it out, and the toast stays
+// away.
 
 import { desktopLinkFromWebUrl } from '@zamu/contracts';
 import { useSyncExternalStore } from 'react';
+import { useDesktop } from '~/features/desktop';
 import { Toast } from '~/ui';
 
 /** Where the desktop app is published: the GitHub releases page. */
@@ -104,7 +107,8 @@ export function DesktopAppToast() {
     () => shown,
     () => false,
   );
-  if (!isShown) return null;
+  const inApp = useDesktop() != null;
+  if (!isShown || inApp) return null;
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-5.5 z-50 flex justify-center">
       <Toast

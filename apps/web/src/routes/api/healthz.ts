@@ -1,8 +1,16 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { createDb } from '@zamu/db';
 
-// Liveness and readiness probe used by the Docker HEALTHCHECK, docker compose and CI.
-// 200 { status: "ok" } when Postgres answers SELECT 1, 503 { status: "error" } otherwise.
+// Liveness and readiness probe used by the Docker HEALTHCHECK, docker compose and CI, and the address check
+// of Zamu for desktop, which reads `app` to tell a Zamu server from anything else and `version` to refuse
+// servers older than it supports.
+// 200 { status: "ok", version, app: "zamu" } when Postgres answers SELECT 1, 503 { status: "error", … }
+// otherwise.
+
+// The build replaces __ZAMU_VERSION__ with the release version (vite.config.ts, from ZAMU_VERSION); a build
+// without one, and the tests, read 0.0.0-dev.
+declare const __ZAMU_VERSION__: string | undefined;
+const VERSION = typeof __ZAMU_VERSION__ === 'string' && __ZAMU_VERSION__ ? __ZAMU_VERSION__ : '0.0.0-dev';
 
 const DB_TIMEOUT_MS = 2_000;
 
@@ -33,8 +41,11 @@ function describe(error: unknown): string {
   return error.message || (typeof code === 'string' ? code : error.name);
 }
 
-function json(body: { status: 'ok' | 'error' }, status: number) {
-  return Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+function json(status: 'ok' | 'error', code: number) {
+  return Response.json(
+    { status, version: VERSION, app: 'zamu' },
+    { status: code, headers: { 'cache-control': 'no-store' } },
+  );
 }
 
 export const Route = createFileRoute('/api/healthz')({
@@ -43,10 +54,10 @@ export const Route = createFileRoute('/api/healthz')({
       GET: async () => {
         try {
           await getPool().query('SELECT 1');
-          return json({ status: 'ok' }, 200);
+          return json('ok', 200);
         } catch (error) {
           console.error('healthz: database check failed:', describe(error));
-          return json({ status: 'error' }, 503);
+          return json('error', 503);
         }
       },
     },

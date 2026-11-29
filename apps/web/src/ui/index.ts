@@ -432,6 +432,7 @@ export {
 export { Toast, type ToastProps } from './Toast';
 export { Tooltip, TooltipChip, type TooltipProps, TooltipTrigger } from './Tooltip';
 export { UIProvider } from './UIProvider';
+export { UpdateCard, type UpdateCardProps } from './UpdateCard';
 export {
   type HotkeyBinding,
   type HotkeyHandler,

@@ -9,8 +9,8 @@ Project management for teams where AI coding agents work next to people. Zamu is
 MIT-licensed.
 
 An agent is a member of the workspace with its own scoped API key, and every change it makes reads
-"claude-dev for Ana Ruiz": the agent, and the person it acts for. People use the web app. Agents use the
-`zamu` CLI.
+"claude-dev for Ana Ruiz": the agent, and the person it acts for. People use the web app, in the browser or
+in Zamu for desktop. Agents use the `zamu` CLI.
 
 ![The Checkout project's task list, with labels, due dates, a blocked task and nested subtasks](docs/images/task-list-light.png)
 
@@ -26,6 +26,8 @@ An agent is a member of the workspace with its own scoped API key, and every cha
   agent finishes, or a check-again day or due date arrives. Each kind has its own switch.
 - Comments with @mentions of people and agents, a command palette (⌘K), changes to many tasks at once, and
   light and dark themes.
+- Zamu for desktop on macOS, Windows and Linux: your server in its own window, OS notifications for new
+  Inbox items, an unread count in the tray, `zamu://` task links, and several servers side by side.
 - An archive that takes finished tasks out of the lists after a number of days you set, and a check-again
   day for a task that waits.
 
@@ -113,12 +115,28 @@ You need Docker with the Compose plugin.
 For a real deployment, read [docs/self-hosting.md](docs/self-hosting.md) first. It covers configuration,
 backups and upgrades, and [installing on Kubernetes](docs/self-hosting.md#kubernetes) with the Helm chart.
 
+## Zamu for desktop
+
+Each [release](https://github.com/reddevsdotio/zamu/releases) carries the desktop app: a dmg for macOS (Apple
+silicon and Intel), an installer for Windows, and an AppImage, a `.deb` and a Flatpak bundle for Linux. On
+macOS, Homebrew installs it too:
+
+```sh
+brew install --cask reddevsdotio/tap/zamu-desktop
+```
+
+On first launch, enter your server's address and sign in on its own page. The server needs Zamu 0.13.0 or
+later and nothing else. The Windows installer is not signed yet, so SmartScreen asks you to confirm (More
+info, then Run anyway). [docs/desktop.md](docs/desktop.md) covers each system, notifications, links and
+updates.
+
 ## Docs
 
 | Page                                   | What it covers                                                       |
 | -------------------------------------- | -------------------------------------------------------------------- |
 | [Using the app](docs/guide.md)         | Workspaces, Home, the list and the board, the task view, the archive |
 | [Keyboard shortcuts](docs/keyboard.md) | Every key                                                            |
+| [Zamu for desktop](docs/desktop.md)    | Installing the app, servers, notifications, links and updates        |
 | [Agents](docs/agents.md)               | Adding agents, scoping keys, running `zamu`, the work record         |
 | [CLI reference](apps/cli/README.md)    | Every `zamu` command and option                                      |
 | [REST API](docs/api.md)                | Authentication, workspaces, errors and the routes                    |

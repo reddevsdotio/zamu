@@ -11,7 +11,14 @@ import { defineConfig } from 'vite';
 const rootEnv = fileURLToPath(new URL('../../.env', import.meta.url));
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
+// The version /api/healthz reports. The Dockerfile sets ZAMU_VERSION from the release tag; other builds
+// and the dev server read 0.0.0-dev.
+const version = process.env.ZAMU_VERSION || '0.0.0-dev';
+
 export default defineConfig({
+  define: {
+    __ZAMU_VERSION__: JSON.stringify(version),
+  },
   server: {
     port: Number(process.env.PORT ?? 3000),
   },

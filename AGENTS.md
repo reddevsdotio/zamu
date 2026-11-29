@@ -5,7 +5,9 @@ people. Agents are workspace members with their own scoped API keys, and every c
 the person it acts for. People use the web app; agents use the `zamu` CLI over a REST API and record their
 work on the task: acceptance criteria, a definition of done, a plan, work notes and a final summary. The
 server ships as one Docker image, and Postgres is the only stateful service. The CLI is published to npm
-(`@reddevs/zamu`) and Homebrew (`reddevsdotio/tap/zamu`).
+(`@reddevs/zamu`) and Homebrew (`reddevsdotio/tap/zamu`). Zamu for desktop, an Electron window onto a server's
+own pages with OS notifications and `zamu://` links, ships as installers on the GitHub release and as the
+`reddevsdotio/tap/zamu-desktop` cask.
 
 This file is for contributors and their coding agents. [README.md](README.md) covers features and
 self-hosting, [CONTRIBUTING.md](CONTRIBUTING.md) walks through the local setup and the demo data, and
@@ -18,24 +20,26 @@ self-hosting, [CONTRIBUTING.md](CONTRIBUTING.md) walks through the local setup a
 - API: oRPC with Zod contracts, served as REST with an OpenAPI document at `/api/v1`.
 - Auth: Better Auth (email and password, one OpenID Connect provider, workspaces, API keys).
 - Data: Postgres 18, Drizzle ORM, pg-boss for background jobs.
+- Desktop: Electron with electron-builder and electron-updater, pinned exactly.
 - Tools: Biome (lint and format), Vitest, Playwright, Docker.
 
 ## Layout
 
-| Path                     | What lives there                                                                     |
-| ------------------------ | ------------------------------------------------------------------------------------ |
-| `apps/web`               | Web server: pages, `/api/v1`, `/api/auth`, git host webhooks, `/api/healthz`         |
-| `apps/worker`            | pg-boss worker that runs the background jobs                                         |
-| `apps/cli`               | The `zamu` CLI, bundled with tsdown; `scripts/` packages it for npm and Homebrew     |
-| `packages/core`          | Business rules: every service the API, server functions and jobs call                |
-| `packages/contracts`     | Zod schemas, the oRPC contract, error codes and the CLI's `--json` shapes            |
-| `packages/db`            | Drizzle schema, SQL migrations and the throwaway test database helper                |
-| `packages/auth`          | Better Auth setup, SSO, API keys and the request actor                               |
-| `packages/git-providers` | Read-only clients for the supported git hosts, webhook signature checks              |
-| `packages/backlog-md`    | Pure parser and writer for Backlog.md folders                                        |
-| `e2e`                    | Playwright specs that run against the Docker Compose stack                           |
-| `docker`                 | Image entrypoint, health check, migrations, Forgejo test container, Homebrew formula |
-| `docs`                   | User, API and self-hosting docs                                                      |
+| Path                     | What lives there                                                                   |
+| ------------------------ | ---------------------------------------------------------------------------------- |
+| `apps/web`               | Web server: pages, `/api/v1`, `/api/auth`, git host webhooks, `/api/healthz`       |
+| `apps/worker`            | pg-boss worker that runs the background jobs                                       |
+| `apps/cli`               | The `zamu` CLI, bundled with tsdown; `scripts/` packages it for npm and Homebrew   |
+| `apps/desktop`           | Zamu for desktop (Electron): main process, two preloads, the app's own pages       |
+| `packages/core`          | Business rules: every service the API, server functions and jobs call              |
+| `packages/contracts`     | Zod schemas, the oRPC contract, error codes and the CLI's `--json` shapes          |
+| `packages/db`            | Drizzle schema, SQL migrations and the throwaway test database helper              |
+| `packages/auth`          | Better Auth setup, SSO, API keys and the request actor                             |
+| `packages/git-providers` | Read-only clients for the supported git hosts, webhook signature checks            |
+| `packages/backlog-md`    | Pure parser and writer for Backlog.md folders                                      |
+| `e2e`                    | Playwright specs that run against the Docker Compose stack                         |
+| `docker`                 | Image entrypoint, health check, migrations, Forgejo test container, Homebrew files |
+| `docs`                   | User, API and self-hosting docs                                                    |
 
 ## Commands
 
@@ -71,13 +75,20 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   are skipped.
 - `pnpm e2e` builds the image, starts its own stack on http://localhost:3100 and removes it afterwards. It
   needs Docker and takes a while: the upgrade spec builds older releases from their git tags.
-  `E2E_SKIP_UPGRADE=1` and `E2E_SKIP_BACKLOG=1` skip the slow specs; `e2e/README.md` lists the other
-  variables and what each spec covers.
+  `E2E_SKIP_UPGRADE=1` and `E2E_SKIP_BACKLOG=1` skip the slow specs, and `E2E_SKIP_DESKTOP=1` skips the
+  desktop spec (`pnpm e2e --project desktop` runs only that one; Electron needs GTK and a display, see
+  `e2e/README.md`). `e2e/README.md` lists the other variables and what each spec covers.
 - After a schema change in `packages/db/src/schema`, run `pnpm --filter @zamu/db generate` and commit the
   new folder under `packages/db/migrations`.
 - `node apps/cli/scripts/npm-package.ts --version 0.0.1 --check` builds the folder npm gets (the bundle with
   that version), installs it into an empty directory and runs `zamu --version` there. On `X.Y.Z` tags the
   release workflow publishes it and updates the Homebrew tap.
+- Zamu for desktop: `pnpm --filter zamu-desktop build`, then `start` opens it (add `localhost:3000` against
+  `pnpm dev`). `test`, `typecheck`, `pack` (unpacked app) and `dist` (this OS's installers) work the same way,
+  and `icons` renders `apps/desktop/build` again after a drawing in `build/svg` changes. `X.Y.Z` tags build
+  the desktop packages into the GitHub release and update the `zamu-desktop` cask; `X.Y.Z-rc.N` tags build
+  only the image and the desktop app. [apps/desktop/README.md](apps/desktop/README.md) covers the release
+  jobs and the Mac signing secrets.
 - The upgrade spec builds older releases from git tags. Each step from 0.8.0 to 0.11.0 runs only when its
   tag exists (`0.8.0` to `0.11.0`), or `E2E_0_<minor>_IMAGE` or `E2E_0_<minor>_REF` points at a build;
   otherwise it is skipped with a message.
@@ -157,6 +168,10 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   [docs/keyboard.md](docs/keyboard.md).
 - Render relative and local times only once `useNow()` from `features/tasks/clock.ts` returns a value.
   The server and the browser disagree on clock and time zone, and the mismatch breaks hydration.
+- Inside Zamu for desktop the pages get `window.zamuDesktop` (typed in `packages/contracts/src/desktop.ts`)
+  and `data-desktop="mac|win|linux"` on `<html>`. Read the bridge with `useDesktop()` from
+  `~/features/desktop`, which is null in a browser and during hydration, so a page without the app renders
+  exactly as before.
 - Design hand-offs for UI work live under `.agent/design/<milestone>/`.
 
 ## Commits and pull requests

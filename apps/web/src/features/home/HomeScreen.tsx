@@ -287,7 +287,10 @@ export function HomeScreen({ search }: HomeScreenProps) {
         onSelectionChange={(key) => setTab(key as HomeTab)}
         className="h-dvh min-w-0 flex-1 bg-bg text-fg"
       >
-        <header className="relative z-3 flex h-13 shrink-0 items-center gap-2 border-b border-line-soft pr-3.5 pl-4.5">
+        <header
+          data-view-header
+          className="relative z-3 flex h-13 shrink-0 items-center gap-2 border-b border-line-soft pr-3.5 pl-4.5"
+        >
           <span className="mr-3.5 font-serif text-xl font-medium">Home</span>
           <TabList aria-label="Home">
             {TABS.map((item) => (

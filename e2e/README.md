@@ -25,7 +25,9 @@ on another Docker host) it runs full Chromium, which needs more system libraries
 | --------------------- | ---------- | ------------------------------------------------------------------ |
 | `E2E_SKIP_UPGRADE=1`  | off        | Skips the upgrade spec, the slowest one.                           |
 | `E2E_SKIP_BACKLOG=1`  | off        | Skips the Backlog.md specs.                                        |
-| `E2E_SKIP_BUILD=1`    | off        | Reuses the last image.                                             |
+| `E2E_SKIP_DESKTOP=1`  | off        | Skips the desktop app spec.                                        |
+| `E2E_DESKTOP_SHOTS`   | unset      | Folder the desktop app spec also writes its screenshots to.        |
+| `E2E_SKIP_BUILD=1`    | off        | Reuses the last image, CLI build and desktop app build.            |
 | `E2E_KEEP_STACK=1`    | off        | Keeps the stacks and the Forgejo containers running after the run. |
 | `E2E_COMPOSE_PROJECT` | `zamu-e2e` | Compose project name.                                              |
 | `E2E_PORT`            | `3100`     | Port of the main stack.                                            |
@@ -94,6 +96,42 @@ Set the project name, the ports and the image tag when another checkout runs the
   request in its check, `zamu backlog export` into a scratch git clone (read back with the Backlog.md
   parser), deleting a mirrored project and import.
 - `upgrade.spec.ts`: walks one database through the old releases to the new image. See below.
+- `desktop.spec.ts` (Playwright project `desktop`, last): Zamu for desktop. See below.
+
+## The desktop app spec
+
+`desktop.spec.ts` builds the app (`pnpm --filter zamu-desktop build`) and starts it with Playwright's Electron
+support, as `electron apps/desktop`, with an empty user data folder (`ZAMU_DESKTOP_USER_DATA`) and its own
+`XDG_STATE_HOME`. The packed app can't be driven this way: its fuses switch off the Node inspector flags
+Playwright attaches with, and it loads only its own `app.asar`. The build is the code electron-builder packs.
+
+It checks these:
+- The first-launch page refuses an address nothing answers on, then adds the stack's server after its
+  `/api/healthz` check, and Ana signs in on the server's own page in the window.
+- An agent mentions Ana through the API. Within one 30-second poll the main process shows the notification
+  (the spec swaps Electron's `Notification` for a recorder), and clicking it opens the task with `?n=`.
+- A second launch with a `zamu://` link hands it to the running app, which opens the task. The app wrote
+  `zamu/desktop.json` under `XDG_STATE_HOME`, the file `zamu open` reads.
+- With the stack's web container stopped, the next page load shows the app's offline page. Once the container
+  is back, Try again returns to the server. This is why the spec runs last in its own project.
+
+Electron needs a display and GTK 3. On Linux without `DISPLAY` the spec starts its own `Xvfb` (GitHub's Ubuntu
+runners have it). Outside CI it skips with a message when Electron can't start (no display server, no
+`libgtk-3.so.0`); in CI that fails the run. Run one spec on its own with `pnpm e2e --project desktop`. The
+spec attaches light and dark screenshots of the first-launch page, the Inbox and the offline page, and the main
+process's log. On a host without GTK, run it in the Playwright image with the host's network and Docker
+socket, after building the app, the CLI and the image on the host:
+
+```sh
+pnpm --filter zamu-desktop build && pnpm --filter @zamu/cli build
+docker run --rm --network host --ipc=host -u "$(id -u):$(id -g)" --group-add "$(getent group docker | cut -d: -f3)" \
+  -e HOME=/tmp -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$(command -v docker):/usr/local/bin/docker:ro" -v /usr/libexec/docker/cli-plugins:/usr/libexec/docker/cli-plugins:ro \
+  -v "$PWD:$PWD" -w "$PWD" mcr.microsoft.com/playwright:v1.64.1-noble \
+  env E2E_SKIP_BUILD=1 node_modules/.bin/playwright test --project desktop
+```
+
+`E2E_SKIP_BUILD=1` reuses the `zamu:e2e` image, so build it on the host first: any `pnpm e2e` run does.
 
 ## The upgrade spec
 
