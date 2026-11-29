@@ -40,9 +40,17 @@ afterAll(async () => {
   await ctx?.close();
 });
 
+// A fixed-offset zone where the suite starts around noon, so rows from a few hours ago are today and
+// the 30-hour-old row is yesterday at any hour of the run. Etc/GMT-N is UTC+N.
+const NOON_ZONE = (() => {
+  const shift = (((12 - new Date().getUTCHours()) % 24) + 24) % 24;
+  const offset = shift > 12 ? shift - 24 : shift;
+  return offset === 0 ? 'UTC' : `Etc/GMT${offset > 0 ? '-' : '+'}${Math.abs(offset)}`;
+})();
+
 function clock(): TestContext & ClockContext {
   const now = new Date();
-  return { ...ctx, timeZone: 'UTC', now: () => now };
+  return { ...ctx, timeZone: NOON_ZONE, now: () => now };
 }
 
 const today = () => todayIn(clock());
@@ -726,10 +734,8 @@ describe('Agents', () => {
 
   it("counts today's activity rows and comments, and lists the last 5 actions newest first", () => {
     const working = result.agents[0];
-    // Two activity rows and two comments today; the 30-hour-old row is yesterday (UTC, unless
-    // the run starts in the first 6 hours of the day).
-    const expected = new Date().getUTCHours() >= 6 ? 4 : 5;
-    expect(working?.counts.changesToday).toBe(expected);
+    // Two activity rows and two comments today; the 30-hour-old row is yesterday.
+    expect(working?.counts.changesToday).toBe(4);
     expect(working?.recent).toHaveLength(5);
     const times = working?.recent.map((a) => a.at) ?? [];
     expect([...times].sort().reverse()).toEqual(times);
