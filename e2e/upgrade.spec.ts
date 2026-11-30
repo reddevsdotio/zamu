@@ -868,7 +868,7 @@ test('this build: the M5 migrations backfill the mirror, and every key and route
 
   // The screens render on the upgraded data.
   const pages: [string, RegExp | string][] = [
-    ['/', /^Good (morning|afternoon|evening)/],
+    ['/', /^Mine/],
     ['/p/OPS', 'Rotate the database password'],
     ['/p/OPS?view=board', 'Renew the TLS certificate'],
     ['/p/OPS/OPS-1', 'Rotated on the primary; replicas next.'],
