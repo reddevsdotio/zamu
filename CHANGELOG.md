@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.15.0
+
+A quieter Home. Each group shows five tasks and only the first starts open, rows keep the key, the title,
+one pill and the age, and reviews older than a week wait behind one line.
 
 ### Changed
 
