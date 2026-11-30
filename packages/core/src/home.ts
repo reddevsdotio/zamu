@@ -7,12 +7,13 @@
 // not archived (M7), in readable projects and matching the filters, are candidates; M7 adds one
 // branch of Done tasks for mergedOpen.
 //   Mine: review (In review and waiting on me: I am the responsible human of its agent assignee,
-//     else its creator), mergedOpen (M7: a merge moved it to Done while a criterion or done item is
+//     else its creator; reviewOlder when it entered In review more than HOME_REVIEW_FRESH_DAYS days
+//     ago, by its newest move to In review, else its last update), mergedOpen (M7: a merge moved it to Done while a criterion or done item is
 //     open, and it waits on me by the review rule), checkAgain (M7: its check-again day is today
 //     or past), mentions (an unanswered comment mentions me), then, for my tasks only (assigned to
 //     me, or created by me and unassigned; checkAgain too), blocked, overdue and assigned. My
 //     agents' other work shows on the Agents tab, not in Mine (frame 099).
-//   Everyone: review (every task In review), mergedOpen (every such task), blocked, overdue,
+//   Everyone: review and reviewOlder (every task In review, split as on Mine), mergedOpen (every such task), blocked, overdue,
 //     dueThisWeek (today to Sunday).
 //   Agents: waiting: In review tasks an agent holds, and unanswered agent comments that mention a
 //     person of the workspace.
@@ -41,6 +42,7 @@ import {
   HOME_GROUP_ITEM_LIMIT,
   HOME_GROUP_KEYS,
   HOME_GROUPS_BY_TAB,
+  HOME_REVIEW_FRESH_DAYS,
   Home,
   type HomeAgent,
   type HomeAgentAction,
@@ -99,7 +101,15 @@ const IN_REVIEW_CHANGE = JSON.stringify([{ field: 'status', to: 'in_review' }]);
 const IN_PROGRESS_CHANGE = JSON.stringify([{ field: 'status', to: 'in_progress' }]);
 
 /** Groups that count towards the Mine tab and the sidebar. */
-const MINE_COUNTED = ['review', 'mergedOpen', 'checkAgain', 'mentions', 'blocked', 'overdue'] as const;
+const MINE_COUNTED = [
+  'review',
+  'reviewOlder',
+  'mergedOpen',
+  'checkAgain',
+  'mentions',
+  'blocked',
+  'overdue',
+] as const;
 
 interface Params {
   projectIds: string[];
@@ -250,8 +260,8 @@ const NO_MENTION_SELECT = sql.raw(
 
 /**
  * The tab's candidate tasks with their group code g (rows without one are dropped), reason columns
- * and sort keys. Review rows sort by their last update; the time they entered In review is looked
- * up for the returned rows only (rankedRows).
+ * and sort keys. Review rows sort by the time they entered In review (review_at); waiting rows by
+ * their last update.
  */
 function classified(params: Params, tab: HomeTab): SQL {
   const inner =
@@ -259,11 +269,33 @@ function classified(params: Params, tab: HomeTab): SQL {
   return sql`
     select x.*,
       case when x.g = ${G.mentions} or (x.g = ${G.waiting} and x.reason_kind = 'mention') then x.comment_at
-        when x.g in (${G.review}, ${G.waiting}) then x.updated_at
+        when x.g in (${G.review}, ${G.reviewOlder}) then x.review_at
+        when x.g = ${G.waiting} then x.updated_at
         when x.g = ${G.mergedOpen} then x.merged_done_at
       end as sort_at
     from (${inner}) x
     where x.g is not null`;
+}
+
+/**
+ * ra: the newest move to In review of an In review task under `alias` (activity(task_id,
+ * created_at) index); no lookup for other statuses.
+ */
+function reviewEntryLateral(alias: string): SQL {
+  const t = sql.raw(alias);
+  return sql`left join lateral (
+      select a.created_at from activity a
+      where ${t}.status = 'in_review' and a.task_id = ${t}.id and a.changes @> ${IN_REVIEW_CHANGE}::jsonb
+      order by a.created_at desc
+      limit 1) ra on true`;
+}
+
+const REVIEW_AT = sql`coalesce(ra.created_at, t.updated_at)`;
+
+/** review when the task entered In review within HOME_REVIEW_FRESH_DAYS days, else reviewOlder. */
+function reviewGroup(params: Params): SQL {
+  const since = new Date(params.now.getTime() - HOME_REVIEW_FRESH_DAYS * 86_400_000).toISOString();
+  return sql`case when ${REVIEW_AT} >= ${since}::timestamptz then ${G.review} else ${G.reviewOlder} end`;
 }
 
 function mineSource(params: Params): SQL {
@@ -287,7 +319,7 @@ function mineSource(params: Params): SQL {
       join "user" au on au.id = c.author_id
       where cm.user_id = ${meId}
       order by c.task_id, c.created_at desc, c.id desc)
-    select t.*, (bk.yes is not null) as blocked, ${WAITING_ON} as waiting_on,
+    select t.*, (bk.yes is not null) as blocked, ${WAITING_ON} as waiting_on, ${REVIEW_AT} as review_at,
       mn.id as comment_id, mn.created_at as comment_at, mn.author_id as comment_author_id,
       mn.on_behalf_of_id as comment_on_behalf_of_id,
       case when mn.id is not null then ${meId} end as mentioned_id,
@@ -299,7 +331,7 @@ function mineSource(params: Params): SQL {
       end as relation,
       null::text as reason_kind,
       case
-        when t.status = 'in_review' and ${WAITING_ON} = ${meId} then ${G.review}
+        when t.status = 'in_review' and ${WAITING_ON} = ${meId} then ${reviewGroup(params)}
         when t.status = 'done' and t.merged_done_at is not null and ${WAITING_ON} = ${meId} then ${G.mergedOpen}
         when t.status not in (${OPEN_STATUSES_SQL}) then null
         when ${mine} and t.check_again_on <= ${params.today}::date then ${G.checkAgain}
@@ -324,6 +356,7 @@ function mineSource(params: Params): SQL {
     ])}
     left join "user" ua on ua.id = t.assignee_id
     left join mn on mn.task_id = t.id
+    ${reviewEntryLateral('t')}
     ${blockerLateral('t')}`;
 }
 
@@ -338,10 +371,11 @@ function everyoneSource(params: Params): SQL {
         select 1 from task b
         where b.id = d.blocker_id and b.status in (${OPEN_STATUSES_SQL}) and b.hidden_at is null
         offset 0) b)
-    select t.*, (bl.task_id is not null) as blocked, ${WAITING_ON} as waiting_on, ${NO_MENTION_SELECT},
+    select t.*, (bl.task_id is not null) as blocked, ${WAITING_ON} as waiting_on, ${REVIEW_AT} as review_at,
+      ${NO_MENTION_SELECT},
       null::text as relation, null::text as reason_kind,
       case
-        when t.status = 'in_review' then ${G.review}
+        when t.status = 'in_review' then ${reviewGroup(params)}
         when t.status = 'done' and t.merged_done_at is not null then ${G.mergedOpen}
         when t.status not in (${OPEN_STATUSES_SQL}) then null
         when bl.task_id is not null then ${G.blocked}
@@ -355,7 +389,8 @@ function everyoneSource(params: Params): SQL {
       sql`select ${CANDIDATE_COLUMNS} from task t where ${open} and t.due_date <= ${weekEnd}::date`,
     ])}
     left join "user" ua on ua.id = t.assignee_id
-    left join bl on bl.task_id = t.id`;
+    left join bl on bl.task_id = t.id
+    ${reviewEntryLateral('t')}`;
 }
 
 /**
@@ -382,7 +417,7 @@ function waitingSource(params: Params): SQL {
           and ${unanswered('c', sql`cm.user_id`)}
         offset 0) c
       order by c.task_id, c.created_at desc, c.id desc, cm.user_id)
-    select t.*, (bk.yes is not null) as blocked, ${WAITING_ON} as waiting_on,
+    select t.*, (bk.yes is not null) as blocked, ${WAITING_ON} as waiting_on, null::timestamptz as review_at,
       aq.id as comment_id, aq.created_at as comment_at, aq.author_id as comment_author_id,
       aq.on_behalf_of_id as comment_on_behalf_of_id, aq.mentioned_id, false as question,
       null::text as relation, k.kind as reason_kind,
@@ -403,14 +438,16 @@ function waitingSource(params: Params): SQL {
 }
 
 /**
- * Order inside a group. overdue, assigned, dueThisWeek: due date first (none last); checkAgain:
- * the check-again day first (longest waiting first). Then priority (highest first) except on
- * waiting. blocked: then due date. Then newest first: the comment time for mentions, the last
- * update for reviews, the merge for mergedOpen. Then last update and id.
+ * Order inside a group. review: newest move to In review first; reviewOlder: oldest first (rows
+ * show their age, not their priority). overdue, assigned, dueThisWeek: due date first (none last);
+ * checkAgain: the check-again day first (longest waiting first). Then priority (highest first)
+ * except on review, reviewOlder and waiting. blocked: then due date. Then newest first: the comment
+ * time for mentions, the last update for waiting, the merge for mergedOpen. Then last update and id.
  */
-const GROUP_ORDER = sql`case when c.g in (${G.overdue}, ${G.assigned}, ${G.dueThisWeek}) then c.due_date
+const GROUP_ORDER = sql`case when c.g = ${G.reviewOlder} then c.sort_at end asc nulls last,
+  case when c.g in (${G.overdue}, ${G.assigned}, ${G.dueThisWeek}) then c.due_date
     when c.g = ${G.checkAgain} then c.check_again_on end asc nulls last,
-  case when c.g <> ${G.waiting} then c.priority end desc nulls last,
+  case when c.g not in (${G.review}, ${G.reviewOlder}, ${G.waiting}) then c.priority end desc nulls last,
   case when c.g = ${G.blocked} then c.due_date end asc nulls last,
   c.sort_at desc nulls last, c.updated_at desc, c.id desc`;
 
@@ -436,7 +473,7 @@ async function rankedRows(db: Db, params: Params, tab: HomeTab): Promise<Row[]> 
         pt.number as "parentNumber", pt.key_suffix as "parentKeySuffix",
         rv.actor_id as "reviewActorId", rv.on_behalf_of_id as "reviewOnBehalfOfId",
         case
-          when r.g = ${G.review} or (r.g = ${G.waiting} and r.reason_kind = 'review')
+          when r.g in (${G.review}, ${G.reviewOlder}) or (r.g = ${G.waiting} and r.reason_kind = 'review')
             then coalesce(rv.created_at, t.updated_at)
           when r.g = ${G.mergedOpen} then t.merged_done_at
           else r.comment_at
@@ -812,6 +849,7 @@ function reasonOf(
   const dueDate = calendarDate(row.dueDate);
   switch (group) {
     case 'review':
+    case 'reviewOlder':
       return reviewReason(row, details.users);
     case 'mentions':
       return mentionReason(row, details.users);
@@ -1340,5 +1378,7 @@ export async function getHomeCounts(ctx: HomeContext, actor: Actor): Promise<Hom
     (typeof MINE_COUNTED)[number],
     number
   >;
-  return HomeCounts.parse({ ...counts, total: mineTotal(totals) });
+  // The sidebar has one review count: reviews older than a week still wait on the person.
+  const { reviewOlder, ...rest } = counts;
+  return HomeCounts.parse({ ...rest, review: rest.review + reviewOlder, total: mineTotal(totals) });
 }

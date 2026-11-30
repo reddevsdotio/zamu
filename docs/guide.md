@@ -121,6 +121,14 @@ Home has three tabs:
   actions. It also has "Waiting on a person", the questions and review requests from agents that nobody
   answered yet.
 
+Each group shows five tasks, then "Show N more". Only the first group with tasks starts open; the others
+are one line each, with their count. Zamu remembers the groups you open and collapse, per workspace and tab,
+in this browser. Typing in Home's search opens every group and shows every match.
+
+A row shows the task's key, its title, one pill and how long it has waited. The pill is the most pressing
+of: the group's own marker, blocked, overdue, open criteria, and how many tasks it blocks. Hover a row to
+see its project.
+
 Mine and Everyone start with a deadlines strip. It holds milestones and cycles that end within 2 days, and
 tasks due within 2 days or overdue.
 
@@ -150,8 +158,11 @@ Your tasks are the ones assigned to you, and the ones you created that nobody ho
 A task in review waits on the responsible person of the agent that holds it. When no agent holds it, it waits
 on whoever created it. Merged with open criteria shows a task to that same person.
 
-A task in "Needs your review" that has acceptance criteria shows how many are settled, such as "4 of 6
+A task in "Needs your review" that has open acceptance criteria shows how many are settled, such as "4 of 6
 criteria".
+
+Reviews that have waited more than a week sit behind "Older than a week" at the end of Needs your review,
+oldest first. The week counts from the task's last move to In review.
 
 The count after Home in the sidebar adds up Mine's review, merged with open criteria, check again, mentions,
 blocked and overdue items.

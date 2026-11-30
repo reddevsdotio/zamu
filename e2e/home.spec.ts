@@ -7,7 +7,17 @@
 // the other specs.
 import { type BrowserContext, expect, type Page, request, test } from '@playwright/test';
 import { createCli, parseJson } from './cli';
-import { addAgent, admin, api, collectPageErrors, homeURL, settle, signInAsAdmin, w } from './session';
+import {
+  addAgent,
+  admin,
+  api,
+  collectPageErrors,
+  homeURL,
+  openHomeGroup,
+  settle,
+  signInAsAdmin,
+  w,
+} from './session';
 import { baseURL } from './stack';
 
 const project = { name: 'Billing', key: 'BIL' };
@@ -124,13 +134,7 @@ test('signing in lands on Home; Dashboard, My tasks and Projects redirect there'
   await page.goto('/');
   await expect(page).toHaveURL(homeURL, { timeout: 15_000 });
   await settle(page);
-  const firstName = admin.name.split(' ')[0];
-  await expect(
-    page.getByRole('heading', {
-      level: 1,
-      name: new RegExp(`^Good (morning|afternoon|evening), ${firstName}$`),
-    }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
   await expect(page.getByRole('tab', { name: /^Mine/ })).toHaveAttribute('aria-selected', 'true');
   await expect(homeLink()).toHaveAttribute('aria-current', 'page');
 
@@ -187,8 +191,10 @@ test('the agent moves a task to In review and mentions its person from the CLI',
 test('after a reload both show in Mine, and the sidebar count matches /home/counts', async () => {
   await page.goto(w());
   await settle(page);
+  await openHomeGroup(page, 'Needs your review');
   await expect(group('Needs your review').locator(`a[data-task-key="${reviewTask.key}"]`)).toBeVisible();
   await expect(row(reviewTask.key)).toContainText(reviewTask.title);
+  await openHomeGroup(page, 'Mentions');
   await expect(group('Mentions').locator(`a[data-task-key="${mentionTask.key}"]`)).toBeVisible();
   await expect(row(mentionTask.key)).toContainText(agentName);
 
@@ -247,6 +253,7 @@ test('the person opens the mention from Home, answers it, and it leaves Mentions
   await expect(group('Mentions').locator(`a[data-task-key="${mentionTask.key}"]`)).toHaveCount(0);
   expect(await groupCount('Mentions')).toBe(mentionsBefore - 1);
   expect((await homeCounts()).total).toBe(before - 1);
+  await openHomeGroup(page, 'Needs your review');
   await expect(row(reviewTask.key)).toBeVisible();
 });
 
@@ -257,13 +264,18 @@ test('the Everyone tab counts the whole workspace; the sidebar keeps the Mine co
   // M7 put "Merged with open criteria" after review.
   expect(everyone.groups.map((item) => item.key)).toEqual([
     'review',
+    'reviewOlder',
     'mergedOpen',
     'blocked',
     'overdue',
     'dueThisWeek',
   ]);
-  const review = everyone.groups.find((item) => item.key === 'review');
-  await expect.poll(() => groupCount('Needs review')).toBe(review?.total ?? 0);
+  // Needs review counts the recent and the older reviews.
+  const reviews = everyone.groups
+    .filter((item) => item.key === 'review' || item.key === 'reviewOlder')
+    .reduce((sum, item) => sum + item.total, 0);
+  await expect.poll(() => groupCount('Needs review')).toBe(reviews);
+  await openHomeGroup(page, 'Needs review');
   await expect(page.locator(`a[data-task-key="${reviewTask.key}"]`)).toBeVisible();
   // Everyone has no Mentions group.
   await expect(group('Mentions')).toHaveCount(0);

@@ -213,6 +213,7 @@ describe('Mine', () => {
     expect(result.tab).toBe('mine');
     expect(result.groups.map((g) => g.key)).toEqual([
       'review',
+      'reviewOlder',
       'mergedOpen',
       'checkAgain',
       'mentions',
@@ -368,6 +369,7 @@ describe('Everyone', () => {
   it('groups needs review, blocked, overdue and due this week, without mentions', () => {
     expect(result.groups.map((g) => g.key)).toEqual([
       'review',
+      'reviewOlder',
       'mergedOpen',
       'blocked',
       'overdue',
@@ -400,6 +402,72 @@ describe('Everyone', () => {
       (name) => (t[name]?.dueDate as string) <= day(2),
     );
     expect(tasks).toEqual(expected.map(k));
+  });
+});
+
+describe('reviews older than a week', () => {
+  // Me is the member; world.agent acts for him, so its In review tasks wait on him.
+  let world: World;
+  let p: ProjectRow;
+  const t: Record<string, TaskRow> = {};
+  let mine: Home;
+  let everyone: Home;
+  const DAY = 24 * HOUR;
+
+  async function inReview(
+    name: string,
+    movedHoursAgo: number[],
+    values: Partial<typeof task.$inferInsert> = {},
+  ) {
+    t[name] = await rawTask(world, p, { status: 'in_review', assigneeId: world.agent.id, ...values });
+    for (const hours of movedHoursAgo) {
+      await activityRow(world, p, t[name] as TaskRow, {
+        actorId: world.agent.id,
+        onBehalfOfId: world.member.id,
+        changes: [{ field: 'status', from: 'in_progress', to: 'in_review' }],
+        createdAt: ago(hours),
+      });
+    }
+  }
+
+  beforeAll(async () => {
+    world = await createWorld(ctx.db);
+    p = await newProject(world, 'Atlas');
+    await inReview('fresh', [2 * 24], { priority: 4 });
+    await inReview('old10', [10 * 24]);
+    await inReview('old20', [20 * 24]);
+    // Moved back to In review yesterday after a month: the newest move counts.
+    await inReview('movedAgain', [30 * 24, 24]);
+    // No activity records the move: its last update counts.
+    await inReview('quiet', [], { updatedAt: ago(9 * 24) });
+    mine = await home(world.memberActor);
+    everyone = await home(world.memberActor, 'everyone');
+  });
+
+  const k = (name: string) => keyOf(p, t[name] as TaskRow);
+
+  it('splits Mine reviews at 7 days by the newest move to In review, older ones oldest first', () => {
+    // Newest move first, whatever the priority.
+    expect(keys(group(mine, 'review').items)).toEqual([k('movedAgain'), k('fresh')]);
+    expect(keys(group(mine, 'reviewOlder').items)).toEqual([k('old20'), k('old10'), k('quiet')]);
+    expect(group(mine, 'reviewOlder').total).toBe(3);
+    const old = itemOf(mine, k('old10'));
+    expect(old?.item.reason).toMatchObject({ kind: 'review', waitingOn: { id: world.member.id } });
+    expect(old?.item.reason.kind === 'review' && Date.now() - Date.parse(old.item.reason.at)).toBeGreaterThan(
+      9 * DAY,
+    );
+  });
+
+  it('splits Everyone the same way', () => {
+    expect(keys(group(everyone, 'review').items).sort()).toEqual([k('fresh'), k('movedAgain')].sort());
+    expect(keys(group(everyone, 'reviewOlder').items)).toEqual([k('old20'), k('old10'), k('quiet')]);
+  });
+
+  it('counts older reviews in the sidebar review count and the Mine tab', async () => {
+    const counts = await getHomeCounts(clock(), world.memberActor);
+    expect(counts.review).toBe(5);
+    expect(counts.total).toBe(5);
+    expect(mine.counts.mine).toBe(5);
   });
 });
 

@@ -17,7 +17,7 @@ import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { createCli, parseJson } from './cli';
 import { addConnection, dockerAvailable, type Forgejo, startForgejo } from './forgejo';
 import { createGitRepo, type GitRepo } from './git-repo';
-import { addAgent, api, collectPageErrors, settle, signInAsAdmin, w } from './session';
+import { addAgent, api, collectPageErrors, openHomeGroup, settle, signInAsAdmin, w } from './session';
 import { baseURL, forgejoAliases, mainStack } from './stack';
 
 const repo = 'gateway';
@@ -385,13 +385,14 @@ test('the merge moves both tasks to Done; the open criterion flags the task and 
   );
   await page.goto(w('/'));
   await settle(page);
-  const group = homeGroup('Merged with open criteria');
+  const group = await openHomeGroup(page, 'Merged with open criteria');
   await expect(group).toBeVisible();
   await expect(group.locator(`a[data-task-key="${keys.branch}"]`)).toContainText(
     'Merged with 1 open criterion',
   );
   await expect(group.locator(`a[data-task-key="${keys.closes}"]`)).toHaveCount(0);
   await page.getByRole('tab', { name: /^Everyone/ }).click();
+  await openHomeGroup(page, 'Merged with open criteria');
   await expect(
     homeGroup('Merged with open criteria').locator(`a[data-task-key="${keys.branch}"]`),
   ).toBeVisible();

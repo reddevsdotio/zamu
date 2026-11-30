@@ -10,7 +10,7 @@
 // sets no APP_TIME_ZONE, so UTC), and the browser runs in UTC too.
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { createCli, parseJson } from './cli';
-import { addAgent, api, collectPageErrors, settle, signInAsAdmin, w } from './session';
+import { addAgent, api, collectPageErrors, openHomeGroup, settle, signInAsAdmin, w } from './session';
 import { baseURL } from './stack';
 
 const project = { name: 'Vendors', key: 'VND' };
@@ -235,7 +235,7 @@ test('an agent sets a day that has come with zamu: the ready chip and Home’s C
   // Home: the person who created it (it has no assignee) sees it under Mine.
   await page.goto(w('/'));
   await settle(page);
-  const group = page.getByRole('region', { name: /^Check again \d+/ });
+  const group = await openHomeGroup(page, 'Check again');
   await expect(group).toContainText('The day you set has come.');
   await expect(group.locator('a[data-task-key="VND-2"]')).toBeVisible();
   await expect(group.locator('a[data-task-key="VND-1"]')).toHaveCount(0);

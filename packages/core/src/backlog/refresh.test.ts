@@ -396,7 +396,11 @@ describe('refreshBacklogSource', () => {
   it('a failure mid-apply rolls the whole refresh back', async () => {
     const repo = smallRepo();
     const { project, key, sourceId } = await mirror(repo);
-    const before = await ctx.db.select().from(schema.task).where(eq(schema.task.projectId, project.id));
+    // Ordered by id: without an ORDER BY, Postgres may return the rows in another order after the
+    // rolled-back updates.
+    const tasksOf = () =>
+      ctx.db.select().from(schema.task).where(eq(schema.task.projectId, project.id)).orderBy(schema.task.id);
+    const before = await tasksOf();
     const filesBefore = await ctx.db
       .select()
       .from(schema.backlogFile)
@@ -412,8 +416,7 @@ describe('refreshBacklogSource', () => {
     });
     expect(outcome).toMatchObject({ outcome: 'failed', state: 'failed' });
     expect(outcome.error).toContain('injected failure');
-    const after = await ctx.db.select().from(schema.task).where(eq(schema.task.projectId, project.id));
-    expect(after).toEqual(before);
+    expect(await tasksOf()).toEqual(before);
     const filesAfter = await ctx.db
       .select()
       .from(schema.backlogFile)

@@ -1642,6 +1642,7 @@ describe('M5: labels, due dates, blockers and subtasks', () => {
     expect(mine.body).toMatchObject({ tab: 'mine', generatedAt: expect.any(String), agents: [] });
     expect(mine.body.groups.map((group: { key: string }) => group.key)).toEqual([
       'review',
+      'reviewOlder',
       'mergedOpen',
       'checkAgain',
       'mentions',
@@ -1666,6 +1667,7 @@ describe('M5: labels, due dates, blockers and subtasks', () => {
     expect(everyone.status).toBe(200);
     expect(everyone.body.groups.map((group: { key: string }) => group.key)).toEqual([
       'review',
+      'reviewOlder',
       'mergedOpen',
       'blocked',
       'overdue',

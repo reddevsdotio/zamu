@@ -5,18 +5,16 @@ import type {
   HomeGroup,
   HomeGroupKey,
   HomeItem,
-  HomePill,
   HomeTab,
   UserRef,
 } from '@zamu/contracts';
 import { describeActivity } from '~/features/tasks/format';
 import { progressText } from '~/features/views/work-progress';
-import { formatShortDate, mergedOpenText, type PillTone, requestRef, STATUS_LABELS } from '~/ui';
+import { formatShortDate, mergedOpenText, type PillTone, STATUS_LABELS } from '~/ui';
 
-// The words of Home (frames 099–106; M6 frame 064 for the criteria pill; M7 frames 064 and 065 for
-// "Merged with open criteria" and "Check again"): group titles and hints, the "why" line of a row,
-// pills, the deadlines strip, agent cards and the page title. Pure, so the screen and its tests share
-// them.
+// The words of Home (frames 099–106, M7 frames 064 and 065, and the simplified Home in
+// .agent/design/home-calm): group titles and hints, a row's one pill and its age, the deadlines
+// strip and the agent cards. Pure, so the screen and its tests share them.
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -49,47 +47,13 @@ export function shortName(user: Pick<UserRef, 'name' | 'kind'>): string {
   return user.name.trim().split(/\s+/)[0] ?? user.name;
 }
 
-/** On Mine, the person reading is "you"; the other tabs name everyone (frames 100, 101). */
-function nameFor(user: UserRef, viewerId: string | undefined): string {
-  return user.id === viewerId ? 'you' : shortName(user);
-}
-
-// ---------------------------------------------------------------------------
-// Page title
-// ---------------------------------------------------------------------------
-
-/** "Good morning, Ana" by the browser's clock. */
-export function greeting(firstName: string, now: number): string {
-  const hour = new Date(now).getHours();
-  const part = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
-  return firstName ? `Good ${part}, ${firstName}` : `Good ${part}`;
-}
-
-/** "Tuesday, November 3". */
-export function longDate(now: number): string {
-  return new Date(now).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-}
-
-/** "8 things need you", "1 thing needs you". */
-export function needYouText(count: number): string {
-  return count === 1 ? '1 thing needs you' : `${count} things need you`;
-}
-
-/** "What claude-dev and review-bot are doing", "What 4 agents are doing". */
-export function agentsLine(agents: readonly Pick<HomeAgent, 'agent'>[]): string {
-  const names = agents.map((card) => card.agent.name);
-  if (names.length === 0) return 'No agents in this workspace yet';
-  if (names.length === 1) return `What ${names[0]} is doing`;
-  if (names.length === 2) return `What ${names[0]} and ${names[1]} are doing`;
-  return `What ${names.length} agents are doing`;
-}
-
 // ---------------------------------------------------------------------------
 // Groups
 // ---------------------------------------------------------------------------
 
 const GROUP_TITLES: Record<HomeGroupKey, string> = {
   review: 'Needs your review',
+  reviewOlder: 'Older than a week',
   mergedOpen: 'Merged with open criteria',
   checkAgain: 'Check again',
   mentions: 'Mentions',
@@ -137,156 +101,94 @@ export function groupHint(group: Pick<HomeGroup, 'key' | 'items'>, tab: HomeTab)
 // Rows
 // ---------------------------------------------------------------------------
 
-export interface PillView {
-  text: string;
-  tone: PillTone;
+/** Groups whose rows all share a status: their rows leave the status glyph out. */
+const ONE_STATUS_GROUPS: ReadonlySet<HomeGroupKey> = new Set(['review', 'reviewOlder', 'mergedOpen']);
+
+/** Whether a row in `group` draws its status glyph. */
+export function showsStatus(group: HomeGroupKey): boolean {
+  return !ONE_STATUS_GROUPS.has(group);
 }
 
-/** A row's pill: "blocked", "3 d overdue", "blocks 2", "in Cycle 12", "asks a question", "needs owner". */
-export function pillView(pill: HomePill): PillView {
-  switch (pill.kind) {
-    case 'review':
-      return { text: 'in review', tone: 'default' };
-    case 'blocked':
-      return { text: 'blocked', tone: 'warn' };
-    case 'overdue':
-      return { text: `${pill.daysOverdue} d overdue`, tone: 'warn' };
-    case 'due':
-      return {
-        text:
-          pill.daysLeft === 0
-            ? 'due today'
-            : pill.daysLeft === 1
-              ? 'due tomorrow'
-              : `due in ${pill.daysLeft} d`,
-        tone: 'default',
-      };
-    case 'blocks':
-      return { text: `blocks ${pill.count}`, tone: 'default' };
-    case 'cycle':
-      return { text: `in Cycle ${pill.cycle.number}`, tone: 'default' };
-    case 'question':
-      return { text: 'asks a question', tone: 'accent' };
-    case 'unassigned':
-      return { text: 'needs owner', tone: 'default' };
-    case 'mergedOpen':
-      return {
-        text: `merged, ${pill.openItems} open ${pill.openItems === 1 ? 'item' : 'items'}`,
-        tone: 'accent',
-      };
-    case 'checkAgain':
-      return { text: 'check again', tone: 'accent' };
-  }
-}
-
-/**
- * The state pill of a "Merged with open criteria" row (frames 064, 065): "Merged with 2 open criteria",
- * "Merged with 3 open items". Empty for other groups.
- */
-export function mergedPillText(item: HomeItem): string {
-  return item.reason.kind === 'mergedOpen' ? mergedOpenText(item.reason) : '';
-}
-
-/**
- * The pills a row draws. "due today" and "due in 2 d" read from the due chip instead (frames 099, 100
- * show the date, not a pill); an overdue task keeps its "3 d overdue" pill and loses the chip.
- */
-export function shownPills(item: HomeItem): HomePill[] {
-  return item.task.dueDate ? item.pills.filter((pill) => pill.kind !== 'due') : item.pills;
-}
-
-/**
- * "4 of 6 criteria" on a Needs review row (M6, frame 064) when the task has criteria; empty
- * otherwise. The counts come with the row, so nothing more is fetched.
- */
-export function criteriaPillText(item: HomeItem, group: HomeGroupKey | undefined): string {
-  if (group !== 'review') return '';
-  return progressText('criteria', item.task.criteriaProgress);
-}
-
-/** The due chip shows unless an overdue pill already says how late the task is. */
-export function showsDueChip(item: HomeItem): boolean {
-  return item.task.dueDate != null && !item.pills.some((pill) => pill.kind === 'overdue');
-}
+/** The one pill a row draws, or null. */
+export type RowPill =
+  | { kind: 'pill'; text: string; tone: PillTone }
+  | { kind: 'due'; dueDate: string }
+  | { kind: 'checkAgain'; on: string; reason: string };
 
 const MAX_BLOCKERS = 2;
 
 /**
- * The "why" line at the right of a row: who asked and when ("claude-dev · 40 min ago"), who it waits
- * on ("waits on Ana"), its blockers ("by PAY-120, PAY-138"), or nothing. `now` is null until the
- * browser's clock is known; times are left out until then.
+ * A row's one pill, in this order: the group's own marker ("Merged with 2 open criteria", the
+ * check-again chip, the due chip in Overdue, Due this week and Assigned, "Waits on PAY-120" in
+ * Blocked), then blocked, overdue, open criteria ("3 of 5 criteria", left out once none is open),
+ * blocks N. Urgent, cycle, unassigned and question show in the peek and the task view only.
  */
-export function whyText(
-  item: HomeItem,
-  tab: HomeTab,
-  viewerId: string | undefined,
-  now: number | null,
-): string {
-  const reason = item.reason;
-  const at = (iso: string) => (now == null ? '' : agoText(iso, now));
-  const join = (...parts: string[]) => parts.filter(Boolean).join(' · ');
-  switch (reason.kind) {
-    case 'review': {
-      if (tab === 'everyone') {
-        return reason.waitingOn ? `waits on ${shortName(reason.waitingOn)}` : '';
-      }
-      if (tab === 'agents') {
-        return join(
-          reason.waitingOn ? `review by ${shortName(reason.waitingOn)}` : 'in review',
-          at(reason.at),
-        );
-      }
-      return join(reason.requestedBy ? nameFor(reason.requestedBy, viewerId) : '', at(reason.at));
-    }
-    case 'mention':
-      if (tab === 'agents') return join(`asks ${shortName(reason.mentioned)}`, at(reason.at));
-      return join(nameFor(reason.author, viewerId), at(reason.at));
-    case 'mergedOpen': {
-      // "#479 merged yesterday" (the merged request, when its link is still there).
-      const request = reason.pullRequest
-        ? requestRef(reason.pullRequest.provider, reason.pullRequest.number)
-        : '';
-      const when = now == null ? '' : mergedWhen(reason.at, now);
-      const by = reason.mergedBy ? `by ${reason.mergedBy}` : '';
-      return [request, when ? `merged ${when}` : request ? 'merged' : '', by].filter(Boolean).join(' ');
-    }
-    case 'checkAgain':
-      // The reason the person wrote when they set the day (frame 064).
-      return reason.reason;
-    case 'blocked': {
-      const keys = reason.blockers.map((blocker) => blocker?.key ?? 'a removed task');
-      const shown = keys.slice(0, MAX_BLOCKERS).join(', ');
-      return `by ${shown}${keys.length > MAX_BLOCKERS ? ` +${keys.length - MAX_BLOCKERS}` : ''}`;
-    }
-    default: {
-      if (item.relation === 'creator') return 'you created it';
-      const progress = item.task.subtaskProgress;
-      if (progress && progress.total > 0) {
-        return `${progress.total} ${progress.total === 1 ? 'subtask' : 'subtasks'} · ${progress.done} done`;
-      }
-      return '';
-    }
+export function rowPill(item: HomeItem, group: HomeGroupKey): RowPill | null {
+  const { reason, task } = item;
+  if (reason.kind === 'mergedOpen') return { kind: 'pill', text: mergedOpenText(reason), tone: 'accent' };
+  if (reason.kind === 'checkAgain') return { kind: 'checkAgain', on: reason.on, reason: reason.reason };
+  if (reason.kind === 'blocked') {
+    const keys = reason.blockers.map((blocker) => blocker?.key ?? 'a removed task');
+    const more = keys.length > MAX_BLOCKERS ? ` +${keys.length - MAX_BLOCKERS}` : '';
+    return {
+      kind: 'pill',
+      text: `Waits on ${keys.slice(0, MAX_BLOCKERS).join(', ')}${more}`,
+      tone: 'default',
+    };
   }
+  if ((group === 'overdue' || group === 'dueThisWeek' || group === 'assigned') && task.dueDate) {
+    return { kind: 'due', dueDate: task.dueDate };
+  }
+  const pills = item.pills;
+  if (pills.some((pill) => pill.kind === 'blocked')) return { kind: 'pill', text: 'Blocked', tone: 'warn' };
+  const overdue = pills.find((pill) => pill.kind === 'overdue');
+  if (overdue) return { kind: 'pill', text: `${overdue.daysOverdue} d overdue`, tone: 'warn' };
+  const criteria = task.criteriaProgress;
+  if (criteria && criteria.open > 0) {
+    return { kind: 'pill', text: progressText('criteria', criteria), tone: 'default' };
+  }
+  const blocks = pills.find((pill) => pill.kind === 'blocks');
+  if (blocks) return { kind: 'pill', text: `Blocks ${blocks.count}`, tone: 'default' };
+  return null;
 }
 
-/** "today", "yesterday", "3 days ago": when a merge closed the task, by the browser's calendar. */
-export function mergedWhen(iso: string, now: number): string {
-  const day = (time: number) => {
-    const date = new Date(time);
-    return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY;
-  };
-  const days = Math.max(0, Math.round(day(now) - day(new Date(iso).getTime())));
-  if (days === 0) return 'today';
-  if (days === 1) return 'yesterday';
-  return `${days} days ago`;
+/** "now", "40 min", "21 h", "6 d", "5 w": the short age at the end of a row. */
+export function shortAge(iso: string, now: number): string {
+  const ms = elapsed(iso, now);
+  if (ms < MINUTE) return 'now';
+  if (ms < HOUR) return `${Math.floor(ms / MINUTE)} min`;
+  if (ms < DAY) return `${Math.floor(ms / HOUR)} h`;
+  const days = Math.floor(ms / DAY);
+  return days < 7 ? `${days} d` : `${Math.floor(days / 7)} w`;
 }
 
-/** Mine leaves out the avatar of the viewer's own tasks (they are all theirs). */
-export function rowAvatar(item: HomeItem, tab: HomeTab, viewerId: string | undefined) {
-  const assignee = item.task.assignee;
-  if (!assignee) return null;
-  if (tab === 'mine' && assignee.id === viewerId) return null;
-  return assignee;
+/**
+ * The end of a row: how long it has waited, and on some rows who it is about. Reviews count from
+ * the move to In review, mentions from the comment, merged tasks from the merge, the rest from the
+ * last update. Mentions name the author ("Tomás · 2 h"), Everyone names who a row waits on
+ * ("Ana · 21 h"), and Agents names the person ("for Ana · 3 h"). Empty until the browser's clock is
+ * known.
+ */
+export function ageText(item: HomeItem, tab: HomeTab, now: number | null): string {
+  if (now == null) return '';
+  const { reason, task } = item;
+  const at =
+    reason.kind === 'review' || reason.kind === 'mention' || reason.kind === 'mergedOpen'
+      ? reason.at
+      : task.updatedAt;
+  const age = shortAge(at, now);
+  let who: string | null = null;
+  if (tab === 'agents') {
+    const person =
+      reason.kind === 'review' ? reason.waitingOn : reason.kind === 'mention' ? reason.mentioned : null;
+    who = person ? `for ${shortName(person)}` : null;
+  } else if (reason.kind === 'mention') {
+    who = shortName(reason.author);
+  } else if (tab === 'everyone') {
+    const person = reason.kind === 'review' ? reason.waitingOn : task.assignee;
+    who = person ? shortName(person) : null;
+  }
+  return who ? `${who} · ${age}` : age;
 }
 
 // ---------------------------------------------------------------------------

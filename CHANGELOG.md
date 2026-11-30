@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Home is quieter. Each group shows five tasks, then "Show N more", and only the first group with tasks
+  starts open; Home remembers the groups you open and collapse. Rows show the key, the title, one pill and
+  how long the task has waited. Reviews older than a week sit behind "Older than a week", oldest first. The
+  greeting line under the header is gone.
+- `GET /home` has a new group, `reviewOlder`, after `review` on Mine and Everyone. `review` now holds the
+  tasks that moved to In review within the last 7 days, newest move first.
+
+### Fixed
+
+- On Home, Space on a focused group header opened the peek of the last focused task instead of the button.
+
 ## 0.14.0
 
 Zamu for desktop brings the Inbox to macOS, Windows and Linux: the server's own pages in a window, OS

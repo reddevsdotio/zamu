@@ -25,6 +25,19 @@ export async function settle(page: Page): Promise<void> {
   await page.waitForTimeout(500);
 }
 
+/**
+ * Opens a Home group by its title and shows every row it holds ("Show N more"): Home opens only the
+ * first group with rows. Returns the group's region, whose name carries the count.
+ */
+export async function openHomeGroup(page: Page, title: string) {
+  const region = page.getByRole('region', { name: new RegExp(`^${title} \\d+`) });
+  const header = region.getByRole('heading', { level: 2 }).getByRole('button');
+  await header.waitFor();
+  if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click();
+  for (const more of await region.getByRole('button', { name: /^Show \d+ more$/ }).all()) await more.click();
+  return region;
+}
+
 /** Home of the first workspace, where "/" lands. */
 export const homeURL = workspaceHomeURL();
 

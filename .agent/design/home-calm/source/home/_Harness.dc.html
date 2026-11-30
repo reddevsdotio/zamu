@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Home harness</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="stylesheet" href="../r2/margin.css" />
+<style>body{margin:0}</style>
+</helmet>
+<div>
+<dc-import name="HomeC" theme="{{ theme }}" state="{{ state }}" hint-size="1440px,900px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{}'>
+class Component extends DCLogic {
+  renderVals() {
+    // #<theme>-<state>, for the PNG export.
+    const h = (window.location.hash || '#light-first').slice(1).split('-');
+    return { theme: h[0] || 'light', state: h[1] || 'first' };
+  }
+}
+</script>
+</body>
+</html>

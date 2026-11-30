@@ -486,6 +486,7 @@ export const homeMineFixture = {
         },
       ],
     },
+    { key: 'reviewOlder', total: 0, items: [] },
     { key: 'mergedOpen', total: 0, items: [] },
     { key: 'checkAgain', total: 0, items: [] },
     {

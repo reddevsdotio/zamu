@@ -80,23 +80,24 @@ On the Inbox, V switches the tabs, since the Inbox has no board.
 
 ## Lists, boards and Home
 
-| Key               | Action                                                           |
-| ----------------- | ---------------------------------------------------------------- |
-| J / K or ↓ / ↑    | Next or previous row or card                                     |
-| ← / →             | On the board: previous or next column                            |
-| ← / →             | On a group row of the list: fold or unfold the group             |
-| X                 | Select or unselect                                               |
-| Shift+↓ / Shift+↑ | Extend the selection                                             |
-| Shift+click       | Select a range                                                   |
-| ⌘A                | Select everything in the view                                    |
-| Space             | Peek. Space or Esc closes it, and J / K move it to the next task |
-| Enter             | Open the task view                                               |
-| Esc               | Clear the selection                                              |
-| V                 | Switch between list and board                                    |
-| Shift+← / Shift+→ | On the board: move the card to the previous or next column       |
-| Shift+J / Shift+K | On the board: move the card down or up (Order by Manual only)    |
-| ⌘Z                | Undo the last change, from its toast, archiving included         |
-| Shift+R           | Refresh now, in a project that mirrors Backlog.md                |
+| Key               | Action                                                                 |
+| ----------------- | ---------------------------------------------------------------------- |
+| J / K or ↓ / ↑    | Next or previous row or card                                           |
+| ← / →             | On the board: previous or next column                                  |
+| ← / →             | On a group row of the list: fold or unfold the group                   |
+| X                 | Select or unselect                                                     |
+| Shift+↓ / Shift+↑ | Extend the selection                                                   |
+| Shift+click       | Select a range                                                         |
+| ⌘A                | Select everything in the view                                          |
+| Space             | Peek. Space or Esc closes it, and J / K move it to the next task       |
+| Enter             | Open the task view                                                     |
+| Esc               | Clear the selection                                                    |
+| Tab               | On Home: reach "Show N more" and "Older than a week"; Enter opens them |
+| V                 | Switch between list and board                                          |
+| Shift+← / Shift+→ | On the board: move the card to the previous or next column             |
+| Shift+J / Shift+K | On the board: move the card down or up (Order by Manual only)          |
+| ⌘Z                | Undo the last change, from its toast, archiving included               |
+| Shift+R           | Refresh now, in a project that mirrors Backlog.md                      |
 
 A project that mirrors Backlog.md reads its tasks from Markdown files in a repository. See
 [backlog-md.md](backlog-md.md).

@@ -27,7 +27,8 @@ import { readTaskNavigation } from '~/features/views';
 import { testWorkspace } from '~/lib/testing';
 import { WorkspaceProvider } from '~/lib/workspace';
 import { UIProvider } from '~/ui';
-import { HomeScreen } from './HomeScreen';
+import { HomeScreen, resetHomeShownAllForTests } from './HomeScreen';
+import { resetOpenGroupsForTests } from './open-groups';
 import { parseHomeSearch } from './search';
 
 // Home against an in-memory /api/v1 client inside a real TanStack router, so the tab and the filter
@@ -247,13 +248,34 @@ interface FakeOptions {
   clear?: boolean;
   /** M7: rows in "Merged with open criteria" and "Check again". */
   m7?: boolean;
+  /** Extra recent reviews on Mine, after PAY-120. */
+  reviews?: number;
+  /** Reviews older than a week on Mine. */
+  older?: number;
+  /** Mine has only older reviews. */
+  onlyOlder?: boolean;
 }
+
+function reviewItem(n: number, minutes: number): HomeItem {
+  return {
+    task: task(`PAY-${200 + n}`, `Review number ${n}`, {
+      status: 'in_review',
+      assignee: asAssignee(CLAUDE, ANA),
+    }),
+    reason: { kind: 'review', requestedBy: CLAUDE, onBehalfOf: ANA, waitingOn: ANA, at: ago(minutes * MIN) },
+    relation: 'agent',
+    pills: [],
+  };
+}
+
+const range = (count: number, from = 0) => Array.from({ length: count }, (_, index) => from + index);
 
 function homeFor(tab: HomeTab, options: FakeOptions): Home {
   const byTab: Record<HomeTab, HomeGroup[]> = {
     mine: options.clear
       ? [
           group('review', []),
+          group('reviewOlder', []),
           group('mergedOpen', []),
           group('checkAgain', []),
           group('mentions', []),
@@ -262,7 +284,18 @@ function homeFor(tab: HomeTab, options: FakeOptions): Home {
           group('assigned', [ASSIGNED], 4),
         ]
       : [
-          group('review', [REVIEW]),
+          group(
+            'review',
+            options.onlyOlder
+              ? []
+              : [REVIEW, ...range(options.reviews ?? 0).map((n) => reviewItem(n, 60 + n))],
+          ),
+          group(
+            'reviewOlder',
+            range(options.onlyOlder ? 3 : (options.older ?? 0), 50).map((n) =>
+              reviewItem(n, 60 * 24 * (40 - n + 50)),
+            ),
+          ),
           group('mergedOpen', options.m7 ? [MERGED] : []),
           group('checkAgain', options.m7 ? [CHECK_AGAIN] : []),
           group('mentions', [MENTION]),
@@ -272,6 +305,7 @@ function homeFor(tab: HomeTab, options: FakeOptions): Home {
         ],
     everyone: [
       group('review', [{ ...REVIEW, relation: null }]),
+      group('reviewOlder', []),
       group('mergedOpen', options.m7 ? [{ ...MERGED, relation: null }, MERGED_ITEMS] : []),
       group('blocked', [{ ...BLOCKED, relation: null }]),
       group('overdue', []),
@@ -398,14 +432,14 @@ function renderHome(url = '/w/acme') {
     routeTree: root.addChildren([home, taskPage, membersPage]),
     history: createMemoryHistory({ initialEntries: [url] }),
   });
-  render(
+  const { unmount } = render(
     <QueryClientProvider client={queryClient}>
       <WorkspaceProvider workspace={workspace}>
         <RouterProvider router={router} />
       </WorkspaceProvider>
     </QueryClientProvider>,
   );
-  return { router };
+  return { router, unmount };
 }
 
 const row = (key: string) => {
@@ -414,9 +448,18 @@ const row = (key: string) => {
   return element;
 };
 
+const header = (name: RegExp) => screen.getByRole('button', { name });
+const openGroup = async (user: ReturnType<typeof userEvent.setup>, name: RegExp) => {
+  const button = header(name);
+  if (button.getAttribute('aria-expanded') !== 'true') await user.click(button);
+};
+
 beforeEach(() => {
   api.current = createFake();
   sessionStorage.clear();
+  localStorage.clear();
+  resetOpenGroupsForTests();
+  resetHomeShownAllForTests();
 });
 
 afterEach(() => {
@@ -424,9 +467,11 @@ afterEach(() => {
 });
 
 describe('Home', () => {
-  it('shows Mine: deadlines, the groups in order, and each row with its pills and reason', async () => {
+  it('shows one header line, the deadlines, and the groups with only the first one open', async () => {
     renderHome();
     await screen.findByText('Idempotency keys for payouts');
+    expect(screen.getByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
+    expect(screen.queryByText(/Good (morning|afternoon|evening)/)).toBeNull();
     expect(screen.getByRole('tab', { name: /Mine/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: /Everyone/ })).toHaveTextContent('Everyone2');
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
@@ -435,31 +480,100 @@ describe('Home', () => {
       'Blocked1Your tasks waiting on another task',
       'Assigned to you34By due date, then priority',
     ]);
+    expect(header(/^Needs your review/)).toHaveAttribute('aria-expanded', 'true');
+    expect(header(/^Mentions/)).toHaveAttribute('aria-expanded', 'false');
+    expect(header(/^Assigned to you/)).toHaveAttribute('aria-expanded', 'false');
+    expect(document.querySelector('[data-task-key="PAY-142"]')).toBeNull();
     const deadlines = screen.getByRole('region', { name: 'Deadlines' });
     expect(
       within(deadlines).getByRole('link', { name: /Cycle 12, ends Nov 9, in 6 days/ }),
     ).toBeInTheDocument();
+    expect(api.current?.calls[0]).toEqual({ tab: 'mine' });
+  });
 
-    expect(row('PAY-120')).toHaveTextContent('blocks 2');
-    // Needs review rows carry the criteria pill; rows of other groups don't.
-    expect(row('PAY-120')).toHaveTextContent('4 of 6 criteria');
-    expect(row('PAY-142')).not.toHaveTextContent(/criteri/);
-    expect(row('WEB-193')).not.toHaveTextContent(/criteri/);
-    expect(row('PAY-120')).toHaveTextContent(/claude-dev · 40 min ago/);
-    expect(within(row('PAY-120')).getByRole('img', { name: 'claude-dev' })).toBeInTheDocument();
-    expect(row('PAY-142')).toHaveTextContent('blocked');
-    expect(row('PAY-142')).toHaveTextContent('3 d overdue');
-    expect(row('PAY-142')).toHaveTextContent('in Cycle 12');
-    expect(row('PAY-142')).toHaveTextContent('Tomás · 1 d ago');
-    // The overdue pill says it: no due chip as well.
+  it('draws rows with the key, one pill and the age, and the project name on hover', async () => {
+    const user = userEvent.setup();
+    renderHome();
+    await screen.findByText('Idempotency keys for payouts');
+    // Open criteria come before "blocks 2"; no avatar, no "why" line, no status glyph in review.
+    expect(row('PAY-120')).toHaveTextContent('PAY-120Idempotency keys for payouts4 of 6 criteria40 min');
+    expect(row('PAY-120')).toHaveAttribute('title', 'Payments');
+    expect(within(row('PAY-120')).queryByRole('img')).toBeNull();
+
+    await openGroup(user, /^Mentions/);
+    // Blocked wins over overdue and the cycle; the mention names its author.
+    expect(row('PAY-142')).toHaveTextContent('Blocked');
+    expect(row('PAY-142')).not.toHaveTextContent(/overdue|Cycle/);
+    expect(row('PAY-142')).toHaveTextContent('Tomás · 1 d');
     expect(row('PAY-142').querySelector('[data-due]')).toBeNull();
-    expect(row('WEB-193')).toHaveTextContent('by WEB-166');
-    // Ana's own tasks carry no avatar on Mine.
-    expect(within(row('WEB-193')).queryByRole('img', { name: 'Ana Ruiz' })).toBeNull();
+
+    await openGroup(user, /^Blocked/);
+    expect(row('WEB-193')).toHaveTextContent('Waits on WEB-166');
+
+    await openGroup(user, /^Assigned to you/);
+    expect(row('WEB-13')).toBeInTheDocument();
     expect(
       screen.getByText('Showing 1 of 34. Filter by project or label to see the rest.'),
     ).toBeInTheDocument();
-    expect(api.current?.calls[0]).toEqual({ tab: 'mine' });
+  });
+
+  it('shows five rows, then "Show N more" and "Show fewer"', async () => {
+    api.current = createFake({ reviews: 7 });
+    const user = userEvent.setup();
+    renderHome();
+    await screen.findByText('Idempotency keys for payouts');
+    expect(document.querySelectorAll('[data-task-key]')).toHaveLength(5);
+    await user.click(screen.getByRole('button', { name: 'Show 3 more' }));
+    expect(document.querySelectorAll('[data-task-key]')).toHaveLength(8);
+    await user.click(screen.getByRole('button', { name: 'Show fewer' }));
+    expect(document.querySelectorAll('[data-task-key]')).toHaveLength(5);
+
+    // With a row focused, Space on the line opens it instead of peeking.
+    await user.keyboard('j');
+    await waitFor(() => expect(row('PAY-120')).toHaveAttribute('data-focused', 'true'));
+    act(() => screen.getByRole('button', { name: 'Show 3 more' }).focus());
+    await user.keyboard(' ');
+    expect(document.querySelectorAll('[data-task-key]')).toHaveLength(8);
+    expect(screen.getByRole('status', { name: 'peek' })).toHaveTextContent('closed');
+  });
+
+  it('keeps reviews older than a week behind their own line, oldest first', async () => {
+    api.current = createFake({ older: 7 });
+    const user = userEvent.setup();
+    renderHome();
+    await screen.findByText('Idempotency keys for payouts');
+    expect(screen.getByRole('heading', { level: 2, name: /^Needs your review8/ })).toBeInTheDocument();
+    const older = screen.getByRole('button', { name: /^Older than a week7/ });
+    expect(older).toHaveAttribute('aria-expanded', 'false');
+    expect(document.querySelector('[data-task-key="PAY-250"]')).toBeNull();
+    await user.click(older);
+    expect(older).toHaveTextContent('Oldest first');
+    expect(row('PAY-250')).toHaveTextContent('5 w');
+    expect(document.querySelectorAll('[data-task-key]')).toHaveLength(6);
+    expect(screen.getByRole('button', { name: 'Show 2 more' })).toBeInTheDocument();
+  });
+
+  it('shows older reviews as Needs review rows when no recent review waits', async () => {
+    api.current = createFake({ onlyOlder: true });
+    renderHome();
+    await screen.findByText('Review number 50');
+    expect(screen.getByRole('heading', { level: 2, name: /^Needs your review3/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Older than a week/ })).toBeNull();
+    expect(document.querySelectorAll('[data-task-key]')).toHaveLength(3);
+  });
+
+  it('remembers the groups the person opened and collapsed', async () => {
+    const user = userEvent.setup();
+    const first = renderHome();
+    await screen.findByText('Idempotency keys for payouts');
+    await user.click(header(/^Needs your review/));
+    await user.click(header(/^Mentions/));
+    expect(row('PAY-142')).toBeInTheDocument();
+    first.unmount();
+    renderHome();
+    expect(await screen.findByText('Retry failed payouts with exponential backoff')).toBeInTheDocument();
+    expect(header(/^Needs your review/)).toHaveAttribute('aria-expanded', 'false');
+    expect(header(/^Mentions/)).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('switches tabs through the URL', async () => {
@@ -468,10 +582,9 @@ describe('Home', () => {
     await screen.findByText('Idempotency keys for payouts');
     await user.click(screen.getByRole('tab', { name: /Everyone/ }));
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'everyone' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Everyone' })).toBeInTheDocument();
-    expect(screen.getByText('What needs attention across Northwind Labs')).toBeInTheDocument();
-    expect(await screen.findByText(/Needs review/)).toBeInTheDocument();
-    expect(row('PAY-120')).toHaveTextContent('waits on Ana');
+    expect(await screen.findByRole('heading', { level: 2, name: /^Needs review/ })).toBeInTheDocument();
+    // Everyone names who a row waits on.
+    expect(row('PAY-120')).toHaveTextContent('Ana · 40 min');
     expect(row('PAY-120')).toHaveTextContent('4 of 6 criteria');
   });
 
@@ -485,9 +598,8 @@ describe('Home', () => {
     expect(card).toHaveTextContent('58 assigned');
     expect(card).toHaveTextContent('41 changes today');
     expect(within(card).getByText('moved to In review')).toBeInTheDocument();
-    expect(screen.getByText('What claude-dev is doing')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /Waiting on a person/ })).toBeInTheDocument();
-    expect(row('PAY-120')).toHaveTextContent('review by Ana · 40 min ago');
+    expect(row('PAY-120')).toHaveTextContent('for Ana · 40 min');
     expect(screen.queryByRole('region', { name: 'Deadlines' })).toBeNull();
   });
 
@@ -519,29 +631,32 @@ describe('Home', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/w/acme/settings/members'));
   });
 
-  it('moves with J / K, peeks with Space and opens the task view with Enter', async () => {
+  it('moves over the rows on screen with J / K, peeks with Space and opens with Enter', async () => {
+    api.current = createFake({ reviews: 7 });
     const user = userEvent.setup();
     const { router } = renderHome();
     await screen.findByText('Idempotency keys for payouts');
-    await user.keyboard('j');
-    await waitFor(() => expect(row('PAY-120')).toHaveAttribute('data-focused', 'true'));
+    await openGroup(user, /^Mentions/);
+    // J skips the five hidden reviews and the "Show 3 more" line.
+    await user.keyboard('jjjjj');
+    await waitFor(() => expect(row('PAY-203')).toHaveAttribute('data-focused', 'true'));
     await user.keyboard('j');
     await waitFor(() => expect(row('PAY-142')).toHaveAttribute('data-focused', 'true'));
     await user.keyboard('k');
-    await waitFor(() => expect(row('PAY-120')).toHaveAttribute('data-focused', 'true'));
+    await waitFor(() => expect(row('PAY-203')).toHaveAttribute('data-focused', 'true'));
 
     await user.keyboard(' ');
-    expect(screen.getByRole('status', { name: 'peek' })).toHaveTextContent('PAY-120 from Home');
+    expect(screen.getByRole('status', { name: 'peek' })).toHaveTextContent('PAY-203 from Home');
     act(() => closePeek());
 
     await user.keyboard('x');
-    expect(row('PAY-120')).toHaveAttribute('data-selected', 'true');
+    expect(row('PAY-203')).toHaveAttribute('data-selected', 'true');
 
     await user.keyboard('{Enter}');
-    expect(await screen.findByText('task page PAY-120')).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/w/acme/p/PAY/PAY-120');
+    expect(await screen.findByText('task page PAY-203')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/w/acme/p/PAY/PAY-203');
     expect(readTaskNavigation(workspace.id)).toMatchObject({
-      keys: ['PAY-120', 'PAY-142', 'WEB-193', 'WEB-13'],
+      keys: ['PAY-120', 'PAY-200', 'PAY-201', 'PAY-202', 'PAY-203', 'PAY-142'],
       from: 'Home',
       returnTo: '/w/acme',
     });
@@ -551,6 +666,8 @@ describe('Home', () => {
     const user = userEvent.setup();
     renderHome();
     await screen.findByText('Idempotency keys for payouts');
+    await openGroup(user, /^Mentions/);
+    await openGroup(user, /^Blocked/);
     await user.keyboard('{Meta>}');
     await user.click(row('PAY-142'));
     await user.keyboard('{/Meta}');
@@ -596,8 +713,9 @@ describe('Home', () => {
     });
 
     it('shows Merged with open criteria and Check again on Mine, after review', async () => {
+      const user = userEvent.setup();
       renderHome();
-      await screen.findByText('Payout report export');
+      await screen.findByText('Idempotency keys for payouts');
       expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
         'Needs your review1Agents and teammates asked you to look',
         'Merged with open criteria1Done through a merge. Check the criteria, waive them or reopen the task.',
@@ -606,23 +724,28 @@ describe('Home', () => {
         'Blocked1Your tasks waiting on another task',
         'Assigned to you34By due date, then priority',
       ]);
+      await openGroup(user, /^Merged with open criteria/);
+      await openGroup(user, /^Check again/);
       expect(row('PAY-150')).toHaveTextContent('Merged with 2 open criteria');
-      expect(row('PAY-150')).toHaveTextContent('#479 merged yesterday');
+      expect(row('PAY-150')).toHaveTextContent('1 d');
       expect(row('PAY-131')).toHaveTextContent('Check again: today');
-      expect(row('PAY-131')).toHaveTextContent('The bank issues the new certificate on Nov 1.');
+      // The reason the person wrote shows on hover.
+      expect(
+        row('PAY-131').querySelector('[title="The bank issues the new certificate on Nov 1."]'),
+      ).not.toBeNull();
       // The check-again chip is a reminder, never the overdue colour.
       expect(row('PAY-131').querySelector('[data-state="ready"]')).not.toBeNull();
-      // J walks the new groups in their order.
-      const user = userEvent.setup();
+      // J walks the open groups in their order.
       await user.keyboard('jj');
       await waitFor(() => expect(row('PAY-150')).toHaveAttribute('data-focused', 'true'));
       await user.keyboard('j');
       await waitFor(() => expect(row('PAY-131')).toHaveAttribute('data-focused', 'true'));
     });
 
-    it('shows Merged with open criteria on Everyone, with open items and the GitLab reference', async () => {
+    it('shows Merged with open criteria on Everyone, with open items', async () => {
+      const user = userEvent.setup();
       renderHome('/w/acme?tab=everyone');
-      await screen.findByText('Rate-limit the public search endpoint');
+      await screen.findByText('Idempotency keys for payouts');
       expect(
         screen.getByRole('heading', {
           level: 2,
@@ -630,13 +753,13 @@ describe('Home', () => {
         }),
       ).toBeInTheDocument();
       expect(screen.queryByRole('heading', { level: 2, name: /^Check again/ })).toBeNull();
+      await openGroup(user, /^Merged with open criteria/);
       expect(row('WEB-31')).toHaveTextContent('Merged with 3 open items');
-      expect(row('WEB-31')).toHaveTextContent('!88 merged 3 days ago');
       expect(row('PAY-150')).toHaveTextContent('Merged with 2 open criteria');
     });
   });
 
-  it('filters the rows with the page search', async () => {
+  it('opens every group and shows every match while the page search has text', async () => {
     const user = userEvent.setup();
     renderHome();
     await screen.findByText('Idempotency keys for payouts');
