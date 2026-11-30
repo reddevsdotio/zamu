@@ -1791,7 +1791,9 @@ export const HomeTab = z.enum(HOME_TABS);
 export type HomeTab = z.infer<typeof HomeTab>;
 
 /**
- * Home groups. review: tasks In review. mergedOpen (M7): Done tasks a merge closed while a
+ * Home groups. review: tasks In review that entered it within the last HOME_REVIEW_FRESH_DAYS days.
+ * reviewOlder: the other tasks In review, oldest first; Home draws them as "Older than a week" inside
+ * Needs review. mergedOpen (M7): Done tasks a merge closed while a
  * criterion or done item is still open, not archived. checkAgain (M7, Mine only): tasks whose
  * check-again day is today or past. mentions: unanswered comments mentioning the caller (Mine
  * only). blocked: open tasks with an open blocker. overdue: open tasks due before today.
@@ -1801,6 +1803,7 @@ export type HomeTab = z.infer<typeof HomeTab>;
  */
 export const HOME_GROUP_KEYS = [
   'review',
+  'reviewOlder',
   'mergedOpen',
   'checkAgain',
   'mentions',
@@ -1815,10 +1818,13 @@ export type HomeGroupKey = z.infer<typeof HomeGroupKey>;
 
 /** The groups of each tab, in order. A task shows once, in the first group it qualifies for. */
 export const HOME_GROUPS_BY_TAB = {
-  mine: ['review', 'mergedOpen', 'checkAgain', 'mentions', 'blocked', 'overdue', 'assigned'],
-  everyone: ['review', 'mergedOpen', 'blocked', 'overdue', 'dueThisWeek'],
+  mine: ['review', 'reviewOlder', 'mergedOpen', 'checkAgain', 'mentions', 'blocked', 'overdue', 'assigned'],
+  everyone: ['review', 'reviewOlder', 'mergedOpen', 'blocked', 'overdue', 'dueThisWeek'],
   agents: ['waiting'],
 } as const satisfies Record<HomeTab, readonly HomeGroupKey[]>;
+
+/** A task In review for longer than this many days moves from review to reviewOlder. */
+export const HOME_REVIEW_FRESH_DAYS = 7;
 
 /** Most items a Home group returns. `total` still counts every item. */
 export const HOME_GROUP_ITEM_LIMIT = 50;

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Sidebar on Home</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="stylesheet" href="../r2/margin.css" />
+<link rel="stylesheet" href="../m9/m9.css" />
+<script src="../r2/data.js"></script>
+</helmet>
+<aside class="side" data-screen-label="Sidebar on Home" style="height:100%;position:relative">
+<div class="ws" style="flex:none"><span class="ws-logo">N</span><span class="nav-l nav-n">Northwind Labs</span><span class="nav-l caret">▾</span></div>
+<div class="cmdk"><span class="ico ico-search"></span><span class="nav-l nav-n">Search or jump to</span><span class="nav-l kbd">⌘K</span></div>
+<div class="nav-i on"><span class="ico ico-home"></span><span class="nav-l nav-n">Home</span><span class="nav-l nav-count hot">{{ count }}</span></div>
+<div class="nav-i">
+<span class="nav-ico"><svg class="g16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2.25 9.5v3a1.5 1.5 0 0 0 1.5 1.5h8.5a1.5 1.5 0 0 0 1.5-1.5v-3L11.9 3.4a1 1 0 0 0-.95-.65h-5.9a1 1 0 0 0-.95.65Z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></svg><span class="bdg"></span></span>
+<span class="nav-l nav-n">Inbox</span>
+<span class="nav-l nav-count unread">3</span>
+</div>
+<div class="sec">Projects</div>
+<sc-for list="{{ projects }}" as="p" hint-placeholder-count="6">
+<div class="{{ p.cls }}"><span class="{{ p.tile }}">{{ p.initial }}</span><span class="nav-l nav-n">{{ p.name }}</span><span class="nav-l nav-count">{{ p.open }}</span></div>
+</sc-for>
+<div class="side-foot">
+<div class="nav-i"><span class="ico ico-gear"></span><span class="nav-l nav-n">Workspace settings</span></div>
+<div class="nav-i"><span class="av av-ana lg">AR</span><span class="nav-l nav-n">Ana Ruiz</span></div>
+</div>
+</aside>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{
+  "count": { "editor": "text", "default": "39" },
+  "theme": { "editor": "enum", "options": ["light", "dark"], "default": "light" }
+}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    if (!window.PM) { const i = setInterval(() => { if (window.PM) { clearInterval(i); this.forceUpdate(); } }, 30); }
+  }
+  renderVals() {
+    const P = window.PM;
+    return { count: this.props.count ?? '39', projects: P ? P.side('', '') : [] };
+  }
+}
+</script>
+</body>
+</html>

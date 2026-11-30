@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Home, simplified</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="stylesheet" href="../r2/margin.css" />
+<link rel="stylesheet" href="../r2/screens.css" />
+<link rel="stylesheet" href="../m6/m6.css" />
+<link rel="stylesheet" href="../m6/m7.css" />
+<link rel="stylesheet" href="./home.css" />
+<script src="../r2/data.js"></script>
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootClass }}" data-screen-label="Home, simplified">
+<dc-import name="SideH" theme="{{ theme }}" count="{{ mineCount }}" hint-size="236px,900px"></dc-import>
+<main class="main">
+<header class="vh">
+<div class="crumb"><span class="crumb-proj">Home</span></div>
+<div class="tabs"><sc-for list="{{ tabs }}" as="tb" hint-placeholder-count="3"><span class="{{ tb.cls }}">{{ tb.n }}<span class="nav-count">{{ tb.c }}</span></span></sc-for></div>
+<span class="btn"><span class="filters-glyph"></span>Filter</span>
+<span class="spacer"></span>
+<span class="search"><span class="ico ico-search"></span><span class="nav-l search-l">Search</span><span class="nav-l kbd">/</span></span>
+<span class="btn primary">New task<span class="kbd">C</span></span>
+</header>
+<div class="home">
+<sc-if value="{{ showGreet }}" hint-placeholder-val="{{ false }}"><div class="home-hd"><span class="home-t">Good afternoon, Ana</span><span class="home-sub">Monday, November 30 · 39 things need you</span></div></sc-if>
+<sc-if value="{{ showDl }}" hint-placeholder-val="{{ true }}"><div class="dl-strip">
+<sc-for list="{{ deadlines }}" as="d" hint-placeholder-count="2"><div class="{{ d.cls }}"><span class="{{ d.ico }}"></span><span class="dl-n">{{ d.n }}</span><span class="dl-p">{{ d.p }}</span><span class="dl-d">{{ d.d }}</span></div></sc-for>
+</div></sc-if>
+
+<sc-if value="{{ isAgents }}" hint-placeholder-val="{{ false }}">
+<div class="agent-grid">
+<sc-for list="{{ agents }}" as="a" hint-placeholder-count="2">
+<div class="agent-card">
+<div class="agent-hd"><span class="{{ a.avCls }}">{{ a.avI }}</span><b>{{ a.name }}</b><span class="sm">{{ a.for }}</span><span class="{{ a.pillCls }}">{{ a.state }}</span></div>
+<div class="agent-now"><span class="{{ a.liveCls }}"></span><span class="key">{{ a.nowKey }}</span><span class="row-t">{{ a.nowT }}</span><span class="muted" style="font-size:var(--fs-xs)">{{ a.nowWhen }}</span></div>
+<div class="agent-meta"><span><b>{{ a.open }}</b> assigned</span><span><b>{{ a.review }}</b> waiting for review</span><span><b>{{ a.blocked }}</b> blocked</span><span><b>{{ a.today }}</b> changes today</span></div>
+<div class="agent-log">
+<sc-for list="{{ a.log }}" as="l" hint-placeholder-count="3"><div class="ev"><span class="key">{{ l.k }}</span><span>{{ l.t }}</span><span class="spacer"></span><span>{{ l.w }}</span></div></sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<div class="list">
+<sc-for list="{{ items }}" as="it" hint-placeholder-count="8">
+<sc-if value="{{ it.isGrp }}" hint-placeholder-val="{{ false }}">
+<div class="{{ it.cls }}"><span class="{{ it.triCls }}"></span><span>{{ it.name }}</span><span class="col-count">{{ it.count }}</span><span class="muted">{{ it.hint }}</span></div>
+</sc-if>
+<sc-if value="{{ it.isRow }}" hint-placeholder-val="{{ true }}">
+<div class="{{ it.cls }}" title="{{ it.proj }}">
+<span class="key">{{ it.key }}</span>
+<sc-if value="{{ it.hasSt }}" hint-placeholder-val="{{ false }}"><span class="{{ it.stCls }}"></span></sc-if>
+<span class="row-t">{{ it.title }}</span>
+<span class="row-r">
+<sc-if value="{{ it.hasPill }}" hint-placeholder-val="{{ false }}"><span class="{{ it.pillCls }}">{{ it.pillT }}</span></sc-if>
+<sc-if value="{{ it.hasDue }}" hint-placeholder-val="{{ false }}"><span class="{{ it.dueCls }}">{{ it.pillT }}</span></sc-if>
+<sc-if value="{{ it.hasChk }}" hint-placeholder-val="{{ false }}"><span class="chk ready"><span class="ico-wait"></span>{{ it.pillT }}</span></sc-if>
+<span class="age">{{ it.age }}</span>
+</span>
+</div>
+</sc-if>
+<sc-if value="{{ it.isMore }}" hint-placeholder-val="{{ false }}">
+<div class="{{ it.cls }}"><span>{{ it.t }}</span><span class="{{ it.chevCls }}"></span></div>
+</sc-if>
+<sc-if value="{{ it.isOlder }}" hint-placeholder-val="{{ false }}">
+<div class="older"><span class="{{ it.triCls }}"></span><span>Older than a week</span><span class="col-count">{{ it.count }}</span><span class="muted">{{ it.hint }}</span></div>
+</sc-if>
+<sc-if value="{{ it.isOld }}" hint-placeholder-val="{{ false }}">
+<div class="row">
+<sc-if value="{{ it.ph }}" hint-placeholder-val="{{ false }}"><span class="pri h"></span></sc-if>
+<sc-if value="{{ it.priBlank }}" hint-placeholder-val="{{ true }}"><span class="pri blank"></span></sc-if>
+<span class="proj"><span class="{{ it.tile }}">{{ it.tileI }}</span>{{ it.proj }}</span>
+<span class="key">{{ it.key }}</span>
+<span class="st rev"></span>
+<span class="row-t">{{ it.title }}</span>
+<span class="row-r">
+<sc-for list="{{ it.pills }}" as="p" hint-placeholder-count="1"><span class="{{ p.cls }}">{{ p.t }}</span></sc-for>
+<span class="why">{{ it.why }}</span>
+<span class="{{ it.avCls }}">{{ it.avI }}</span>
+</span>
+</div>
+</sc-if>
+</sc-for>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{
+  "theme": { "editor": "enum", "options": ["light", "dark"], "default": "light" },
+  "state": { "editor": "enum", "options": ["first", "reviewall", "second", "focus", "tabfocus", "everyone", "agents", "before", "after"], "default": "first" }
+}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    if (!window.PM) { const i = setInterval(() => { if (window.PM) { clearInterval(i); this.forceUpdate(); } }, 30); }
+  }
+  renderVals() {
+    const theme = this.props.theme ?? 'light';
+    const s = this.props.state ?? 'first';
+    const PN = { HBR: 'Harbor', PAY: 'Payments', ATL: 'Atlas', CLI: 'CLI' };
+    const TILE = { HBR: ['tile c1', 'H'], PAY: ['tile c6', 'P'], ATL: ['tile c3', 'A'], CLI: ['tile c4', 'C'] };
+    // A task: key, title, status, the one pill [text, kind] or null, age. kind: '' | 'warn' | 'acc' | 'due over' | 'due soon' | 'chk'.
+    const T = (key, title, st, pill, age) => ({ key, title, st, pill, age });
+    const crit = (t) => [t, ''];
+
+    // ---- Mine ----
+    const recent = [
+      T('HBR-110', 'Point the mobile client at the new bank-connection routes', 'rev', crit('3 of 5 criteria'), '21 h'),
+      T('HBR-186', 'Fix rounding in split expenses', 'rev', null, '21 h'),
+      T('PAY-142', 'Retry failed payouts with exponential backoff', 'rev', crit('4 of 6 criteria'), '1 d'),
+      T('HBR-193', 'Store release 1.22.0 with the offline cache', 'rev', ['Blocked', 'warn'], '2 d'),
+      T('HBR-182', 'Translate onboarding into French, Dutch, German, Spanish and Italian', 'rev', ['Blocks 1', ''], '3 d'),
+      T('ATL-38', 'Search results page: empty and error states', 'rev', crit('2 of 3 criteria'), '4 d'),
+      T('HBR-188', 'Content security policy for the web app', 'rev', null, '5 d'),
+      T('HBR-191', 'Paginate the activity feed', 'rev', crit('1 of 3 criteria'), '6 d')
+    ];
+    const older = [
+      T('HBR-55', 'Product analytics in the mobile app', 'rev', crit('5 of 7 criteria'), '5 w'),
+      T('HBR-143', 'Wallet analytics events', 'rev', ['Blocked', 'warn'], '5 w'),
+      T('PAY-101', 'Statement export in CSV and PDF', 'rev', crit('3 of 4 criteria'), '5 w'),
+      T('HBR-183', 'Remove the legacy aggregator aliases', 'rev', null, '4 w'),
+      T('HBR-190', 'Bump the Expo SDK and native modules', 'rev', ['Blocks 2', ''], '3 w')
+    ];
+    const merged = [
+      T('PAY-150', 'Payout report export', 'done', ['Merged with 2 open criteria', 'acc'], '1 d'),
+      T('ATL-31', 'Rate-limit the public search endpoint', 'done', ['Merged with 1 open criterion', 'acc'], '3 d')
+    ];
+    const check = [T('PAY-131', 'Rotate the bank API certificate', 'todo', ['Check again: today', 'chk'], '6 d')];
+    const mentions = [
+      T('HBR-71', 'Inbox sorting shows untranslated labels in every locale', 'prog', null, 'Tomás · 2 h'),
+      T('HBR-164.4', 'Goal push notifications and daily scan', 'prog', crit('3 of 5 criteria'), 'claude-dev · 5 h'),
+      T('CLI-22', 'Shell completions for zsh and fish', 'todo', null, 'Tomás · 1 d')
+    ];
+    const blocked = [
+      T('PAY-158', 'Payout fee shows twice on the monthly statement', 'prog', ['Waits on PAY-120', ''], '2 d'),
+      T('HBR-170', 'Move push notifications to the new provider', 'prog', ['Waits on HBR-42', ''], '4 d'),
+      T('HBR-202', 'Explain why a household budget shows a different remaining amount on the web than in the app', 'todo', ['Waits on HBR-5', ''], '1 w'),
+      T('ATL-40', 'Move search indexing to the worker', 'todo', ['Waits on ATL-12', ''], '2 w')
+    ];
+    const overdue = [
+      T('HBR-65', 'Make the marketing site safe to promote before outreach starts', 'todo', ['2 days overdue', 'due over'], '3 d'),
+      T('HBR-144', 'Pricing and store copy for the November release', 'prog', ['2 days overdue', 'due over'], '1 d')
+    ];
+    const assigned = [
+      T('HBR-178', 'Renew the push certificate before it expires', 'prog', ['Today', 'due soon'], '2 h'),
+      T('HBR-13', 'Answer the open store-review questions before the iOS submission', 'todo', ['Today', 'due soon'], '1 d'),
+      T('HBR-167', 'Financial health checks with tips', 'prog', crit('2 of 6 criteria'), '2 d'),
+      T('HBR-176', 'Accessibility labels on chart controls', 'todo', null, '3 d'),
+      T('HBR-44', 'Contrast pass on charts in dark mode', 'todo', null, '1 w')
+    ];
+
+    // ---- Everyone: rows name who they wait on ----
+    const who = (list, names) => list.map((t, i) => Object.assign({}, t, { age: names[i % names.length] + ' · ' + t.age }));
+    const eRecent = who([
+      T('PAY-160', 'Payout webhooks for the partner dashboard', 'rev', crit('2 of 4 criteria'), '3 h'),
+      recent[0], recent[1],
+      T('ATL-44', 'Highlight matched words in search results', 'rev', null, '1 d'),
+      recent[2]
+    ], ['Tomás', 'Ana', 'Ana', 'Tomás', 'Ana']);
+
+    // ---- Agents ----
+    const waiting = [
+      T('HBR-110', 'Point the mobile client at the new bank-connection routes', 'rev', crit('3 of 5 criteria'), 'for Ana · 21 h'),
+      T('HBR-146', 'Long French and Spanish labels clip on the home screen, the wallet and search', 'prog', null, 'for Ana · 1 h'),
+      T('ATL-38', 'Search results page: empty and error states', 'rev', crit('2 of 3 criteria'), 'for Tomás · 4 d'),
+      T('HBR-164.4', 'Goal push notifications and daily scan', 'prog', null, 'for Ana · 5 h'),
+      T('HBR-188', 'Content security policy for the web app', 'rev', null, 'for Ana · 5 d')
+    ];
+
+    const items = [];
+    const push = (o) => items.push(Object.assign({ isGrp: false, isRow: false, isMore: false, isOlder: false, isOld: false }, o));
+    const focusRow = s === 'focus' ? 'HBR-186' : '';
+    const moreState = s === 'focus' ? ' hover' : s === 'tabfocus' ? ' focus' : '';
+    const row = (t, showSt) => {
+      const kind = t.pill ? t.pill[1] : '';
+      push({ isRow: true, cls: 'row hrow' + (t.key === focusRow ? ' sel' : ''), key: t.key, proj: PN[t.key.split('-')[0]], title: t.title,
+        hasSt: !!showSt, stCls: 'st ' + t.st, pillT: t.pill ? t.pill[0] : '',
+        hasPill: !!t.pill && kind !== 'chk' && kind.indexOf('due') !== 0, pillCls: 'pill' + (kind ? ' ' + kind : ''),
+        hasDue: kind.indexOf('due') === 0, dueCls: kind, hasChk: kind === 'chk', age: t.age });
+    };
+    const more = (text, up, cls) => push({ isMore: true, cls: 'more' + (cls || ''), t: text, chevCls: up ? 'chev up' : 'chev' });
+    const head = (name, count, hint, open) => push({ isGrp: true, cls: 'grp' + (open ? '' : ' shut'), triCls: open ? 'tri down' : 'tri', name, count: String(count), hint: hint || '' });
+    const group = (name, list, total, hint, open, showSt) => {
+      head(name, total, hint, open);
+      if (!open) return;
+      list.slice(0, 5).forEach((t) => row(t, showSt));
+      if (total > 5) more('Show ' + (total - 5) + ' more');
+    };
+    const review = (name, hint, rec, recTotal, old, oldTotal, o) => {
+      o = o || {};
+      head(name, recTotal + oldTotal, hint, o.open !== false);
+      if (o.open === false) return;
+      (o.allRecent ? rec : rec.slice(0, 5)).forEach((t) => row(t, false));
+      if (recTotal > 5) more(o.allRecent ? 'Show fewer' : 'Show ' + (recTotal - 5) + ' more', o.allRecent, o.allRecent ? '' : moreState);
+      push({ isOlder: true, triCls: o.olderOpen ? 'tri down' : 'tri', count: String(oldTotal), hint: o.olderOpen ? 'Oldest first' : '' });
+      if (o.olderOpen) {
+        old.slice(0, 5).forEach((t) => row(t, false));
+        if (oldTotal > 5) more('Show ' + (oldTotal - 5) + ' more');
+      }
+    };
+    const mineRest = (o) => {
+      o = o || {};
+      group('Merged with open criteria', merged, 2, 'Done through a merge. Check the criteria, waive them or reopen the task.', false, false);
+      group('Check again', check, 1, 'The day you set has come.', false, true);
+      group('Mentions', mentions, 3, 'Unanswered', !!o.mentions, true);
+      group('Blocked', blocked, 4, 'Your tasks waiting on another task', !!o.blocked, true);
+      group('Overdue', overdue, 2, '', false, true);
+      group('Assigned', assigned, 18, 'By due date, then priority', false, true);
+    };
+
+    const isBefore = s === 'before';
+    if (s === 'first' || s === 'focus' || s === 'tabfocus' || s === 'after') {
+      review('Needs your review', 'Agents and teammates asked you to look', recent, 8, older, 19);
+      mineRest();
+    } else if (s === 'reviewall') {
+      review('Needs your review', 'Agents and teammates asked you to look', recent, 8, older, 19, { allRecent: true, olderOpen: true });
+      mineRest();
+    } else if (s === 'second') {
+      review('Needs your review', 'Agents and teammates asked you to look', recent, 8, older, 19, { open: false });
+      mineRest({ mentions: true, blocked: true });
+    } else if (s === 'everyone') {
+      review('Needs review', 'Across 4 projects', eRecent, 12, [], 29);
+      group('Merged with open criteria', merged, 3, 'Done through a merge, with criteria still open.', false, false);
+      group('Blocked', blocked, 7, '', false, true);
+      group('Overdue', overdue, 4, '', false, true);
+      group('Due this week', assigned, 9, '', false, true);
+    } else if (s === 'agents') {
+      group('Waiting on a person', waiting, 9, 'Agents asked a question or need a review', true, true);
+    } else if (isBefore) {
+      // Today's Home: every row, every cell.
+      const AVS = [['av agent av-cd', 'cd', 'claude-dev'], ['av agent av-rb', 'rb', 'review-bot'], ['av av-tf', 'TF', 'Tomás']];
+      head('Needs your review', 27, 'Agents and teammates asked you to look', true);
+      const all = recent.concat(older);
+      const done = { 'HBR-186': '4 of 4 criteria', 'HBR-188': '3 of 3 criteria', 'HBR-183': '2 of 2 criteria' };
+      all.forEach((t, i) => {
+        const p = t.key.split('-')[0];
+        const av = AVS[i % 3];
+        const pills = [];
+        const c = t.pill && t.pill[1] === '' && /criteria/.test(t.pill[0]) ? t.pill[0] : done[t.key] || '4 of 4 criteria';
+        pills.push({ t: c, cls: 'pill' });
+        if (t.pill && t.pill[1] === 'warn') pills.push({ t: 'blocked', cls: 'pill warn' });
+        if (t.pill && /Blocks/.test(t.pill[0])) pills.push({ t: t.pill[0].toLowerCase(), cls: 'pill' });
+        if (i % 4 === 1) pills.push({ t: 'blocks 1', cls: 'pill' });
+        const ago = t.age.replace(' w', ' w').replace(/^(\d+) w$/, (m, n) => String(Number(n) * 7) + ' d');
+        push({ isOld: true, ph: i % 3 === 0, priBlank: i % 3 !== 0, tile: TILE[p][0], tileI: TILE[p][1], proj: PN[p], key: t.key, title: t.title,
+          pills, why: av[2] + ' · ' + ago + ' ago', avCls: av[0], avI: av[1] });
+      });
+    }
+
+    const tab = s === 'everyone' ? 'everyone' : s === 'agents' ? 'agents' : 'mine';
+    const T3 = (n, id, c) => ({ n, c, cls: 'tab' + (tab === id ? ' on' : '') });
+    const agents = [
+      { name: 'claude-dev', avCls: 'av agent av-cd lg', avI: 'cd', for: 'for Ana', state: 'Working', pillCls: 'pill ok', liveCls: 'live', nowKey: 'HBR-173', nowT: 'Speed up the transactions query on large accounts', nowWhen: 'for 22 min',
+        open: '14', review: '6', blocked: '1', today: '23', log: [{ k: 'HBR-110', t: 'moved to In review', w: '21 h' }, { k: 'HBR-164.4', t: 'asked Ana a question', w: '5 h' }, { k: 'HBR-146', t: 'added a work note', w: '1 h' }] },
+      { name: 'review-bot', avCls: 'av agent av-rb lg', avI: 'rb', for: 'for Tomás', state: 'Idle', pillCls: 'pill', liveCls: 'live idle', nowKey: 'ATL-38', nowT: 'Search results page: empty and error states', nowWhen: 'done 2 h ago',
+        open: '3', review: '1', blocked: '0', today: '4', log: [{ k: 'ATL-38', t: 'moved to In review', w: '4 d' }, { k: 'HBR-188', t: 'checked 3 criteria', w: '5 d' }, { k: 'PAY-150', t: 'added a work note', w: '1 d' }] }
+    ];
+    const wide = s === 'before' || s === 'after';
+    return {
+      rootClass: 'app hc ' + theme + (wide ? ' w1280' : '') + (isBefore ? ' before' : ''), theme, mineCount: '39',
+      tabs: [T3('Mine', 'mine', '39'), T3('Everyone', 'everyone', '64'), T3('Agents', 'agents', '9')],
+      showGreet: isBefore, showDl: tab !== 'agents', isAgents: tab === 'agents', agents,
+      deadlines: [
+        { cls: 'dl-i over', ico: 'dl-ico', n: 'Payments 1.4', p: 'Statement exports and payout fees', d: '2 days overdue' },
+        { cls: 'dl-i', ico: 'dl-ico cyc', n: 'Cycle 12', p: '7 open tasks', d: 'ends today' }
+      ],
+      items
+    };
+  }
+}
+</script>
+</body>
+</html>

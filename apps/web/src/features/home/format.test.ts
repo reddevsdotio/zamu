@@ -2,22 +2,15 @@ import type { HomeAgentAction, HomeDeadline, HomeItem, TaskListItem, UserRef } f
 import { describe, expect, it } from 'vitest';
 import {
   actionText,
-  agentsLine,
+  ageText,
   agoText,
-  criteriaPillText,
   deadlineView,
   forText,
-  greeting,
   groupHint,
   groupTitle,
-  mergedPillText,
-  mergedWhen,
-  needYouText,
-  pillView,
-  rowAvatar,
-  shownPills,
-  showsDueChip,
-  whyText,
+  rowPill,
+  shortAge,
+  showsStatus,
 } from './format';
 
 const ANA: UserRef = { id: '00000000-0000-4000-8000-000000000001', name: 'Ana Ruiz', kind: 'person' };
@@ -55,30 +48,6 @@ function item(reason: HomeItem['reason'], overrides: Partial<HomeItem> = {}): Ho
   return { task: task(), reason, relation: null, pills: [], ...overrides };
 }
 
-describe('criteria pill', () => {
-  const review = (criteriaProgress?: TaskListItem['criteriaProgress']) =>
-    item(
-      { kind: 'review', requestedBy: CLAUDE, onBehalfOf: ANA, waitingOn: ANA, at: minutesAgo(5) },
-      { task: task({ status: 'in_review', ...(criteriaProgress ? { criteriaProgress } : {}) }) },
-    );
-
-  it('counts checked criteria on Needs review rows', () => {
-    expect(criteriaPillText(review({ settled: 5, open: 1, waived: 1, total: 6 }), 'review')).toBe(
-      '4 of 6 criteria',
-    );
-    expect(criteriaPillText(review({ settled: 0, open: 1, waived: 0, total: 1 }), 'review')).toBe(
-      '0 of 1 criterion',
-    );
-  });
-
-  it('says nothing without criteria or outside Needs review', () => {
-    expect(criteriaPillText(review({ settled: 0, open: 0, waived: 0, total: 0 }), 'review')).toBe('');
-    expect(criteriaPillText(review(), 'review')).toBe('');
-    expect(criteriaPillText(review({ settled: 1, open: 1, waived: 0, total: 2 }), 'waiting')).toBe('');
-    expect(criteriaPillText(review({ settled: 1, open: 1, waived: 0, total: 2 }), undefined)).toBe('');
-  });
-});
-
 describe('times', () => {
   it('words how long ago and for how long', () => {
     expect(agoText(minutesAgo(0), NOW)).toBe('just now');
@@ -89,13 +58,12 @@ describe('times', () => {
     expect(forText(minutesAgo(190), NOW)).toBe('for 3 h');
   });
 
-  it('greets by the time of day', () => {
-    const at = (hour: number) => new Date(2026, 10, 3, hour).getTime();
-    expect(greeting('Ana', at(8))).toBe('Good morning, Ana');
-    expect(greeting('Ana', at(14))).toBe('Good afternoon, Ana');
-    expect(greeting('Ana', at(20))).toBe('Good evening, Ana');
-    expect(needYouText(1)).toBe('1 thing needs you');
-    expect(needYouText(8)).toBe('8 things need you');
+  it('shortens the age at the end of a row', () => {
+    expect(shortAge(minutesAgo(0), NOW)).toBe('now');
+    expect(shortAge(minutesAgo(40), NOW)).toBe('40 min');
+    expect(shortAge(minutesAgo(21 * 60), NOW)).toBe('21 h');
+    expect(shortAge(minutesAgo(6 * 24 * 60), NOW)).toBe('6 d');
+    expect(shortAge(minutesAgo(35 * 24 * 60), NOW)).toBe('5 w');
   });
 });
 
@@ -118,28 +86,87 @@ describe('groups', () => {
     expect(groupHint({ key: 'blocked', items: [] }, 'everyone')).toBe('');
   });
 
-  it('lists agents by name', () => {
-    const card = (name: string) => ({ agent: { ...CLAUDE, name, responsible: ANA } });
-    expect(agentsLine([card('claude-dev'), card('review-bot')])).toBe(
-      'What claude-dev and review-bot are doing',
-    );
-    expect(agentsLine([])).toBe('No agents in this workspace yet');
+  it('names the older reviews', () => {
+    expect(groupTitle('reviewOlder', 'mine')).toBe('Older than a week');
   });
 });
 
 describe('rows', () => {
-  it('says why a row is there', () => {
-    const review = item({
-      kind: 'review',
-      requestedBy: CLAUDE,
-      onBehalfOf: ANA,
-      waitingOn: ANA,
-      at: minutesAgo(40),
+  const review = (overrides: Partial<TaskListItem> = {}, pills: HomeItem['pills'] = []) =>
+    item(
+      { kind: 'review', requestedBy: CLAUDE, onBehalfOf: ANA, waitingOn: ANA, at: minutesAgo(40) },
+      { task: task({ status: 'in_review', ...overrides }), pills },
+    );
+  const open = (settled: number, total: number) => ({ settled, open: total - settled, waived: 0, total });
+
+  it('draws one pill: blocked, then overdue, then open criteria, then blocks', () => {
+    const all: HomeItem['pills'] = [
+      { kind: 'blocks', count: 2 },
+      { kind: 'overdue', daysOverdue: 3 },
+      { kind: 'blocked' },
+      { kind: 'cycle', cycle: { number: 12, name: null } },
+    ];
+    expect(rowPill(review({ criteriaProgress: open(3, 5) }, all), 'review')).toEqual({
+      kind: 'pill',
+      text: 'Blocked',
+      tone: 'warn',
     });
-    expect(whyText(review, 'mine', ANA.id, NOW)).toBe('claude-dev · 40 min ago');
-    expect(whyText(review, 'everyone', TOMAS.id, NOW)).toBe('waits on Ana');
-    expect(whyText(review, 'agents', TOMAS.id, NOW)).toBe('review by Ana · 40 min ago');
-    expect(whyText(review, 'mine', ANA.id, null)).toBe('claude-dev');
+    expect(rowPill(review({ criteriaProgress: open(3, 5) }, all.slice(0, 2)), 'review')).toEqual({
+      kind: 'pill',
+      text: '3 d overdue',
+      tone: 'warn',
+    });
+    expect(rowPill(review({ criteriaProgress: open(3, 5) }, all.slice(0, 1)), 'review')).toEqual({
+      kind: 'pill',
+      text: '3 of 5 criteria',
+      tone: 'default',
+    });
+    // Every criterion settled: nothing new to say, so blocks shows.
+    expect(rowPill(review({ criteriaProgress: open(4, 4) }, all.slice(0, 1)), 'review')).toEqual({
+      kind: 'pill',
+      text: 'Blocks 2',
+      tone: 'default',
+    });
+    // Cycle, question and unassigned stay in the peek.
+    expect(
+      rowPill(review({}, [{ kind: 'question' }, { kind: 'unassigned' }, all[3] as never]), 'review'),
+    ).toBeNull();
+  });
+
+  it("puts the group's own marker first", () => {
+    const blocker = (key: string) => ({ key, title: key, status: 'todo' as const, assignee: null });
+    const blocked = item({ kind: 'blocked', blockers: [blocker('PAY-120'), blocker('PAY-138'), null] });
+    expect(rowPill(blocked, 'blocked')).toEqual({
+      kind: 'pill',
+      text: 'Waits on PAY-120, PAY-138 +1',
+      tone: 'default',
+    });
+    expect(rowPill(item({ kind: 'blocked', blockers: [null] }), 'blocked')).toMatchObject({
+      text: 'Waits on a removed task',
+    });
+    const late = item(
+      { kind: 'overdue', dueDate: '2026-11-01', daysOverdue: 2 },
+      { task: task({ dueDate: '2026-11-01' }), pills: [{ kind: 'blocks', count: 1 }] },
+    );
+    expect(rowPill(late, 'overdue')).toEqual({ kind: 'due', dueDate: '2026-11-01' });
+    const dated = item({ kind: 'assigned' }, { task: task({ dueDate: '2026-11-14' }) });
+    expect(rowPill(dated, 'assigned')).toEqual({ kind: 'due', dueDate: '2026-11-14' });
+    expect(rowPill(item({ kind: 'assigned' }), 'assigned')).toBeNull();
+  });
+
+  it('leaves the status out where the group says it', () => {
+    expect(showsStatus('review')).toBe(false);
+    expect(showsStatus('reviewOlder')).toBe(false);
+    expect(showsStatus('mergedOpen')).toBe(false);
+    expect(showsStatus('mentions')).toBe(true);
+    expect(showsStatus('waiting')).toBe(true);
+  });
+
+  it('ends a row with its age, and names who it is about on mentions, Everyone and Agents', () => {
+    expect(ageText(review(), 'mine', NOW)).toBe('40 min');
+    expect(ageText(review(), 'everyone', NOW)).toBe('Ana · 40 min');
+    expect(ageText(review(), 'agents', NOW)).toBe('for Ana · 40 min');
+    expect(ageText(review(), 'mine', null)).toBe('');
 
     const mention = item({
       kind: 'mention',
@@ -149,56 +176,16 @@ describe('rows', () => {
       comment: { id: '30000000-0000-4000-8000-000000000001', excerpt: 'Can you look?' },
       at: minutesAgo(26 * 60),
     });
-    expect(whyText(mention, 'mine', ANA.id, NOW)).toBe('Tomás · 1 d ago');
-    expect(whyText(mention, 'agents', TOMAS.id, NOW)).toBe('asks Ana · 1 d ago');
+    expect(ageText(mention, 'mine', NOW)).toBe('Tomás · 1 d');
+    expect(ageText(mention, 'agents', NOW)).toBe('for Ana · 1 d');
 
-    const blocker = (key: string) => ({ key, title: key, status: 'todo' as const, assignee: null });
-    const blocked = item({ kind: 'blocked', blockers: [blocker('PAY-120'), blocker('PAY-138'), null] });
-    expect(whyText(blocked, 'everyone', ANA.id, NOW)).toBe('by PAY-120, PAY-138 +1');
-    expect(whyText(item({ kind: 'blocked', blockers: [null] }), 'mine', ANA.id, NOW)).toBe(
-      'by a removed task',
-    );
-
-    const created = item({ kind: 'overdue', dueDate: '2026-11-01', daysOverdue: 2 }, { relation: 'creator' });
-    expect(whyText(created, 'mine', ANA.id, NOW)).toBe('you created it');
-    const parent = item({ kind: 'assigned' }, { task: task({ subtaskProgress: { done: 2, total: 7 } }) });
-    expect(whyText(parent, 'mine', ANA.id, NOW)).toBe('7 subtasks · 2 done');
-  });
-
-  it('words pills and keeps the due chip out when a pill says it', () => {
-    expect(pillView({ kind: 'blocked' })).toEqual({ text: 'blocked', tone: 'warn' });
-    expect(pillView({ kind: 'overdue', daysOverdue: 3 })).toEqual({ text: '3 d overdue', tone: 'warn' });
-    expect(pillView({ kind: 'due', daysLeft: 2 }).text).toBe('due in 2 d');
-    expect(pillView({ kind: 'due', daysLeft: 0 }).text).toBe('due today');
-    expect(pillView({ kind: 'blocks', count: 2 }).text).toBe('blocks 2');
-    expect(pillView({ kind: 'cycle', cycle: { number: 12, name: null } }).text).toBe('in Cycle 12');
-    expect(pillView({ kind: 'question' })).toEqual({ text: 'asks a question', tone: 'accent' });
-    expect(pillView({ kind: 'unassigned' }).text).toBe('needs owner');
-
-    const dated = task({ dueDate: '2026-11-14' });
-    expect(showsDueChip(item({ kind: 'assigned' }, { task: dated }))).toBe(true);
-    expect(
-      showsDueChip(item({ kind: 'assigned' }, { task: dated, pills: [{ kind: 'overdue', daysOverdue: 1 }] })),
-    ).toBe(false);
-    expect(showsDueChip(item({ kind: 'assigned' }))).toBe(false);
-    const soon = item(
+    // Other rows count from the last update; Everyone names the assignee.
+    const assigned = item(
       { kind: 'assigned' },
-      {
-        task: dated,
-        pills: [
-          { kind: 'due', daysLeft: 0 },
-          { kind: 'blocks', count: 1 },
-        ],
-      },
+      { task: task({ assignee: { ...TOMAS, responsible: null } }) },
     );
-    expect(showsDueChip(soon)).toBe(true);
-    expect(shownPills(soon)).toEqual([{ kind: 'blocks', count: 1 }]);
-  });
-
-  it("leaves out the viewer's own avatar on Mine", () => {
-    const mine = item({ kind: 'assigned' }, { task: task({ assignee: { ...ANA, responsible: null } }) });
-    expect(rowAvatar(mine, 'mine', ANA.id)).toBeNull();
-    expect(rowAvatar(mine, 'everyone', ANA.id)?.name).toBe('Ana Ruiz');
+    expect(ageText(assigned, 'mine', NOW)).toBe('1 h');
+    expect(ageText(assigned, 'everyone', NOW)).toBe('Tomás · 1 h');
   });
 });
 
@@ -225,41 +212,22 @@ describe('M7 groups', () => {
     expect(groupHint({ key: 'checkAgain', items: [] }, 'mine')).toBe('The day you set has come.');
   });
 
-  it('words merged rows: the pill, the request and when', () => {
-    expect(mergedPillText(merged('github', 0))).toBe('Merged with 2 open criteria');
-    expect(mergedPillText(merged('github', 1))).toBe('Merged with 3 open items');
-    expect(whyText(merged('github', 0), 'mine', ANA.id, NOW)).toBe('#482 merged yesterday');
-    expect(whyText(merged('gitlab', 0), 'everyone', ANA.id, NOW)).toBe('!482 merged yesterday');
-    // Before the clock is known the time is left out.
-    expect(whyText(merged('github', 0), 'mine', ANA.id, null)).toBe('#482 merged');
-    const by = item({
-      kind: 'mergedOpen',
-      pullRequest: { provider: 'github', number: 482, title: 'Retry', url: 'https://example.com/pull/482' },
-      mergedBy: 'tomas',
-      openCriteria: 2,
-      openDoneItems: 0,
-      at: minutesAgo(26 * 60),
+  it('gives merged rows their pill and counts from the merge', () => {
+    expect(rowPill(merged('github', 0), 'mergedOpen')).toEqual({
+      kind: 'pill',
+      text: 'Merged with 2 open criteria',
+      tone: 'accent',
     });
-    expect(whyText(by, 'mine', ANA.id, NOW)).toBe('#482 merged yesterday by tomas');
-    expect(mergedPillText(item({ kind: 'assigned' }))).toBe('');
+    expect(rowPill(merged('github', 1), 'mergedOpen')).toMatchObject({ text: 'Merged with 3 open items' });
+    expect(ageText(merged('github', 0), 'mine', NOW)).toBe('1 d');
   });
 
-  it('counts merge days by the calendar', () => {
-    const at = (hours: number) => new Date(NOW - hours * 3_600_000).toISOString();
-    expect(mergedWhen(at(0), NOW)).toBe('today');
-    expect(mergedWhen(at(72), NOW)).toBe('3 days ago');
-  });
-
-  it('gives a check-again row its reason, and words the pills elsewhere', () => {
+  it('gives a check-again row its chip, with the reason for the hover', () => {
     const row = item({ kind: 'checkAgain', on: '2026-11-03', reason: 'Wait for the bank', daysAgo: 0 });
-    expect(whyText(row, 'mine', ANA.id, NOW)).toBe('Wait for the bank');
-    expect(pillView({ kind: 'mergedOpen', openItems: 1 })).toEqual({
-      text: 'merged, 1 open item',
-      tone: 'accent',
-    });
-    expect(pillView({ kind: 'checkAgain', on: '2026-11-03' })).toEqual({
-      text: 'check again',
-      tone: 'accent',
+    expect(rowPill(row, 'checkAgain')).toEqual({
+      kind: 'checkAgain',
+      on: '2026-11-03',
+      reason: 'Wait for the bank',
     });
   });
 });

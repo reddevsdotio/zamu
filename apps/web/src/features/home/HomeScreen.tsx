@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
-import type { Home, HomeGroup, HomeGroupKey, HomeItem, HomeTab } from '@zamu/contracts';
+import type { Home, HomeGroupKey, HomeItem, HomeTab } from '@zamu/contracts';
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { togglePeek, usePeek } from '~/features/peek/store';
 import { useOptionalNewProject } from '~/features/shell/new-project';
@@ -30,8 +30,9 @@ import {
 import { AgentCards } from './AgentCards';
 import { Deadlines } from './Deadlines';
 import { HomeFilterChips, useFilterWanted, useHomeFilterFields } from './filters';
-import { agentsLine, greeting, groupHint, groupTitle, longDate, needYouText } from './format';
-import { GroupHeader, HomeRow } from './HomeRow';
+import { groupHint, groupTitle } from './format';
+import { GroupHeader, HomeRow, MoreLine, OlderLine } from './HomeRow';
+import { useOpenGroups } from './open-groups';
 import { homeQuery } from './queries';
 import {
   type HomeFilter,
@@ -43,11 +44,16 @@ import {
   homeTabOf,
 } from './search';
 
-// Home (/, frames 099–106): what needs the viewer, grouped by why, across every project. Tabs Mine
-// (default), Everyone and Agents with their counts; the deadlines strip on Mine and Everyone; groups
-// of Home rows, each task once; agent cards and "Waiting on a person" on Agents; "All clear" when
-// nothing waits; the first steps (a project, an agent) while the workspace has no projects. Tab and
-// filter live in the URL (?tab=everyone&project=PAY&label=backend).
+// Home (/, frames 099–106, simplified in .agent/design/home-calm): what needs the viewer, grouped by
+// why, across every project. One header line: Home, the tabs Mine (default), Everyone and Agents
+// with their counts, Filter, Search and New task. The deadlines strip on Mine and Everyone; groups of
+// Home rows, each task once. Only the first group with rows starts open, and each shows five rows
+// before "Show N more"; the person's opened and collapsed groups are remembered (open-groups.ts).
+// Reviews older than a week (the reviewOlder group) sit behind "Older than a week" at the end of
+// Needs review. Agent cards and "Waiting on a person" on Agents; "All clear" when nothing waits; the
+// first steps (a project, an agent) while the workspace has no projects. Tab and filter live in the
+// URL (?tab=everyone&project=PAY&label=backend); a page search opens every group and shows every
+// match.
 //
 // Keys (shortcuts.md "Lists and boards", "A selected or open task"): J / K and ↓ / ↑ move the focus,
 // X selects, Shift+↓ / ↑ extend, ⌘A selects all, Space peeks, Enter opens the task view, and S, P, A,
@@ -65,8 +71,20 @@ const TABS: readonly { id: HomeTab; label: string }[] = [
 
 const VIEW_NAME = 'Home';
 
+/** Rows a group shows before "Show N more". */
+export const HOME_ROWS_SHOWN = 5;
+
 /** The task last opened from Home: focused again when the person comes back (Esc in the task view). */
 let returnFocus: string | null = null;
+
+/** Groups opened past five rows, per workspace and tab: kept while the person visits a task. */
+const shownAll = new Map<string, ReadonlySet<string>>();
+
+/** Test helper. */
+export function resetHomeShownAllForTests() {
+  shownAll.clear();
+  returnFocus = null;
+}
 
 function matchesText(item: HomeItem, text: string): boolean {
   const needle = text.trim().toLowerCase();
@@ -74,9 +92,25 @@ function matchesText(item: HomeItem, text: string): boolean {
   return item.task.key.toLowerCase().includes(needle) || item.task.title.toLowerCase().includes(needle);
 }
 
-interface GroupView {
-  group: HomeGroup;
+/** One header on the page: a group, or Needs review with its older reviews. */
+interface SectionView {
+  /** The header's group: review for Needs review even when only older reviews wait. */
+  key: HomeGroupKey;
+  /** The group the main rows come from (reviewOlder when no recent review waits). */
+  rowGroup: HomeGroupKey;
+  /** Every task of the section, both parts. */
+  total: number;
+  /** The main rows that match the page search, and the main group's uncapped total. */
   items: HomeItem[];
+  itemsTotal: number;
+  /** Needs review's "Older than a week" part, when older reviews wait. */
+  older: { items: HomeItem[]; total: number } | null;
+}
+
+/** The rows a section part shows, and how many "Show N more" opens. */
+function partRows(items: HomeItem[], all: boolean) {
+  const rows = all ? items : items.slice(0, HOME_ROWS_SHOWN);
+  return { rows, hidden: items.length - Math.min(items.length, HOME_ROWS_SHOWN) };
 }
 
 export function HomeScreen({ search }: HomeScreenProps) {
@@ -96,8 +130,6 @@ export function HomeScreen({ search }: HomeScreenProps) {
   const query = useQuery(homeQuery(api, input));
   const data: Home | undefined = query.data?.tab === tab ? query.data : undefined;
   const me = useQuery(meQuery(api)).data;
-  const viewerId = me?.user.id;
-  const firstName = me?.user.name.trim().split(/\s+/)[0] ?? '';
   const workspaceName = me?.workspace.name ?? 'the workspace';
   const workspace = useWorkspaceSlug();
   const now = useNow();
@@ -124,12 +156,16 @@ export function HomeScreen({ search }: HomeScreenProps) {
 
   // ---- Rows -----------------------------------------------------------------------------------------
   const [text, setText] = useState('');
-  const [collapsed, setCollapsed] = useState<ReadonlySet<HomeGroupKey>>(() => new Set());
+  const searching = text.trim() !== '';
+  const [overrides, setOpen] = useOpenGroups(tab);
+  const shownKey = `${workspaceId}:${tab}`;
+  const [shown, setShown] = useState<ReadonlySet<string>>(() => shownAll.get(shownKey) ?? new Set());
   const [showAssigned, setShowAssigned] = useState(false);
   const [lastTab, setLastTab] = useState(tab);
   if (lastTab !== tab) {
     setLastTab(tab);
     setShowAssigned(false);
+    setShown(shownAll.get(shownKey) ?? new Set());
   }
 
   const assigned = data?.groups.find((group) => group.key === 'assigned');
@@ -142,21 +178,70 @@ export function HomeScreen({ search }: HomeScreenProps) {
         ? data.groups.every((group) => group.total === 0)
         : false);
 
-  const groups = useMemo<GroupView[]>(() => {
+  const sections = useMemo<SectionView[]>(() => {
     if (!data || isClear) return [];
-    return data.groups
-      .filter((group) => group.total > 0)
-      .map((group) => ({ group, items: group.items.filter((item) => matchesText(item, text)) }))
-      .filter((view) => !text.trim() || view.items.length > 0);
-  }, [data, isClear, text]);
+    const byKey = new Map(data.groups.map((group) => [group.key, group]));
+    const views: SectionView[] = [];
+    for (const group of data.groups) {
+      if (group.key === 'reviewOlder') continue;
+      let main = group;
+      let older = group.key === 'review' ? byKey.get('reviewOlder') : undefined;
+      // With no recent review, the older ones show as Needs review's own rows.
+      if (older && main.total === 0) {
+        main = older;
+        older = undefined;
+      }
+      const total = main.total + (older?.total ?? 0);
+      if (total === 0) continue;
+      const items = main.items.filter((item) => matchesText(item, text));
+      const olderItems = older?.items.filter((item) => matchesText(item, text)) ?? [];
+      if (searching && items.length + olderItems.length === 0) continue;
+      views.push({
+        key: group.key,
+        rowGroup: main.key,
+        total,
+        items,
+        itemsTotal: main.total,
+        older: older && older.total > 0 ? { items: olderItems, total: older.total } : null,
+      });
+    }
+    return views;
+  }, [data, isClear, text, searching]);
 
+  // The first group with rows starts open; the person's choices win after that.
+  const firstKey = sections[0]?.key;
+  const isOpen = useCallback(
+    (key: HomeGroupKey) =>
+      searching || (showAssigned && key === 'assigned') || (overrides[key] ?? key === firstKey),
+    [searching, showAssigned, overrides, firstKey],
+  );
+  const olderOpen = searching || (overrides.reviewOlder ?? false);
+  const showsAll = useCallback((part: string) => searching || shown.has(part), [searching, shown]);
+  const toggleShown = (part: string) => {
+    const next = new Set(shown);
+    if (next.has(part)) next.delete(part);
+    else next.add(part);
+    shownAll.set(shownKey, next);
+    setShown(next);
+  };
+
+  // The rows on screen, in order: J / K, ⌘A and the task view's list walk these.
   const items = useMemo(
-    () => groups.filter((view) => !collapsed.has(view.group.key)).flatMap((view) => view.items),
-    [groups, collapsed],
+    () =>
+      sections.flatMap((view) => {
+        if (!isOpen(view.key)) return [];
+        const main = partRows(view.items, showsAll(view.key)).rows;
+        const older = view.older && olderOpen ? partRows(view.older.items, showsAll('reviewOlder')).rows : [];
+        return [...main, ...older];
+      }),
+    [sections, isOpen, showsAll, olderOpen],
   );
   const keys = useMemo(() => items.map((item) => item.task.key), [items]);
   const itemByKey = useMemo(() => new Map(items.map((item) => [item.task.key, item])), [items]);
-  const allItems = useMemo(() => groups.flatMap((view) => view.items), [groups]);
+  const allItems = useMemo(
+    () => sections.flatMap((view) => [...view.items, ...(view.older?.items ?? [])]),
+    [sections],
+  );
 
   // ---- Focus and selection -------------------------------------------------------------------------
   const listRef = useRef<HTMLDivElement>(null);
@@ -212,15 +297,21 @@ export function HomeScreen({ search }: HomeScreenProps) {
   const focusedKey =
     selection.focusedKey && itemByKey.has(selection.focusedKey) ? selection.focusedKey : null;
   useHotkeys({
-    Space: focusedKey
-      ? () =>
-          togglePeek({
-            key: focusedKey,
-            keys,
-            from: VIEW_NAME,
-            onMove: (key) => selection.focus(key),
-          })
-      : null,
+    Space: {
+      enabled: focusedKey != null,
+      preventDefault: false,
+      handler: (event) => {
+        // A focused button (a group header, "Show N more", "Older than a week") keeps its own Space.
+        if (!focusedKey || (event.target instanceof Element && event.target.closest('button'))) return;
+        event.preventDefault();
+        togglePeek({
+          key: focusedKey,
+          keys,
+          from: VIEW_NAME,
+          onMove: (key) => selection.focus(key),
+        });
+      },
+    },
     Enter: {
       enabled: focusedKey != null && !peekHere,
       preventDefault: false,
@@ -242,40 +333,13 @@ export function HomeScreen({ search }: HomeScreenProps) {
     openTask(key);
   };
 
-  const toggleGroup = (key: HomeGroupKey) =>
-    setCollapsed((previous) => {
-      const next = new Set(previous);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  const toggleGroup = (key: HomeGroupKey) => setOpen(key, !isOpen(key));
 
   // ---- Header ---------------------------------------------------------------------------------------
   const [filterWanted, wantFilter] = useFilterWanted();
   const fields = useHomeFilterFields(filter, allItems, filterWanted);
   const searchRef = usePageSearchRef();
   const counts = query.data?.counts;
-
-  const title =
-    tab === 'everyone'
-      ? 'Everyone'
-      : tab === 'agents'
-        ? 'Agents'
-        : now == null
-          ? ' '
-          : greeting(firstName, now);
-  const subtitle =
-    tab === 'everyone'
-      ? `What needs attention across ${workspaceName}`
-      : tab === 'agents'
-        ? data
-          ? agentsLine(data.agents)
-          : ''
-        : now == null
-          ? ''
-          : data && data.counts.mine > 0
-            ? `${longDate(now)} · ${needYouText(data.counts.mine)}`
-            : longDate(now);
 
   const loadError = data === undefined && query.isError ? describeError(query.error) : null;
   const isLoading = data === undefined && !loadError;
@@ -291,7 +355,7 @@ export function HomeScreen({ search }: HomeScreenProps) {
           data-view-header
           className="relative z-3 flex h-13 shrink-0 items-center gap-2 border-b border-line-soft pr-3.5 pl-4.5"
         >
-          <span className="mr-3.5 font-serif text-xl font-medium">Home</span>
+          <h1 className="m-0 mr-3.5 font-serif text-xl font-medium">Home</h1>
           <TabList aria-label="Home">
             {TABS.map((item) => (
               <Tab key={item.id} id={item.id} count={counts ? counts[item.id] || undefined : undefined}>
@@ -336,10 +400,6 @@ export function HomeScreen({ search }: HomeScreenProps) {
         </header>
         <HomeFilterChips fields={fields} filter={filter} onChange={setFilter} />
         <TabPanel id={tab} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <div className="flex items-baseline gap-3.5 px-4.5 pt-5.5 pb-1">
-            <h1 className="m-0 font-serif text-2xl font-medium">{title}</h1>
-            <span className="text-sm text-fg-3">{subtitle}</span>
-          </div>
           {tab !== 'agents' && data ? <Deadlines deadlines={data.deadlines} /> : null}
           {loadError ? (
             <div className="px-4.5 pt-4">
@@ -383,7 +443,7 @@ export function HomeScreen({ search }: HomeScreenProps) {
           ) : (
             <div ref={listRef} className="flex flex-col pb-6">
               {tab === 'agents' && data ? <AgentCards agents={data.agents} now={now} /> : null}
-              {tab === 'agents' && data && data.agents.length === 0 && groups.length === 0 ? (
+              {tab === 'agents' && data && data.agents.length === 0 && sections.length === 0 ? (
                 <EmptyState
                   align="center"
                   title="No agents yet"
@@ -400,60 +460,104 @@ export function HomeScreen({ search }: HomeScreenProps) {
                   }
                 />
               ) : null}
-              {groups.map((view) => {
-                const expanded = !collapsed.has(view.group.key);
-                const headerId = `home-group-${view.group.key}`;
+              {sections.map((view) => {
+                const open = isOpen(view.key);
+                const headerId = `home-group-${view.key}`;
+                const renderRows = (list: HomeItem[], group: HomeGroupKey) =>
+                  list.map((item) => {
+                    const key = item.task.key;
+                    const focused = key === focusedKey;
+                    return (
+                      <li key={key}>
+                        <HomeRow
+                          item={item}
+                          tab={tab}
+                          group={group}
+                          now={now}
+                          focused={focused}
+                          selected={selection.isSelected(key)}
+                          rowRef={
+                            focused
+                              ? (node) => {
+                                  anchorRef.current = node;
+                                }
+                              : undefined
+                          }
+                          onFocus={() => selection.focus(key)}
+                          onClick={onRowClick(key)}
+                        />
+                      </li>
+                    );
+                  });
+                const main = partRows(view.items, showsAll(view.key));
+                const older = view.older ? partRows(view.older.items, showsAll('reviewOlder')) : null;
                 return (
-                  <section key={view.group.key} aria-labelledby={headerId}>
+                  <section key={view.key} aria-labelledby={headerId}>
                     <GroupHeader
                       id={headerId}
-                      title={groupTitle(view.group.key, tab)}
-                      count={text.trim() ? view.items.length : view.group.total}
-                      hint={groupHint(view.group, tab)}
-                      expanded={expanded}
-                      onToggle={() => toggleGroup(view.group.key)}
+                      title={groupTitle(view.key, tab)}
+                      count={searching ? view.items.length + (view.older?.items.length ?? 0) : view.total}
+                      hint={groupHint(
+                        { key: view.key, items: [...view.items, ...(view.older?.items ?? [])] },
+                        tab,
+                      )}
+                      expanded={open}
+                      onToggle={() => toggleGroup(view.key)}
                     />
-                    {expanded ? (
-                      <ul aria-labelledby={headerId} className="m-0 list-none p-0">
-                        {view.items.map((item) => {
-                          const key = item.task.key;
-                          const focused = key === focusedKey;
-                          return (
-                            <li key={key}>
-                              <HomeRow
-                                item={item}
-                                tab={tab}
-                                group={view.group.key}
-                                viewerId={viewerId}
-                                now={now}
-                                focused={focused}
-                                selected={selection.isSelected(key)}
-                                showPriority={tab !== 'agents'}
-                                rowRef={
-                                  focused
-                                    ? (node) => {
-                                        anchorRef.current = node;
-                                      }
-                                    : undefined
-                                }
-                                onFocus={() => selection.focus(key)}
-                                onClick={onRowClick(key)}
-                              />
-                            </li>
-                          );
-                        })}
-                        {!text.trim() && view.group.total > view.items.length ? (
-                          <li className="flex h-9 items-center pl-4 text-sm text-fg-3">
-                            Showing {view.items.length} of {view.group.total}. Filter by project or label to
-                            see the rest.
-                          </li>
+                    {open ? (
+                      <>
+                        <ul aria-labelledby={headerId} className="m-0 list-none p-0">
+                          {renderRows(main.rows, view.rowGroup)}
+                        </ul>
+                        <Rest
+                          shown={main.rows.length}
+                          loaded={view.items.length}
+                          total={view.itemsTotal}
+                          searching={searching}
+                        />
+                        {main.hidden > 0 && !searching ? (
+                          <MoreLine
+                            hidden={main.hidden}
+                            expanded={showsAll(view.key)}
+                            onToggle={() => toggleShown(view.key)}
+                          />
                         ) : null}
-                      </ul>
+                        {view.older && older ? (
+                          <>
+                            <OlderLine
+                              id={`${headerId}-older`}
+                              count={searching ? view.older.items.length : view.older.total}
+                              expanded={olderOpen}
+                              onToggle={() => setOpen('reviewOlder', !olderOpen)}
+                            />
+                            {olderOpen ? (
+                              <>
+                                <ul aria-labelledby={`${headerId}-older`} className="m-0 list-none p-0">
+                                  {renderRows(older.rows, 'reviewOlder')}
+                                </ul>
+                                <Rest
+                                  shown={older.rows.length}
+                                  loaded={view.older.items.length}
+                                  total={view.older.total}
+                                  searching={searching}
+                                />
+                                {older.hidden > 0 && !searching ? (
+                                  <MoreLine
+                                    hidden={older.hidden}
+                                    expanded={showsAll('reviewOlder')}
+                                    onToggle={() => toggleShown('reviewOlder')}
+                                  />
+                                ) : null}
+                              </>
+                            ) : null}
+                          </>
+                        ) : null}
+                      </>
                     ) : null}
                   </section>
                 );
               })}
-              {data && groups.length === 0 && (filtered || text.trim()) ? (
+              {data && sections.length === 0 && (filtered || searching) ? (
                 <EmptyState
                   align="center"
                   title="Nothing matches"
@@ -482,6 +586,29 @@ export function HomeScreen({ search }: HomeScreenProps) {
       {/* Outside Tabs: React Aria collections inside <Tabs> confuse the pickers' menus. */}
       {fieldKeys.pickers}
     </>
+  );
+}
+
+/**
+ * Past the server's 50 rows: "Showing 50 of 80. Filter by project or label to see the rest." Shows
+ * once every loaded row of the part is on screen.
+ */
+function Rest({
+  shown,
+  loaded,
+  total,
+  searching,
+}: {
+  shown: number;
+  loaded: number;
+  total: number;
+  searching: boolean;
+}) {
+  if (searching || shown < loaded || total <= loaded) return null;
+  return (
+    <p className="m-0 flex h-9 items-center pl-8.5 text-sm text-fg-3">
+      Showing {loaded} of {total}. Filter by project or label to see the rest.
+    </p>
   );
 }
 

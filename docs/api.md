@@ -663,11 +663,14 @@ It returns four fields:
 
 Each tab has its own groups:
 
-| Tab      | Groups, in order                                                                      |
-| -------- | ------------------------------------------------------------------------------------- |
-| Mine     | `review`, `mergedOpen`, `checkAgain`, `mentions`, `blocked`, `overdue` and `assigned` |
-| Everyone | `review`, `mergedOpen`, `blocked`, `overdue` and `dueThisWeek`                        |
-| Agents   | `waiting`                                                                             |
+| Tab      | Groups, in order                                                                                     |
+| -------- | ---------------------------------------------------------------------------------------------------- |
+| Mine     | `review`, `reviewOlder`, `mergedOpen`, `checkAgain`, `mentions`, `blocked`, `overdue` and `assigned` |
+| Everyone | `review`, `reviewOlder`, `mergedOpen`, `blocked`, `overdue` and `dueThisWeek`                        |
+| Agents   | `waiting`                                                                                            |
+- `review` holds tasks that moved to In review within the last 7 days, newest first, and `reviewOlder` the
+  rest, oldest first. The time is the task's last move to In review, or its last update when no history records one.
+  `GET /home/counts` adds both into `review`.
 - `mergedOpen` holds Done tasks a merge closed with items open.
 - `checkAgain` holds your open tasks whose check-again day has come.
 - Each group has `total` and up to 50 `items`: `{ task, reason, relation, pills }`.

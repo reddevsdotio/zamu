@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Home · Simplified</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<meta name="design_doc_mode" content="canvas" />
+<link rel="stylesheet" href="../r2/margin.css" />
+<link rel="stylesheet" href="../m9/m9.css" />
+<style>
+body{margin:0;background:#ecebe7;font-family:system-ui,sans-serif}
+a{color:#1a1a1a}a:hover{color:#2a78d6}
+.cv-hd{padding:48px 56px 8px}
+.cv-t{font:600 26px/1.2 system-ui,sans-serif;color:#1a1a1a}
+.cv-d{margin-top:10px;max-width:1040px;font:14px/1.55 system-ui,sans-serif;color:rgba(0,0,0,.62)}
+.cv-sec{padding:36px 56px 28px;border-bottom:1px solid rgba(0,0,0,.08)}
+.cv-sh{display:flex;align-items:baseline;gap:12px;margin:0 0 18px}
+.cv-n{font:600 12px ui-monospace,Menlo,monospace;padding:4px 8px;background:#1a1a1a;color:#fff;border-radius:4px}
+.cv-st{font:600 20px/1.2 system-ui,sans-serif;color:#1a1a1a}
+.cv-sd{font:14px/1.4 system-ui,sans-serif;color:rgba(0,0,0,.6);max-width:1100px}
+.cv-rows{display:flex;flex-direction:column;gap:28px}
+.cv-row{display:flex;gap:28px;align-items:flex-start}
+.fr{display:flex;flex-direction:column;gap:8px;flex:none}
+.fcap{font:500 12px system-ui,sans-serif;color:rgba(0,0,0,.6)}
+.cvf{background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.06);overflow:hidden}
+.w1440{width:1440px;height:900px}.w1280{width:1280px;height:820px}
+</style>
+</helmet>
+<div class="cv-hd" data-screen-label="Home, simplified intro">
+<div class="cv-t">Home · Simplified</div>
+<div class="cv-d">Home with fewer rows and fewer cells. Groups show five rows, then “Show N more”; only the first group starts open. Rows keep the key, the title, one pill and the age. Reviews older than a week wait behind one line. The greeting line goes, so the view header is the only header. Built on the Margin kit and the M9 sidebar; no token was added. Light row above dark row in each section. Notes, keys and open questions are at the bottom.</div>
+</div>
+<sc-for list="{{ sections }}" as="sec" hint-placeholder-count="2">
+<section class="cv-sec" id="{{ sec.id }}">
+<div class="cv-sh"><span class="cv-n">{{ sec.n }}</span><span class="cv-st">{{ sec.title }}</span><span class="cv-sd">{{ sec.sub }}</span></div>
+<div class="cv-rows">
+<sc-for list="{{ themes }}" as="th" hint-placeholder-count="2">
+<div class="cv-row">
+<sc-for list="{{ sec.frames }}" as="f" hint-placeholder-count="2">
+<div class="fr">
+<span class="fcap">{{ f.cap }} · {{ th.id }}</span>
+<div class="{{ f.box }}"><dc-import name="HomeC" theme="{{ th.id }}" state="{{ f.state }}" hint-size="{{ f.hint }}"></dc-import></div>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-for>
+
+<section class="cv-sec" id="home-notes">
+<div class="cv-sh"><span class="cv-n">N</span><span class="cv-st">Notes, keys and open questions</span></div>
+<div class="nb">
+<div>
+<h3>Calls made in the design</h3>
+<ul>
+<li><b>Five rows, then “Show N more”.</b> The line opens the rest of the group in place and then reads “Show fewer”. The server still sends up to 50 per group; past that, the existing “Filter by project or label to see the rest” line stays.</li>
+<li><b>Only the first group with rows starts open.</b> The browser remembers what the person opens or collapses, per workspace and tab. A collapsed group is one line: title, count, hint.</li>
+<li><b>One pill per row</b>, in this order: the group’s own marker (merged, check again, due, “Waits on PAY-120” in Blocked), then Blocked, Overdue, open criteria (“3 of 5 criteria”; “4 of 4” goes), Blocks N. Urgent, cycle, unassigned and question show only in the peek and the task view.</li>
+<li><b>No project tile or name on the row.</b> The key’s prefix names the project; the name shows on hover. No priority bars. The status glyph shows only in groups that mix statuses (Mentions, Blocked, Overdue, Assigned, Check again, Agents).</li>
+<li><b>The age</b> is the last column: time since the move to In review on review rows, otherwise the last update. Mentions keep the author (“Tomás · 2 h”), Everyone names who a row waits on (“Ana · 21 h”), and Agents names the person (“for Ana · 3 h”).</li>
+<li><b>Older than a week</b> closes Needs review on Mine and Everyone. Opened, it lists the old reviews oldest first, five at a time. With no recent review, the old ones show without the line.</li>
+<li><b>The greeting line goes.</b> The view header already says Home and the tab counts say how much waits. The date and “39 things need you” go with it.</li>
+<li><b>The rows keep their J / K focus, selection and peek.</b> Only the “Show more” and “Older” lines are new, and they are buttons.</li>
+</ul>
+</div>
+<div>
+<h3>Keys</h3>
+<table>
+<tr><th>Key</th><th>Action</th><th>Change</th></tr>
+<tr><td>J K ↓ ↑</td><td>Move over task rows</td><td>Skip the “Show more” and “Older” lines, as they skip group headers</td></tr>
+<tr><td>Tab</td><td>Reach a “Show more” or “Older” line</td><td>New stop, after the group’s rows</td></tr>
+<tr><td>Enter / Space</td><td>Open that line</td><td>On a row, unchanged: open and peek</td></tr>
+<tr><td>X, ⌘A, S, P, A, I, L</td><td>Select and act on rows</td><td>⌘A selects the rows shown, not the hidden ones</td></tr>
+</table>
+<h3 style="margin-top:16px">Open questions for the product owner</h3>
+<ul>
+<li>Should the sidebar’s Home count drop the reviews older than a week, so the pill shows only what is fresh? The design keeps 39.</li>
+<li>Five rows per group: right number, or three?</li>
+</ul>
+</div>
+</div>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{}'>
+class Component extends DCLogic {
+  renderVals() {
+    const F = (state, cap) => {
+      const wide = state === 'before' || state === 'after';
+      return { state, cap, box: 'cvf ' + (wide ? 'w1280' : 'w1440'), hint: wide ? '1280px,820px' : '1440px,900px' };
+    };
+    const sections = [
+      { id: 'home-1', n: '1', title: 'Mine, first visit', sub: 'Needs review open with five recent rows, “Show 3 more” and “Older than a week · 19”. Every other group collapsed to one line.', frames: [F('first', 'Mine')] },
+      { id: 'home-2', n: '2', title: 'Needs review opened all the way', sub: 'All eight recent reviews and “Show fewer”, then the older line opened: oldest first, five rows and “Show 14 more”.', frames: [F('reviewall', 'Needs review, all')] },
+      { id: 'home-3', n: '3', title: 'Other groups open', sub: 'Needs review collapsed by the person; Mentions and Blocked open. These rows keep their status glyph; mentions keep the author; Blocked names the blocker.', frames: [F('second', 'Mentions and Blocked')] },
+      { id: 'home-4', n: '4', title: 'Focus and hover', sub: 'J / K focus on HBR-186 with the pointer over “Show 3 more”; then the same line with keyboard focus after Tab.', frames: [F('focus', 'Row focus, line hovered'), F('tabfocus', 'Line focused')] },
+      { id: 'home-5', n: '5', title: 'Everyone', sub: 'Same rules. Rows name who they wait on. Needs review open, the rest collapsed.', frames: [F('everyone', 'Everyone')] },
+      { id: 'home-6', n: '6', title: 'Agents', sub: 'Agent cards as before, then “Waiting on a person” capped at five.', frames: [F('agents', 'Agents')] },
+      { id: 'home-7', n: '7', title: 'Before and after', sub: 'Today’s Mine and the new Mine at 1280 × 820 with the same data.', frames: [F('before', 'Before'), F('after', 'After')] }
+    ];
+    return { sections, themes: [{ id: 'light' }, { id: 'dark' }] };
+  }
+}
+</script>
+</body>
+</html>

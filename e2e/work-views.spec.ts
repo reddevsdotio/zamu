@@ -5,7 +5,17 @@
 // the admin from the M1 flow, or sets the server up itself when it runs alone.
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { createCli, parseJson } from './cli';
-import { addAgent, admin, api, collectPageErrors, homeURL, settle, signInAsAdmin, w } from './session';
+import {
+  addAgent,
+  admin,
+  api,
+  collectPageErrors,
+  homeURL,
+  openHomeGroup,
+  settle,
+  signInAsAdmin,
+  w,
+} from './session';
 import { baseURL } from './stack';
 
 const checkout = { name: 'Checkout', key: 'CHK' };
@@ -270,7 +280,10 @@ test('cycle: create one starting today, end it early, unfinished tasks roll over
   await dialog.getByRole('button', { name: /^Starts/ }).click();
   const picker = page.getByRole('dialog', { name: 'Pick starts' });
   const day = picker.getByRole('button', { name: new RegExp(`${todayLong()}$`) });
-  if (!(await day.isVisible())) await picker.getByRole('button', { name: 'Previous month' }).click();
+  // Today may only show as a disabled day of the previous month at the start of the next month's grid.
+  if (!(await day.isVisible()) || (await day.isDisabled())) {
+    await picker.getByRole('button', { name: 'Previous month' }).click();
+  }
   await day.click();
   await expect(dialog.getByRole('button', { name: /^Starts/ })).toBeVisible();
   await dialog.getByRole('button', { name: /^Create/ }).click();
@@ -458,8 +471,9 @@ test('Home lists your tasks from both projects and opens them in the task view',
   // Each task shows once, in its first group: CHK-1 under Mentions (the agent's reply), WEB-1 under
   // Assigned to you.
   const minePanel = page.getByRole('tabpanel', { name: /^Mine/ });
+  await openHomeGroup(page, 'Mentions');
   await expect(minePanel.locator('a[data-task-key="CHK-1"]')).toHaveCount(1);
-  const assigned = page.getByRole('region', { name: /^Assigned to you \d+/ });
+  const assigned = await openHomeGroup(page, 'Assigned to you');
   await expect(assigned.locator('a[data-task-key="WEB-1"]')).toBeVisible();
   await expect(page.locator('a[data-task-key="WEB-2"]')).toHaveCount(0);
 

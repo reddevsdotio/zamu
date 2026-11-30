@@ -158,8 +158,17 @@ describe('Home', () => {
 
   it('lists the groups of each tab in order', () => {
     expect(HOME_GROUPS_BY_TAB).toEqual({
-      mine: ['review', 'mergedOpen', 'checkAgain', 'mentions', 'blocked', 'overdue', 'assigned'],
-      everyone: ['review', 'mergedOpen', 'blocked', 'overdue', 'dueThisWeek'],
+      mine: [
+        'review',
+        'reviewOlder',
+        'mergedOpen',
+        'checkAgain',
+        'mentions',
+        'blocked',
+        'overdue',
+        'assigned',
+      ],
+      everyone: ['review', 'reviewOlder', 'mergedOpen', 'blocked', 'overdue', 'dueThisWeek'],
       agents: ['waiting'],
     });
   });
