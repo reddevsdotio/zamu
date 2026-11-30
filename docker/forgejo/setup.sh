@@ -16,7 +16,15 @@ compose=(docker compose -p "$FORGEJO_PROJECT" -f "$here/compose.yml")
 user=zamu-admin
 password="zamu-$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')"
 
-"${compose[@]}" up -d --wait --quiet-pull >&2
+# The registry (codeberg.org) sometimes times out on the first handshake: pull with a few retries
+# before starting, so one slow answer doesn't fail the specs that need Forgejo.
+for attempt in 1 2 3 4; do
+  if "${compose[@]}" pull --quiet >&2; then break; fi
+  if [ "$attempt" -eq 4 ]; then exit 1; fi
+  echo "forgejo pull failed (attempt $attempt), retrying in $((attempt * 10)) s" >&2
+  sleep $((attempt * 10))
+done
+"${compose[@]}" up -d --wait >&2
 
 forgejo() {
   "${compose[@]}" exec -T -u git forgejo forgejo "$@"
