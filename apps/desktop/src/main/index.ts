@@ -22,16 +22,17 @@ import { APP_PAGES, type AppSettings, type OfflineState } from '../shared/app-ap
 import { DESKTOP_CHANNELS } from '../shared/channels';
 import { APP_SCHEME, handleAppProtocol, RENDERER_DIR } from './app-protocol';
 import { integrateAppImage } from './appimage';
+import { type AutostartOutcome, flatpakCommand, requestAutostart } from './background-portal';
 import { type IpcHandlers, registerIpc } from './ipc';
 import { findLinkInArgv, LinkRouter } from './links';
-import { HIDDEN_ARG, launchedAtLogin, setLinuxAutostart } from './login-items';
+import { HIDDEN_ARG, launchedAtLogin, linuxPackaging, setLinuxAutostart } from './login-items';
 import { writeMarker } from './marker';
 import { appMenuTemplate } from './menu';
 import { Notifier, notificationPath } from './notify';
 import { createInboxClient, InboxPoller, markRead, type PollTarget, type SessionFetch } from './poller';
 import { checkServer } from './server-check';
 import { partitionFor, type SavedServer, ServerStore } from './servers';
-import { SettingsStore } from './settings';
+import { type SettingsPatch, SettingsStore } from './settings';
 import { applyBadge, TrayController, trayIconDir } from './tray';
 import { Updater, updateSupport } from './updates';
 import { MainWindow } from './window';
@@ -394,26 +395,49 @@ function start(): void {
   }
 
   // --- Settings ----------------------------------------------------------------------------------
-  const applyLoginItem = async (enabled: boolean) => {
-    if (!app.isPackaged) return;
-    if (platform === 'linux') {
-      await setLinuxAutostart(enabled, { env: process.env, homeDir: homedir(), execPath: process.execPath });
-    } else {
-      app.setLoginItemSettings({
-        openAtLogin: enabled,
-        ...(platform === 'win' ? { args: [HIDDEN_ARG] } : {}),
-      });
+  // Inside Flatpak the Background portal answers, and the desktop may ask the person first; `refused` is
+  // its no. Elsewhere the OS call either works or throws.
+  const flatpak = platform === 'linux' && linuxPackaging(process.env) === 'flatpak';
+  const applyLoginItem = async (enabled: boolean): Promise<AutostartOutcome> => {
+    if (!app.isPackaged) return 'granted';
+    try {
+      if (flatpak) {
+        const command = await flatpakCommand();
+        return await requestAutostart({ enabled, env: process.env, uid: process.getuid?.() ?? 0, command });
+      }
+      if (platform === 'linux') {
+        await setLinuxAutostart(enabled, {
+          env: process.env,
+          homeDir: homedir(),
+          execPath: process.execPath,
+        });
+      } else {
+        app.setLoginItemSettings({
+          openAtLogin: enabled,
+          ...(platform === 'win' ? { args: [HIDDEN_ARG] } : {}),
+        });
+      }
+      return 'granted';
+    } catch (error) {
+      console.error('Open at login failed:', error instanceof Error ? error.message : error);
+      return 'failed';
     }
+  };
+
+  /** A change from the settings page. Open at login is saved only once the OS took it. */
+  const changeSettings = async (patch: SettingsPatch): Promise<AppSettings> => {
+    const previous = settings.get();
+    if (patch.openAtLogin !== undefined && patch.openAtLogin !== previous.openAtLogin) {
+      if ((await applyLoginItem(patch.openAtLogin)) !== 'granted') {
+        patch = { ...patch, openAtLogin: previous.openAtLogin };
+      }
+    }
+    return settings.set(patch);
   };
 
   settings.onChange((next: AppSettings, previous: AppSettings) => {
     if (next.theme !== previous.theme) nativeTheme.themeSource = next.theme;
     if (next.notifications !== previous.notifications) poller.setEnabled(next.notifications);
-    if (next.openAtLogin !== previous.openAtLogin) {
-      applyLoginItem(next.openAtLogin).catch((error: unknown) =>
-        console.error('Open at login failed:', error instanceof Error ? error.message : error),
-      );
-    }
     refreshTray();
   });
 
@@ -446,7 +470,7 @@ function start(): void {
     removeServer,
     activate: (id) => activate(id),
     getSettings: () => settings.get(),
-    setSettings: (patch) => settings.set(patch),
+    setSettings: changeSettings,
     updateStatus: () => updater.status(),
     checkForUpdates: () => updater.check(),
     restartToUpdate: () => {
@@ -505,5 +529,14 @@ function start(): void {
   if (platform === 'linux' && app.isPackaged) {
     void integrateAppImage({ env: process.env, homeDir: homedir(), resourcesPath: process.resourcesPath });
   }
-  applyLoginItem(settings.get().openAtLogin).catch(() => undefined);
+  // Each launch states the setting again, so a moved AppImage or a reinstall keeps it. Inside Flatpak only
+  // an "on" is repeated: asking the portal for "off" could make the desktop ask about background use. When
+  // the desktop says no (permission taken back in its settings), the switch goes back off; a bus that
+  // isn't up yet at login leaves it alone.
+  const { openAtLogin } = settings.get();
+  if (openAtLogin || !flatpak) {
+    void applyLoginItem(openAtLogin).then((outcome) => {
+      if (outcome === 'refused' && openAtLogin) settings.set({ openAtLogin: false });
+    });
+  }
 }

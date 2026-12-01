@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DesktopMarkerFile } from '@zamu/contracts/cli';
+import { DESKTOP_APP_ID, DesktopMarkerFile } from '@zamu/contracts/cli';
 import { describe, expect, it } from 'vitest';
 import { markerContents, markerPath, writeMarker } from './marker';
 
@@ -16,23 +16,11 @@ describe('marker', () => {
     );
   });
 
-  it("writes to the host's folder from inside Flatpak", () => {
+  it("writes to the sandbox's own folder inside Flatpak, where the CLI looks", () => {
+    const sandbox = `/home/ana/.var/app/${DESKTOP_APP_ID}/.local/state`;
     expect(
-      markerPath({
-        env: {
-          FLATPAK_ID: 'io.reddevs.Zamu',
-          XDG_STATE_HOME: '/home/ana/.var/app/io.reddevs.Zamu/.local/state',
-          HOST_XDG_STATE_HOME: '/home/ana/.local/state',
-        },
-        homeDir: '/home/ana',
-      }),
-    ).toBe('/home/ana/.local/state/zamu/desktop.json');
-    expect(
-      markerPath({
-        env: { FLATPAK_ID: 'io.reddevs.Zamu', XDG_STATE_HOME: '/home/ana/.var/app/x/.local/state' },
-        homeDir: '/home/ana',
-      }),
-    ).toBe('/home/ana/.local/state/zamu/desktop.json');
+      markerPath({ env: { FLATPAK_ID: DESKTOP_APP_ID, XDG_STATE_HOME: sandbox }, homeDir: '/home/ana' }),
+    ).toBe('/home/ana/.var/app/io.reddevs.Zamu/.local/state/zamu/desktop.json');
   });
 
   it('writes the version and scheme the CLI expects', async () => {

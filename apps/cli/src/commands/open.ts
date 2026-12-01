@@ -1,11 +1,13 @@
 // zamu open <TASK-KEY> (M9): opens a task's page in the desktop app when it is installed, else in the
 // browser. The desktop app writes a marker file on each launch; when it is there, zamu opens the
 // zamu:// link, which the app registered. --browser skips the app and --print only prints the address.
+// The Flatpak can't write the host's state folder, so its marker sits in its own folder under ~/.var/app.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   CLI_DESKTOP_MARKER_DIR,
   CLI_DESKTOP_MARKER_FILE_NAME,
+  DESKTOP_APP_ID,
   DesktopMarkerFile,
   desktopLinkFromWebUrl,
   GetTaskInput,
@@ -22,13 +24,31 @@ export function desktopMarkerPath(io: FileIo): string {
   return join(stateBase(io), CLI_DESKTOP_MARKER_DIR, CLI_DESKTOP_MARKER_FILE_NAME);
 }
 
-/** True when the desktop app left a marker that reads as one. A missing or broken file means no app. */
-export async function desktopAppInstalled(io: FileIo): Promise<boolean> {
+/** Where the Flatpak writes it: its own XDG_STATE_HOME, ~/.var/app/io.reddevs.Zamu/.local/state. */
+export function flatpakDesktopMarkerPath(io: FileIo): string {
+  return join(
+    io.homeDir,
+    '.var',
+    'app',
+    DESKTOP_APP_ID,
+    '.local',
+    'state',
+    CLI_DESKTOP_MARKER_DIR,
+    CLI_DESKTOP_MARKER_FILE_NAME,
+  );
+}
+
+async function readMarker(path: string): Promise<boolean> {
   try {
-    return DesktopMarkerFile.safeParse(JSON.parse(await readFile(desktopMarkerPath(io), 'utf8'))).success;
+    return DesktopMarkerFile.safeParse(JSON.parse(await readFile(path, 'utf8'))).success;
   } catch {
     return false;
   }
+}
+
+/** True when the desktop app left a marker that reads as one. A missing or broken file means no app. */
+export async function desktopAppInstalled(io: FileIo): Promise<boolean> {
+  return (await readMarker(desktopMarkerPath(io))) || (await readMarker(flatpakDesktopMarkerPath(io)));
 }
 
 export async function openTask(

@@ -67,7 +67,7 @@ export interface IpcHandlers {
   removeServer(id: string): Promise<void>;
   activate(id: string): void;
   getSettings(): AppSettings;
-  setSettings(patch: SettingsPatch): AppSettings;
+  setSettings(patch: SettingsPatch): Promise<AppSettings>;
   updateStatus(): UpdateStatus;
   checkForUpdates(): Promise<UpdateStatus>;
   restartToUpdate(): void;

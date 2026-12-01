@@ -757,7 +757,8 @@ the server and workspace of the login in use and the task's own project:
 `https://zamu.example.com/w/<workspace>/p/PAY/PAY-142`.
 
 The desktop app writes `$XDG_STATE_HOME/zamu/desktop.json` (`~/.local/state/zamu/desktop.json`, on macOS and
-Windows too) each time it starts. When that file is there, zamu opens the `zamu://` link instead, such as
+Windows too) each time it starts; the Flatpak writes it under `~/.var/app/io.reddevs.Zamu/.local/state`
+instead. When either file is there, zamu opens the `zamu://` link instead, such as
 `zamu://zamu.example.com/w/<workspace>/p/PAY/PAY-142`. zamu runs `open` on macOS, `start` through `cmd` on
 Windows and `xdg-open` on Linux, without a shell. `opened` in the JSON result is `app`, `browser` or
 `printed`.

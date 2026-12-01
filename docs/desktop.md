@@ -26,7 +26,13 @@ signed and notarized, and it updates itself, so `brew upgrade` leaves it alone.
 ### Windows
 
 Download `Zamu-Setup-<version>.exe` and run it. It installs for your user only and needs no administrator
-rights.
+rights. Or install it with winget:
+
+```powershell
+winget install Reddevs.Zamu
+```
+
+The app updates itself either way, and `winget upgrade` installs a newer release too.
 
 The installer is not signed yet. Windows SmartScreen shows "Windows protected your PC" the first time. Click
 More info, then Run anyway.
@@ -50,6 +56,10 @@ Three packages, all for x86_64:
 - The Flatpak bundle needs the Flathub remote for its runtime (`flatpak remote-add --user --if-not-exists
   flathub https://dl.flathub.org/repo/flathub.flatpakrepo`). Start it from the menu or with
   `flatpak run io.reddevs.Zamu`. Zamu on Flathub comes later.
+
+The Flatpak runs with few permissions: the network, the display, the GPU and the tray. Notifications and
+Open at login go through the desktop portals, so the first time you turn on Open at login, GNOME may ask
+whether Zamu may run in the background.
 
 On GNOME, the tray icon needs the AppIndicator extension. Without it the app works the same, and the window
 is the way in.
@@ -145,10 +155,10 @@ Closing the window keeps Zamu running in the tray. To quit, use Quit Zamu in the
 ⌘Q (Ctrl+Q on Windows and Linux). Switch off Keep running when the window closes to make closing the window
 quit the app.
 
-Open at login uses the login items on macOS and Windows. On Linux it writes
-`~/.config/autostart/io.reddevs.Zamu.desktop`, which starts the AppImage, the `.deb`'s command or
-`flatpak run io.reddevs.Zamu` with `--hidden`. The Flatpak writes that file in your own `~/.config`, outside
-its sandbox.
+Open at login uses the login items on macOS and Windows. On Linux the AppImage and the `.deb` write
+`~/.config/autostart/io.reddevs.Zamu.desktop`, which starts the AppImage or the `.deb`'s command with
+`--hidden`. The Flatpak asks the desktop's Background portal instead, which writes the same file to start
+`flatpak run io.reddevs.Zamu --hidden`. If the desktop says no, the switch goes back off.
 
 Inside the app the server's pages change a little. The top of the sidebar and the view header drag the
 window, and the window buttons get room on macOS and Windows. The person menu lists your servers and App
@@ -189,6 +199,7 @@ Notifications wait until the server answers. Once it does, the app goes back to 
 | ------------------- | ----------------------------------------- |
 | macOS (dmg or cask) | By itself, from the GitHub release        |
 | Windows             | By itself, from the GitHub release        |
+| winget              | By itself, or with `winget upgrade`       |
 | AppImage            | By itself, from the GitHub release        |
 | `.deb`              | Install the next release's `.deb` over it |
 | Flatpak             | Install the next release's bundle over it |
@@ -223,8 +234,9 @@ in one folder:
 | Flatpak | `~/.var/app/io.reddevs.Zamu/config/Zamu`                  |
 
 The marker file for `zamu open` is `$XDG_STATE_HOME/zamu/desktop.json`, or
-`~/.local/state/zamu/desktop.json` without that variable, on every system. It holds only the app's version
-and the `zamu` scheme.
+`~/.local/state/zamu/desktop.json` without that variable, on every system. The Flatpak keeps it in its own
+folder, `~/.var/app/io.reddevs.Zamu/.local/state/zamu/desktop.json`, where `zamu open` looks too. It holds
+only the app's version and the `zamu` scheme.
 
 Your tasks and notifications stay on the server. The app keeps no copy of them beyond the browser cache of
 each server's pages.
@@ -233,8 +245,8 @@ each server's pages.
 
 - macOS: drag Zamu from Applications to the Trash, or run `brew uninstall --cask zamu-desktop`. Add `--zap`
   to remove its data as well.
-- Windows: Settings > Apps > Installed apps, Zamu, Uninstall. The data folder stays; delete `%APPDATA%\Zamu`
-  to remove it.
+- Windows: Settings > Apps > Installed apps, Zamu, Uninstall, or `winget uninstall Reddevs.Zamu`. The data
+  folder stays; delete `%APPDATA%\Zamu` to remove it.
 - `.deb`: `sudo apt remove zamu-desktop`.
 - Flatpak: `flatpak uninstall --user io.reddevs.Zamu`, with `--delete-data` to remove its data.
 - AppImage: delete the file, `~/.local/share/applications/io.reddevs.Zamu.desktop` and

@@ -125,7 +125,9 @@ macOS, Homebrew installs it too:
 brew install --cask reddevsdotio/tap/zamu-desktop
 ```
 
-On first launch, enter your server's address and sign in on its own page. The server needs Zamu 0.13.0 or
+On Windows, `winget install Reddevs.Zamu` installs it.
+
+On first launch, enter your server's address and sign in on its own page. The server needs Zamu 0.14.0 or
 later and nothing else. The Windows installer is not signed yet, so SmartScreen asks you to confirm (More
 info, then Run anyway). [docs/desktop.md](docs/desktop.md) covers each system, notifications, links and
 updates.
