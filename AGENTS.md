@@ -89,6 +89,10 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   the desktop packages into the GitHub release and update the `zamu-desktop` cask; `X.Y.Z-rc.N` tags build
   only the image and the desktop app. [apps/desktop/README.md](apps/desktop/README.md) covers the release
   jobs and the Mac signing secrets.
+- `pnpm store:screenshots` takes the desktop app's store screenshots (1440 × 860, light and dark) on a seeded
+  server of its own, and with `INTAKE_PASS` pushes them to Capture Intake. The slots live in
+  `apps/desktop/store/intake-definitions.json`; after changing them, run `intake project sync`. See
+  `e2e/README.md`.
 - The upgrade spec builds older releases from git tags. Each step from 0.8.0 to 0.11.0 runs only when its
   tag exists (`0.8.0` to `0.11.0`), or `E2E_0_<minor>_IMAGE` or `E2E_0_<minor>_REF` points at a build;
   otherwise it is skipped with a message.

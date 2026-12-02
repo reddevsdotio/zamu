@@ -133,6 +133,59 @@ docker run --rm --network host --ipc=host -u "$(id -u):$(id -g)" --group-add "$(
 
 `E2E_SKIP_BUILD=1` reuses the `zamu:e2e` image, so build it on the host first: any `pnpm e2e` run does.
 
+## Store screenshots
+
+`e2e/store/` takes the screenshots of Zamu for desktop for the store listings. It is not part of `pnpm e2e`:
+
+```sh
+pnpm store:screenshots
+```
+
+It has its own config and server. `server.ts` starts a throwaway `postgres:18` container on a free port (so it
+needs Docker), applies the migrations, runs the dev seed as the Northwind workspace, gives PAY-120 a work
+record through the agent's key and starts the built web server on a free port. `screenshots.spec.ts` then
+opens the app on that server and takes five screens, each in light and dark: the PAY board, PAY-120 with its
+work record, the Payouts v2 milestone in waves, the Inbox and Home. The window's content area is 1440 × 860 at
+scale 1, and every shot is checked for that size. They land in `test-results/store-screenshots/<platform>`
+(`linux`, `macos` or `windows`) as `<slot>.png`, or in `STORE_SHOTS_DIR`. The container and the server are
+removed at the end. `E2E_SKIP_BUILD=1` reuses the web and desktop builds.
+
+### Pushing to Capture Intake
+
+The slots are declared in `apps/desktop/store/intake-definitions.json`, and `intake.config.json` at the root
+names the Capture Intake project. With `INTAKE_PASS` set to an open store pass of the OS you run on, the spec
+pushes every shot to its slot with the `intake` CLI (0.9.0 or later) from `PATH`. The CLI talks to the Capture
+Intake server set in `CAPTURE_INTAKE_URL`, with the token it keeps in its own configuration:
+
+```sh
+intake project sync --check                     # exit 4: the definitions changed, run intake project sync
+intake pass open 0.15.0/linux/store
+INTAKE_PASS=0.15.0/linux/store pnpm store:screenshots
+intake missing --pass 0.15.0/linux/store
+```
+
+Before the first shot, the spec stops with a message when `intake` is missing or older than 0.9.0, when
+`CAPTURE_INTAKE_URL` is unset, when the pass is closed or lacks a slot, or when the key names another OS.
+Without `INTAKE_PASS` nothing leaves the machine and the push test is skipped. Leave the pass open: it is
+reviewed and closed in Capture Intake.
+
+On a host without GTK, run the spec in the Playwright image as the desktop spec does, after
+`pnpm --filter web build && pnpm --filter zamu-desktop build`:
+
+```sh
+docker run --rm --network host --ipc=host -u "$(id -u):$(id -g)" --group-add "$(getent group docker | cut -d: -f3)" \
+  -e HOME=/tmp -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$(command -v docker):/usr/local/bin/docker:ro" -v /usr/libexec/docker/cli-plugins:/usr/libexec/docker/cli-plugins:ro \
+  -v "$PWD:$PWD" -w "$PWD" mcr.microsoft.com/playwright:v1.64.1-noble \
+  env E2E_SKIP_BUILD=1 node_modules/.bin/playwright test -c e2e/store/playwright.config.ts
+```
+
+The image has no `intake`, so push the folder from the host afterwards:
+
+```sh
+node e2e/store/intake.ts 0.15.0/linux/store test-results/store-screenshots/linux
+```
+
 ## The upgrade spec
 
 `upgrade.spec.ts` starts a second stack (`zamu-e2e-upgrade`, port 3101) and moves it through these steps,

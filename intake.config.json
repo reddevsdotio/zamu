@@ -1,0 +1,4 @@
+{
+  "project": "zamu",
+  "definitions": "apps/desktop/store/intake-definitions.json"
+}
