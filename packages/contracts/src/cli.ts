@@ -272,9 +272,14 @@ export const CLI_OPEN_TARGETS = ['app', 'browser', 'printed'] as const;
 export const CliOpenTarget = z.enum(CLI_OPEN_TARGETS);
 export type CliOpenTarget = z.infer<typeof CliOpenTarget>;
 
-/** The desktop app writes $XDG_STATE_HOME/zamu/desktop.json on each launch (~/.local/state without it). */
+/**
+ * The desktop app writes $XDG_STATE_HOME/zamu/desktop.json on each launch (~/.local/state without it).
+ * The Flatpak writes it in its own sandbox folder, ~/.var/app/<app id>/.local/state, where zamu looks too.
+ */
 export const CLI_DESKTOP_MARKER_DIR = 'zamu';
 export const CLI_DESKTOP_MARKER_FILE_NAME = 'desktop.json';
+/** The desktop app's id, which names its Flatpak and the folder Flatpak gives it under ~/.var/app. */
+export const DESKTOP_APP_ID = 'io.reddevs.Zamu';
 
 /** Contents of the desktop app's marker file. zamu open reads it to pick zamu:// over https://. */
 export const DesktopMarkerFile = z.object({

@@ -11,11 +11,13 @@
 #   desktop on macOS, Windows and Linux and uploads the packages and electron-updater's latest*.yml files to it,
 #   flatpak adds the .flatpak (allowed to fail), and publish-release publishes the draft once every desktop
 #   build is in, so the apps' updaters only ever see a complete release;
-# - update-cask writes Casks/zamu-desktop.rb in the tap for the release's dmgs, when they are notarized.
+# - update-cask writes Casks/zamu-desktop.rb in the tap for the release's dmgs, when they are notarized;
+# - update-winget opens a pull request in microsoft/winget-pkgs for the Windows installer, with the WINGET_TOKEN
+#   secret, once winget-pkgs has the package.
 # Deploying an instance is up to whoever runs it; this workflow deploys nothing.
 #
 # An X.Y.Z-rc.N tag is a release candidate: it pushes the image as :<tag> only and builds the desktop app into a
-# GitHub pre-release. It doesn't publish the CLI, touch the tap or update the chart.
+# GitHub pre-release. It doesn't publish the CLI, touch the tap or winget, or update the chart.
 #
 # The Mac app is signed when the CSC_LINK and CSC_KEY_PASSWORD secrets are set (a Developer ID Application
 # certificate as base64 .p12, and its password), and notarized when APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and
@@ -26,7 +28,8 @@
 # package. It moves :latest only for an X.Y.Z tag. For an X.Y.Z tag it also runs publish-cli and update-tap,
 # which is how a failed tap update is retried: npm already has the version, so only the tap is written. The
 # desktop jobs run again for X.Y.Z and X.Y.Z-rc.N tags and replace the files already on the release. A re-run of
-# publish-chart reuses the branch and pull request of the first run.
+# publish-chart reuses the branch and pull request of the first run, and update-winget skips a version winget-pkgs
+# already has.
 name: Release
 
 on:
@@ -738,5 +741,77 @@ jobs:
           tap=$(curl -fsSL "https://raw.githubusercontent.com/${TAP_REPOSITORY}/HEAD/Casks/zamu-desktop.rb" 2>/dev/null \
             | sed -nE 's|^  version "([0-9]+\.[0-9]+\.[0-9]+)"$|\1|p' || true)
           message="The release ${TAG} is published, but the cask was not updated: the tap has ${tap:+zamu-desktop }${tap:-no cask}. Fix the cause, then re-run this job"
+          echo "::error::${message}"
+          echo "${message}." >> "$GITHUB_STEP_SUMMARY"
+
+  # Opens a pull request in microsoft/winget-pkgs that adds this version of Reddevs.Zamu, with Komac and the
+  # WINGET_TOKEN secret: a classic token with public_repo whose account has a fork named winget-pkgs. Komac pushes
+  # a branch to that fork. The first version went in by hand; until winget-pkgs has the package, or while the
+  # secret is missing, the job says so and does nothing. It never adds a version older than the newest one there.
+  update-winget:
+    needs: [meta, publish-release]
+    if: needs.meta.outputs.latest == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: {}
+    env:
+      TAG: ${{ needs.meta.outputs.tag }}
+      PACKAGE: Reddevs.Zamu
+      KOMAC_VERSION: 2.17.2
+      KOMAC_SHA256: b03b020eec98acfb0b53e284a6e21815b884be33de6785b97e7a120f0e748966
+    steps:
+      - name: Check the winget token
+        id: check
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if [[ -z "$WINGET_TOKEN" ]]; then
+            echo "::warning::the WINGET_TOKEN secret is not set, so ${PACKAGE} ${TAG} was not sent to winget"
+            echo "WINGET_TOKEN is not set, so ${PACKAGE} ${TAG} was not sent to winget." >> "$GITHUB_STEP_SUMMARY"
+            echo "submit=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "submit=true" >> "$GITHUB_OUTPUT"
+      - name: Install Komac
+        if: steps.check.outputs.submit == 'true'
+        run: |
+          curl -fsSL --retry 5 -o "${RUNNER_TEMP}/komac.tar.gz" \
+            "https://github.com/russellbanks/Komac/releases/download/v${KOMAC_VERSION}/komac-${KOMAC_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${KOMAC_SHA256}  ${RUNNER_TEMP}/komac.tar.gz" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/komac.tar.gz" -C "$RUNNER_TEMP" komac
+          sudo install -m 0755 "${RUNNER_TEMP}/komac" /usr/local/bin/komac
+      - name: Submit the version
+        if: steps.check.outputs.submit == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if ! versions=$(komac list "$PACKAGE" 2>&1); then
+            if grep -q 'does not exist' <<< "$versions"; then
+              echo "::warning::winget-pkgs has no ${PACKAGE} yet; its first version is submitted by hand"
+              echo "winget-pkgs has no ${PACKAGE} yet, so ${TAG} was not sent. The first version is submitted by hand." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "$versions"
+            exit 1
+          fi
+          if grep -qxF "$TAG" <<< "$versions"; then
+            echo "winget-pkgs already has ${PACKAGE} ${TAG}." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          newest=$(grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' <<< "$versions" | sort -V | tail -n 1 || true)
+          if [[ -n "$newest" && "$(printf '%s\n' "$newest" "$TAG" | sort -V | tail -n 1)" == "$newest" ]]; then
+            echo "::warning::winget-pkgs has ${PACKAGE} ${newest}, newer than ${TAG}; ${TAG} was not sent"
+            echo "winget-pkgs has ${PACKAGE} ${newest}, newer than ${TAG}, so ${TAG} was not sent." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          komac update "$PACKAGE" --version "$TAG" \
+            --urls "https://github.com/${REPOSITORY}/releases/download/${TAG}/Zamu-Setup-${TAG}.exe" \
+            --release-notes-url "https://github.com/${REPOSITORY}/releases/tag/${TAG}" \
+            --submit
+          echo "Opened a pull request in microsoft/winget-pkgs for ${PACKAGE} ${TAG}; it is listed once it merges." >> "$GITHUB_STEP_SUMMARY"
+      - name: Say that winget was not updated
+        if: failure()
+        run: |
+          message="The release ${TAG} is published, but no winget pull request was opened for ${PACKAGE} ${TAG}. Fix the cause, then re-run this job"
           echo "::error::${message}"
           echo "${message}." >> "$GITHUB_STEP_SUMMARY"

@@ -461,8 +461,14 @@ again in the main process, and Electron fuses turn off `RunAsNode` and the inspe
 
 `zamu://<host>/w/<slug>/p/<PROJECT>/<KEY>` mirrors the web address. `packages/contracts/src/desktop-links.ts`
 converts both ways for the web app, the CLI and the desktop app. The app writes
-`$XDG_STATE_HOME/zamu/desktop.json` on each launch, and `zamu open` opens the `zamu://` link when it finds
-that file.
+`$XDG_STATE_HOME/zamu/desktop.json` on each launch (inside Flatpak that is the sandbox's own
+`~/.var/app/io.reddevs.Zamu/.local/state`), and `zamu open` opens the `zamu://` link when it finds that file
+in either place.
+
+The Flatpak asks for no filesystem or D-Bus name grants beyond the tray's watcher. Open at login goes
+through the Background portal: `apps/desktop/src/main/dbus.ts` is a small session-bus client (Electron has
+none) and `background-portal.ts` sends `RequestBackground` and waits for the request's `Response` signal.
+`apps/desktop/build/linux` holds the AppStream metainfo and desktop file a Flathub build installs.
 
 ### From a mirror to Zamu as the source
 
