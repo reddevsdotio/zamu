@@ -1,0 +1,576 @@
+{
+  "version": 2,
+  "languages": ["en"],
+  "ocrLanguages": [],
+  "platforms": {
+    "linux": {
+      "name": "Linux",
+      "profiles": [
+        {
+          "name": "Window",
+          "width": 1440,
+          "height": 860
+        }
+      ],
+      "captureNote": "Zamu for desktop, the window’s content area at 1440 × 860 and scale 1, seeded demo data (e2e/store)."
+    },
+    "macos": {
+      "name": "macOS",
+      "profiles": [
+        {
+          "name": "Window",
+          "width": 1440,
+          "height": 860
+        }
+      ],
+      "captureNote": "Zamu for desktop, the window’s content area at 1440 × 860 and scale 1, seeded demo data (e2e/store)."
+    },
+    "windows": {
+      "name": "Windows",
+      "profiles": [
+        {
+          "name": "Window",
+          "width": 1440,
+          "height": 860
+        }
+      ],
+      "captureNote": "Zamu for desktop, the window’s content area at 1440 × 860 and scale 1, seeded demo data (e2e/store)."
+    }
+  },
+  "passes": [
+    {
+      "kind": "store",
+      "platform": "linux",
+      "languages": ["en"],
+      "switches": {
+        "exactSize": true,
+        "phoneSession": false,
+        "orderCheck": false,
+        "languageReview": false,
+        "ocr": false
+      },
+      "slots": [
+        {
+          "order": 1,
+          "slug": "board-light",
+          "label": "Board · light",
+          "required": true,
+          "group": "core",
+          "must": [
+            "The Payments project as a board: Backlog, Todo, In progress and In review columns with their cards, Done folded on the right.",
+            "Agent badges (cd) on the cards claude-dev works on.",
+            "The light theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 2,
+          "slug": "board-dark",
+          "label": "Board · dark",
+          "required": true,
+          "group": "core",
+          "must": [
+            "The Payments project as a board: Backlog, Todo, In progress and In review columns with their cards, Done folded on the right.",
+            "Agent badges (cd) on the cards claude-dev works on.",
+            "The dark theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 3,
+          "slug": "task-light",
+          "label": "Task and work record · light",
+          "required": true,
+          "group": "core",
+          "must": [
+            "PAY-120 Retry failed payouts, In review, assigned to claude-dev for Ana.",
+            "The summary card, the checked acceptance criteria and done items, and the plan.",
+            "The light theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 4,
+          "slug": "task-dark",
+          "label": "Task and work record · dark",
+          "required": true,
+          "group": "core",
+          "must": [
+            "PAY-120 Retry failed payouts, In review, assigned to claude-dev for Ana.",
+            "The summary card, the checked acceptance criteria and done items, and the plan.",
+            "The dark theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 5,
+          "slug": "milestone-light",
+          "label": "Milestone in waves · light",
+          "required": true,
+          "group": "core",
+          "must": [
+            "The Payouts v2 milestone: progress bar, plan link, W1 and W2 gates passed, W3 open with its tasks and its gate, W4 and W5 locked.",
+            "The light theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 6,
+          "slug": "milestone-dark",
+          "label": "Milestone in waves · dark",
+          "required": true,
+          "group": "core",
+          "must": [
+            "The Payouts v2 milestone: progress bar, plan link, W1 and W2 gates passed, W3 open with its tasks and its gate, W4 and W5 locked.",
+            "The dark theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 7,
+          "slug": "inbox-light",
+          "label": "Inbox · light",
+          "required": true,
+          "group": "core",
+          "must": [
+            "Ana’s Inbox, Unread: mentions from Tomás and review-bot, claude-dev finishing PAY-120, an assignment, Due today and Check again today.",
+            "The light theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 8,
+          "slug": "inbox-dark",
+          "label": "Inbox · dark",
+          "required": true,
+          "group": "core",
+          "must": [
+            "Ana’s Inbox, Unread: mentions from Tomás and review-bot, claude-dev finishing PAY-120, an assignment, Due today and Check again today.",
+            "The dark theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 9,
+          "slug": "home-light",
+          "label": "Home · light",
+          "required": true,
+          "group": "core",
+          "must": [
+            "Ana’s Home, Mine: the milestone and cycle cards, Needs your review open with its rows, the other groups folded.",
+            "The light theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 10,
+          "slug": "home-dark",
+          "label": "Home · dark",
+          "required": true,
+          "group": "core",
+          "must": [
+            "Ana’s Home, Mine: the milestone and cycle cards, Needs your review open with its rows, the other groups folded.",
+            "The dark theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "store",
+      "platform": "macos",
+      "languages": ["en"],
+      "switches": {
+        "exactSize": true,
+        "phoneSession": false,
+        "orderCheck": false,
+        "languageReview": false,
+        "ocr": false
+      },
+      "slots": [
+        {
+          "order": 1,
+          "slug": "board-light",
+          "label": "Board · light",
+          "required": true,
+          "group": "core",
+          "must": [
+            "The Payments project as a board: Backlog, Todo, In progress and In review columns with their cards, Done folded on the right.",
+            "Agent badges (cd) on the cards claude-dev works on.",
+            "The light theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 2,
+          "slug": "board-dark",
+          "label": "Board · dark",
+          "required": true,
+          "group": "core",
+          "must": [
+            "The Payments project as a board: Backlog, Todo, In progress and In review columns with their cards, Done folded on the right.",
+            "Agent badges (cd) on the cards claude-dev works on.",
+            "The dark theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 3,
+          "slug": "task-light",
+          "label": "Task and work record · light",
+          "required": true,
+          "group": "core",
+          "must": [
+            "PAY-120 Retry failed payouts, In review, assigned to claude-dev for Ana.",
+            "The summary card, the checked acceptance criteria and done items, and the plan.",
+            "The light theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 4,
+          "slug": "task-dark",
+          "label": "Task and work record · dark",
+          "required": true,
+          "group": "core",
+          "must": [
+            "PAY-120 Retry failed payouts, In review, assigned to claude-dev for Ana.",
+            "The summary card, the checked acceptance criteria and done items, and the plan.",
+            "The dark theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 5,
+          "slug": "milestone-light",
+          "label": "Milestone in waves · light",
+          "required": true,
+          "group": "core",
+          "must": [
+            "The Payouts v2 milestone: progress bar, plan link, W1 and W2 gates passed, W3 open with its tasks and its gate, W4 and W5 locked.",
+            "The light theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 6,
+          "slug": "milestone-dark",
+          "label": "Milestone in waves · dark",
+          "required": true,
+          "group": "core",
+          "must": [
+            "The Payouts v2 milestone: progress bar, plan link, W1 and W2 gates passed, W3 open with its tasks and its gate, W4 and W5 locked.",
+            "The dark theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 7,
+          "slug": "inbox-light",
+          "label": "Inbox · light",
+          "required": true,
+          "group": "core",
+          "must": [
+            "Ana’s Inbox, Unread: mentions from Tomás and review-bot, claude-dev finishing PAY-120, an assignment, Due today and Check again today.",
+            "The light theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 8,
+          "slug": "inbox-dark",
+          "label": "Inbox · dark",
+          "required": true,
+          "group": "core",
+          "must": [
+            "Ana’s Inbox, Unread: mentions from Tomás and review-bot, claude-dev finishing PAY-120, an assignment, Due today and Check again today.",
+            "The dark theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 9,
+          "slug": "home-light",
+          "label": "Home · light",
+          "required": true,
+          "group": "core",
+          "must": [
+            "Ana’s Home, Mine: the milestone and cycle cards, Needs your review open with its rows, the other groups folded.",
+            "The light theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 10,
+          "slug": "home-dark",
+          "label": "Home · dark",
+          "required": true,
+          "group": "core",
+          "must": [
+            "Ana’s Home, Mine: the milestone and cycle cards, Needs your review open with its rows, the other groups folded.",
+            "The dark theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "store",
+      "platform": "windows",
+      "languages": ["en"],
+      "switches": {
+        "exactSize": true,
+        "phoneSession": false,
+        "orderCheck": false,
+        "languageReview": false,
+        "ocr": false
+      },
+      "slots": [
+        {
+          "order": 1,
+          "slug": "board-light",
+          "label": "Board · light",
+          "required": true,
+          "group": "core",
+          "must": [
+            "The Payments project as a board: Backlog, Todo, In progress and In review columns with their cards, Done folded on the right.",
+            "Agent badges (cd) on the cards claude-dev works on.",
+            "The light theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 2,
+          "slug": "board-dark",
+          "label": "Board · dark",
+          "required": true,
+          "group": "core",
+          "must": [
+            "The Payments project as a board: Backlog, Todo, In progress and In review columns with their cards, Done folded on the right.",
+            "Agent badges (cd) on the cards claude-dev works on.",
+            "The dark theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 3,
+          "slug": "task-light",
+          "label": "Task and work record · light",
+          "required": true,
+          "group": "core",
+          "must": [
+            "PAY-120 Retry failed payouts, In review, assigned to claude-dev for Ana.",
+            "The summary card, the checked acceptance criteria and done items, and the plan.",
+            "The light theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 4,
+          "slug": "task-dark",
+          "label": "Task and work record · dark",
+          "required": true,
+          "group": "core",
+          "must": [
+            "PAY-120 Retry failed payouts, In review, assigned to claude-dev for Ana.",
+            "The summary card, the checked acceptance criteria and done items, and the plan.",
+            "The dark theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 5,
+          "slug": "milestone-light",
+          "label": "Milestone in waves · light",
+          "required": true,
+          "group": "core",
+          "must": [
+            "The Payouts v2 milestone: progress bar, plan link, W1 and W2 gates passed, W3 open with its tasks and its gate, W4 and W5 locked.",
+            "The light theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 6,
+          "slug": "milestone-dark",
+          "label": "Milestone in waves · dark",
+          "required": true,
+          "group": "core",
+          "must": [
+            "The Payouts v2 milestone: progress bar, plan link, W1 and W2 gates passed, W3 open with its tasks and its gate, W4 and W5 locked.",
+            "The dark theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 7,
+          "slug": "inbox-light",
+          "label": "Inbox · light",
+          "required": true,
+          "group": "core",
+          "must": [
+            "Ana’s Inbox, Unread: mentions from Tomás and review-bot, claude-dev finishing PAY-120, an assignment, Due today and Check again today.",
+            "The light theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 8,
+          "slug": "inbox-dark",
+          "label": "Inbox · dark",
+          "required": true,
+          "group": "core",
+          "must": [
+            "Ana’s Inbox, Unread: mentions from Tomás and review-bot, claude-dev finishing PAY-120, an assignment, Due today and Check again today.",
+            "The dark theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 9,
+          "slug": "home-light",
+          "label": "Home · light",
+          "required": true,
+          "group": "core",
+          "must": [
+            "Ana’s Home, Mine: the milestone and cycle cards, Needs your review open with its rows, the other groups folded.",
+            "The light theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        },
+        {
+          "order": 10,
+          "slug": "home-dark",
+          "label": "Home · dark",
+          "required": true,
+          "group": "core",
+          "must": [
+            "Ana’s Home, Mine: the milestone and cycle cards, Needs your review open with its rows, the other groups folded.",
+            "The dark theme."
+          ],
+          "mustNot": [
+            "The OS window frame, title bar or desktop: the shot is the window’s content area only.",
+            "Real names, emails or keys: only the seeded demo data (Northwind, Ana Ruiz, Tomás Berg, claude-dev, review-bot).",
+            "Hover or focus rings, an open menu or a toast."
+          ]
+        }
+      ]
+    }
+  ]
+}
