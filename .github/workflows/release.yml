@@ -250,7 +250,7 @@ jobs:
           sparse-checkout: |
             apps/cli/scripts
             docker/homebrew
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: zamu/.nvmrc
       # npm can take a little while to serve a version it has just accepted.
@@ -365,7 +365,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             apps/cli/scripts
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: zamu/.nvmrc
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -673,7 +673,7 @@ jobs:
           sparse-checkout: |
             apps/desktop/scripts
             docker/homebrew
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.check.outputs.write == 'true'
         with:
           node-version-file: zamu/.nvmrc
