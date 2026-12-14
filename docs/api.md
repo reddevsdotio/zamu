@@ -131,6 +131,7 @@ workspaces. You do that in the web app.
 | `GET /tasks/{key}`          | Get one task with its labels, parent, subtasks and blockers.      |
 | `POST /tasks`               | Create a task.                                                    |
 | `PATCH /tasks/{key}`        | Change a task. Send only the fields to change.                    |
+| `POST /tasks/batch`         | Create up to 100 tasks of one project, all or none (0.16.0).      |
 | `POST /tasks/bulk`          | Change up to 100 tasks at once (0.7.0).                           |
 | `GET /tasks/{key}/timeline` | Activity, comments and notes, oldest first.                       |
 | `GET /tasks/{key}/comments` | Comments and notes. `POST` adds one.                              |
@@ -421,6 +422,8 @@ History has four entry types for these changes: `task.archived`, `task.unarchive
 | `blocked`    | `true` for tasks with an open blocker, `false` for the others.                              |
 | `topLevel`   | `true` leaves subtasks out.                                                                 |
 | `parent`     | A task key: only its subtasks.                                                              |
+| `text`       | Text to find in the title, the description, the key or the Backlog.md ID (0.16.0).          |
+| `drift`      | `any`, `settled`, `started` or `quiet`; repeat for any of several (0.16.0).                 |
 | `sort`       | `priority`, `due` (soonest first, none last), `updated`, `created`, `manual` (board order). |
 | `hidden`     | `only` for tasks removed from Backlog.md, `include` for every task.                         |
 | `archived`   | `exclude` (the default) leaves archived tasks out, `include` adds them, `only` lists them.  |
@@ -432,8 +435,100 @@ Without `sort`, the `order` parameter decides:
 
 "Today" is the server's day in `APP_TIME_ZONE`.
 
+`text` takes 2 to 200 characters, matches them as one phrase and ignores case. `q` matches the title, the
+key and the Backlog.md ID, but not the description. The web app uses it while you type.
+
 The answer is `{ items, nextCursor, counts }`. Send `nextCursor` as `cursor` to get the next page. It is
 null on the last page.
+
+### Status drift
+
+Added in 0.16.0. A task **drifts** when its status no longer says what is going on. Every list row carries
+`drift`: `{ kind, since }`, or null when the status is fine.
+
+| `kind`    | The task                                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `settled` | Has criteria or done items, none of them open, and is still in Backlog, Todo or In progress.                             |
+| `started` | Is in Backlog or Todo and has a checked item. A waived item doesn't count.                                               |
+| `quiet`   | Is In progress, and its last change or comment is more than 7 days old. A check-again day after today stops this reason. |
+- A task has one kind at most, the first that fits in the order of the table.
+- `since` is the time of the last change or comment on a `quiet` task, and null for the other two.
+- Archived and hidden tasks never drift.
+
+`GET /tasks?drift=any` lists every drifting task, and `GET /home` has them as a [group](#home).
+
+### Create several tasks at once
+
+`POST /tasks/batch` creates 1 to 100 tasks of one project in one transaction (0.16.0). It creates every task
+or none.
+
+```json
+{
+  "project": "PAY",
+  "tasks": [
+    {
+      "ref": "ledger",
+      "title": "Ledger entries for payouts",
+      "priority": "high",
+      "milestone": "Payouts v2",
+      "wave": 1,
+      "criteria": ["Entries balance for every payout in the staging run"]
+    },
+    { "ref": "screens", "title": "Payout screens", "blockedBy": ["ledger"] },
+    { "title": "Empty state for payouts", "parent": "screens" }
+  ]
+}
+```
+
+It answers `201` with the new keys, in the order sent:
+
+```json
+{
+  "tasks": [
+    { "ref": "ledger", "key": "PAY-160", "title": "Ledger entries for payouts" },
+    { "ref": "screens", "key": "PAY-161", "title": "Payout screens" },
+    { "ref": null, "key": "PAY-162", "title": "Empty state for payouts" }
+  ]
+}
+```
+
+An entry takes the fields of `POST /tasks` except `project`. These work differently:
+
+| Field       | Value                                                                                                                 |
+| ----------- | --------------------------------------------------------------------------------------------------------------------- |
+| `ref`       | Optional. A name other entries use for this one: 1 to 32 letters, digits and dashes, unique in the request.           |
+| `parent`    | A `ref` or a task key. The entry it names may come later in the list.                                                 |
+| `blockedBy` | `ref`s and task keys, also of later entries.                                                                          |
+| `milestone` | The milestone's name, ignoring case, or its id.                                                                       |
+| `wave`      | The wave's number (`2` or `"W2"`), name or id. A number or a name needs the entry's `milestone`; an id works without. |
+- A `ref` that reads as a task key of the project, such as `PAY-12` in `PAY`, is refused.
+- A field the entry doesn't have is refused too, so a typo never drops a value.
+- Each task gets the defaults, the history and the notifications of a single create.
+
+A refusal creates nothing. Its `issues` name the entry, counted from 0, and the field:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Invalid input",
+  "status": 422,
+  "code": "UNPROCESSABLE_CONTENT",
+  "detail": "tasks[1].parent: Task PAY-999 not found",
+  "requestId": "2f0c7c1e-5a0b-4a8e-9f53-7f5f0b1b8a3d",
+  "issues": [{ "path": "tasks[1].parent", "message": "Task PAY-999 not found" }]
+}
+```
+
+| Code                                | Status   | When                                                                                                         |
+| ----------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
+| `BAD_REQUEST`                       | 400      | An entry has the wrong shape: no title, an unknown field, or more than 100 entries.                          |
+| `UNPROCESSABLE_CONTENT`             | 422      | An entry names something that doesn't exist, or entries repeat a `ref`, nest too deep or wait on each other. |
+| `NOT_SAME_PROJECT`, `SUBTASK_DEPTH` | 422, 409 | A `parent` or `blockedBy` key is in another project, or the `parent` key is a subtask itself.                |
+| `WAVE_LOCKED`                       | 409      | An agent creates a started task in a locked wave. The path is the entry's `status`.                          |
+| `TASK_MIRRORED`                     | 409      | The project mirrors Backlog.md. `hint` has the `backlog` command that creates the first task.                |
+
+The server reports every fault of shape together, and so every fault between the entries. It stops at the
+first one it finds by looking something up, such as a task key or a milestone.
 
 ### Bulk changes
 
@@ -513,9 +608,10 @@ The rules:
 | `GATE_TASKS_OPEN` | 409    | A pass while a task of the wave is open. `openKeys` lists them.                                         |
 
 Starting a task means a status change from Backlog or Todo to In progress or In review, or creating it in
-one of those two. `WAVE_LOCKED` applies to API keys of agents only, on `PATCH /tasks/{key}`, `POST /tasks`
-and `POST /tasks/bulk` (one refused task fails the bulk change, and `issues` names each). A person's request
-is never refused, and neither is a move by a pull request or a Backlog.md refresh.
+one of those two. `WAVE_LOCKED` applies to API keys of agents only, on `PATCH /tasks/{key}`, `POST /tasks`,
+`POST /tasks/batch` and `POST /tasks/bulk`. One refused task fails a whole batch or bulk change: `issues`
+names the first refused entry of a batch, and every refused task of a bulk change. A person's request is
+never refused, and neither is a move by a pull request or a Backlog.md refresh.
 
 ```json
 {
@@ -663,16 +759,21 @@ It returns four fields:
 
 Each tab has its own groups:
 
-| Tab      | Groups, in order                                                                                     |
-| -------- | ---------------------------------------------------------------------------------------------------- |
-| Mine     | `review`, `reviewOlder`, `mergedOpen`, `checkAgain`, `mentions`, `blocked`, `overdue` and `assigned` |
-| Everyone | `review`, `reviewOlder`, `mergedOpen`, `blocked`, `overdue` and `dueThisWeek`                        |
-| Agents   | `waiting`                                                                                            |
+| Tab      | Groups, in order                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------------------- |
+| Mine     | `review`, `reviewOlder`, `mergedOpen`, `checkAgain`, `mentions`, `blocked`, `overdue`, `drift` and `assigned` |
+| Everyone | `review`, `reviewOlder`, `mergedOpen`, `blocked`, `overdue`, `dueThisWeek` and `drift`                        |
+| Agents   | `waiting`                                                                                                     |
 - `review` holds tasks that moved to In review within the last 7 days, newest first, and `reviewOlder` the
   rest, oldest first. The time is the task's last move to In review, or its last update when no history records one.
   `GET /home/counts` adds both into `review`.
 - `mergedOpen` holds Done tasks a merge closed with items open.
 - `checkAgain` holds your open tasks whose check-again day has come.
+- `drift` holds tasks whose status is out of date (0.16.0), by the rule of [Status drift](#status-drift):
+  `settled` first, then `started`, then `quiet`. On Mine these are your tasks, your agents', and the ones
+  nobody holds that you or your agents created. `counts` and `GET /home/counts` leave the group out.
+  - The `reason` of its items is `{ kind: "drift", drift, since }`, with `drift` the kind.
+  - A drifting task that sits in another group has the same three fields as one of its `pills`.
 - Each group has `total` and up to 50 `items`: `{ task, reason, relation, pills }`.
 - A task shows once, in its first group.
 - Archived tasks are never on Home.

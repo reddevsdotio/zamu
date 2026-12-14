@@ -1,5 +1,44 @@
 # Changelog
 
+## Unreleased
+
+Fewer detours for agents at the command line. `zamu` searches tasks by text, creates a whole plan from one
+file and prints only the part of a task you ask for. Zamu also says when a task's status has fallen behind
+the work, in `zamu tasks list --drift` and on Home.
+
+### Added
+
+- `zamu tasks list --search "text"`, and `zamu search "text"` for short, find tasks by text in the title, the
+  description, the key or the Backlog.md ID. When nothing matches, zamu says where it looked and what it left
+  out. `GET /tasks` takes the same search as `text`.
+- `zamu tasks list --drift` lists open tasks whose status is out of date, with the reason in a DRIFT column:
+  every item is settled (`settled`), an item is checked but the task is still Backlog or Todo (`started`), or
+  an In progress task nobody has touched for over 7 days (`quiet`). `--drift settled` keeps one kind.
+  `GET /tasks` takes `drift`, and its rows carry the reason in a `drift` field.
+- "Status out of date" on Home, before Assigned to you on Mine and last on Everyone. Mine has your tasks and
+  your agents'. The counts on the tabs and in the sidebar leave the group out. `GET /home` returns it as
+  `drift`.
+- `zamu tasks update` ends with a hint when the items and the status no longer agree: every item is settled
+  and the task is not In review yet, or an item is checked on a task still in Backlog or Todo.
+- `zamu tasks create --from tasks.json` creates up to 100 tasks of one project from a JSON file, all or none.
+  Entries name each other in `parent` and `blockedBy`, and take their milestone and wave by name or number.
+  `--dry-run` checks the file and creates nothing. The route is `POST /tasks/batch`. See
+  [docs/agents.md](docs/agents.md#create-several-tasks-from-a-file).
+- `zamu tasks show --section criteria,notes` prints only those parts of a task, and `--brief` the fields, the
+  criteria and the done items. `--newest-first` turns notes, comments and history around.
+- `zamu tasks create --append-notes "text"` adds a work note to the new task.
+- Other names for commands and flags: `zamu task` for `zamu tasks`, `view` and `get` for `show`, and
+  `zamu show KEY`; `--add-label` and `--labels` for `--label`, `--body` for `--description`, `--notes` for
+  `--append-notes`, and `--title` on `zamu tasks create`.
+
+### Changed
+
+- An unknown command or flag gets the closest name, or the command that does the job: `zamu tasks comment`
+  points to `zamu comments add`.
+- `zamu tasks create --help` and `zamu tasks update --help` group their flags under Fields, Relations, Work
+  record and Check again.
+- `zamu instructions` covers search, files of tasks, `--brief`, `--drift` and the hints.
+
 ## 0.15.0
 
 A quieter Home. Each group shows five tasks and only the first starts open, rows keep the key, the title,
