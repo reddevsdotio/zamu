@@ -49,6 +49,9 @@ Set the project name, the ports and the image tag when another checkout runs the
 - `home.spec.ts`: Home. The old Dashboard, My tasks and Projects links redirect there; an agent puts a task
   in review and mentions its person from the CLI, the person answers the mention from Home with the
   keyboard, the sidebar count follows `/home/counts`, and `zamu dashboard --json` still matches the API.
+- `m10.spec.ts`: an agent creates a milestone's tasks from one file after a dry run, and a bad file creates
+  none; search by a word of a description; the checklist and the hints after `zamu tasks update`;
+  `zamu show --brief`; `zamu tasks list --drift` and the Status out of date group on Mine and Everyone.
 - `labels.spec.ts`, `due-dates.spec.ts`, `blockers.spec.ts` and `subtasks.spec.ts`: the four task fields.
   Labels created from the picker, the label filter, and rename and delete in Settings > Labels; due dates in
   the list and the picker, the Due date filter, and overdue tasks on Home; blockers with the loop refusal;

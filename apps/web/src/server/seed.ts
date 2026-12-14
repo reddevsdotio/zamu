@@ -3,9 +3,10 @@
 // `secondWorkspace`, the admin also owns a second workspace (Globex) whose project has the same key,
 // PAY, and its own claude-dev agent, so links, keys and lists can be checked for isolation. With
 // `pullRequests`, PAY links a repository and gets requests in every state, archived tasks and
-// check-again days. With `waves`, PAY gets milestones planned in waves with gates in every state.
+// check-again days. With `waves`, PAY gets milestones planned in waves with gates in every state. With
+// `drift`, PAY gets a task for each way a status falls behind the work.
 // Everything goes through @zamu/auth and @zamu/core, like real use, except a few direct writes noted
-// where they happen (a backdated task, the repository link's check state, one archive by the nightly
+// where they happen (backdated tasks, the repository link's check state, one archive by the nightly
 // job, the times of gate results). Re-running is safe: existing workspaces, projects and agents are kept,
 // and new keys are issued each time.
 import {
@@ -107,6 +108,13 @@ export interface SeedOptions {
    * Default false.
    */
   inbox?: boolean;
+  /**
+   * M10, when PAY is new: one PAY task for each kind of status drift, in the admin's "Status out of
+   * date" on Home: every item settled but still In progress, an item checked but still Todo, and In
+   * progress without a change for 12 days. They are the last tasks of PAY, so the keys of the others
+   * stay. Default: the value of `inbox`, so the dev seed has them.
+   */
+  drift?: boolean;
   adminName?: string;
   adminEmail?: string;
   adminPassword?: string;
@@ -173,10 +181,14 @@ export const SEED_DEFAULTS = {
   pullRequests: false,
   waves: false,
   inbox: false,
+  drift: false,
 } satisfies Required<SeedOptions>;
 
 /** How long ago the seed's stalled agent task was last updated: past the 24-hour agent threshold. */
 const STALLED_SEED_HOURS = 26;
+
+/** How long ago the seed's quiet task was last touched: past DRIFT_QUIET_DAYS. */
+const QUIET_SEED_DAYS = 12;
 
 type Who = 'admin' | 'agent' | null;
 interface SeedProject {
@@ -352,7 +364,7 @@ async function agentActor(ctx: CoreContext, key: string): Promise<Actor> {
 }
 
 export async function seedDevData(ctx: CoreContext, options: SeedOptions = {}): Promise<SeedResult> {
-  const opts = { ...SEED_DEFAULTS, ...options };
+  const opts = { ...SEED_DEFAULTS, ...options, drift: options.drift ?? options.inbox ?? SEED_DEFAULTS.drift };
   const bootstrapped = await isFirstRun(ctx.db);
   if (bootstrapped) {
     await bootstrapAdmin(ctx, {
@@ -397,6 +409,12 @@ export async function seedDevData(ctx: CoreContext, options: SeedOptions = {}): 
 
   if (opts.inbox && member && created.has('PAY') && created.has('WEB')) {
     const added = await seedInbox(ctx, admin, agent, { name: user.name, member });
+    const pay = createdProjects.find((p) => p.key === 'PAY');
+    if (pay) pay.tasks += added;
+  }
+
+  if (opts.drift && created.has('PAY')) {
+    const added = await seedDrift(ctx, admin, agent);
     const pay = createdProjects.find((p) => p.key === 'PAY');
     if (pay) pay.tasks += added;
   }
@@ -1700,4 +1718,72 @@ async function seedInbox(
     body: `${you} can you check the backoff numbers before I merge? The last retry lands six hours after the first.`,
   });
   return added;
+}
+
+/** Tasks whose status fell behind, one per kind of drift. `check` lists the criteria checked so far. */
+const DRIFT_TASKS: {
+  title: string;
+  status: TaskStatus;
+  priority: Priority;
+  assignee: Who;
+  criteria: string[];
+  check: number[];
+  quietDays?: number;
+}[] = [
+  {
+    // settled: nothing is open, and nobody moved it to In review.
+    title: 'Resend a payout receipt from the support page',
+    status: 'in_progress',
+    priority: 'medium',
+    assignee: 'agent',
+    criteria: ['Support can resend the receipt of any payout', 'The payout history shows who resent it'],
+    check: [1, 2],
+  },
+  {
+    // started: an item is checked, and it is still Todo.
+    title: 'Show the refund reason on the invoice',
+    status: 'todo',
+    priority: 'medium',
+    assignee: 'admin',
+    criteria: ['The invoice PDF prints the refund reason', 'Refunds without a reason print nothing extra'],
+    check: [1],
+  },
+  {
+    // quiet: in progress, and untouched for longer than a week.
+    title: 'Compare card processor fees for Q1',
+    status: 'in_progress',
+    priority: 'low',
+    assignee: 'admin',
+    criteria: ['A table with the fees of three processors', 'A recommendation finance can act on'],
+    check: [],
+    quietDays: QUIET_SEED_DAYS,
+  },
+];
+
+/**
+ * M10 demo data for a new PAY (see SeedOptions.drift). Each task is created and checked by whoever holds
+ * it, so nobody is notified. No service sets the times of a task or its history: the quiet one is moved
+ * back directly. Returns how many tasks it added.
+ */
+async function seedDrift(ctx: CoreContext, admin: Actor, agent: Actor): Promise<number> {
+  for (const spec of DRIFT_TASKS) {
+    const by = spec.assignee === 'agent' ? agent : admin;
+    const created = await createTask(ctx, by, {
+      project: 'PAY',
+      title: spec.title,
+      status: spec.status,
+      priority: spec.priority,
+      assignee: by.userId,
+      criteria: spec.criteria,
+    });
+    if (spec.check.length) await updateTask(ctx, by, { key: created.key, checkCriteria: spec.check });
+    if (spec.quietDays) {
+      const at = new Date(Date.now() - spec.quietDays * 24 * 3_600_000).toISOString();
+      await ctx.db.execute(
+        `update task set created_at = '${at}', updated_at = '${at}' where id = '${created.id}'`,
+      );
+      await ctx.db.execute(`update activity set created_at = '${at}' where task_id = '${created.id}'`);
+    }
+  }
+  return DRIFT_TASKS.length;
 }
