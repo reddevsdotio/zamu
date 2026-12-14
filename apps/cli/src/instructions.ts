@@ -1,7 +1,7 @@
-// The guides `zamu instructions` prints (M6): an overview, three steps of the work on a task and (M8)
-// planning a milestone in waves with gates, bundled with the CLI so an agent reads the version that
-// matches its zamu. AGENTS.md only points here (zamu agents), so the guidance changes with an upgrade,
-// not with an edit in every repository.
+// The guides `zamu instructions` prints (M6): an overview, three steps of the work on a task, (M8)
+// planning a milestone in waves with gates and (M10) checking on tasks that wait for a day. They are
+// bundled with the CLI so an agent reads the version that matches its zamu. AGENTS.md only points here
+// (zamu agents), so the guidance changes with an upgrade, not with an edit in every repository.
 import type { CliInstructionTopic } from '@zamu/contracts';
 
 const OVERVIEW = `# Working with zamu
@@ -24,6 +24,9 @@ The work, in three guides:
 Planning a milestone:
   zamu instructions planning     the plan link, waves with gates, zamu milestones show
 
+Waiting for something, and looking again on a day:
+  zamu instructions checking     check-again days, the "How to check" note, the sweep
+
 Basics:
   zamu whoami                                   who you act as, in which workspace, and which
                                                 project applies here
@@ -34,6 +37,9 @@ Basics:
   zamu inbox                                    unread notifications: mentions of you, tasks
                                                 assigned to you; zamu inbox read ID marks one read
   zamu open KEY                                 the task's page, in the desktop app or the browser
+  zamu projects create KEY "Name" --link --agents
+                                                a project for this clone, with its repository and the
+                                                zamu block in AGENTS.md (a key for the whole workspace)
   Add --json to any command for versioned output (zamu.v1.*).
 
 Credentials: ZAMU_KEY (with ZAMU_URL), or the logins zamu login stores, one per workspace. In a clone
@@ -50,13 +56,17 @@ Rules:
   earlier gate has not passed (exit code 1, WAVE_LOCKED). Work on the wave it waits for instead.
 - If the server can't be reached, zamu may queue a write and exit with code 7. Name every queued
   write in your final report.
-- In a project owned by Zamu, never write Backlog.md task files by hand. Tasks are in Zamu, and
-  zamu backlog export writes the files. The backlog CLI is only for documents and decisions.
+- In a project owned by Zamu, never write Backlog.md task files by hand. Tasks are in Zamu, and any
+  task files in the repository are a copy that zamu backlog export writes. The backlog CLI is only
+  for documents and decisions.
+- Don't run zamu backlog export after each change. Where the copy is kept current, a scheduled job
+  exports it. Export by hand only when a person asks.
 - In a project that still mirrors Backlog.md, the task files hold the work record. Change it in the
   files (or with backlog task edit) and push; zamu shows it read-only. Comments still go through zamu.
 
 Exit codes: 0 ok, 1 usage or rejected input (OPEN_ITEMS and WAVE_LOCKED too), 2 not logged in or key refused,
-3 not found, 4 outside the key's scope, 5 server, 6 the change belongs in Backlog.md, 7 queued.
+3 not found, 4 outside the key's scope, 5 server, 6 the change belongs in Backlog.md, 7 queued,
+8 the Backlog.md copy is behind (only zamu backlog export --check).
 `;
 
 const CREATING = `# Creating a task
@@ -162,7 +172,7 @@ you a task. Mark what you handled read: zamu inbox read ID. Leave the rest unrea
 9. When the task waits on something outside your control, set a day to look again instead of
    leaving it In progress:
      zamu tasks update KEY --check-again 2026-12-03 --reason "Waiting for the bank's answer"
-   --no-check-again clears it.
+   --no-check-again clears it. Say how to check in a note: zamu instructions checking has the steps.
 
 10. When every task of a wave is done or canceled, run the checks its gate describes and record the
     result with a note that says what was checked:
@@ -258,9 +268,58 @@ const FINISHING = `# Finishing a task
    because the server was unreachable (exit code 7), list each queued write so a person can confirm
    it went through.
 
-In a project owned by Zamu, the Backlog.md task files are a copy written by zamu backlog export.
-Never edit them by hand and never run backlog task edit there. The backlog CLI is only for
-documents and decisions.
+In a project owned by Zamu, any Backlog.md task files are a copy written by zamu backlog export.
+Never edit them by hand and never run backlog task edit there. Don't export when you finish a task
+either: a scheduled job does it where one is set up, and otherwise a person asks for it. The backlog
+CLI is only for documents and decisions.
+`;
+
+const CHECKING = `# Checking on tasks that wait
+
+Some work waits for a day: a job that has to run for a week, an answer someone promised, a release.
+Give the task a check-again day and write down how to check it. On that day anyone can do the check,
+also an agent that has never seen the task.
+
+1. Set the day, with the reason it waits:
+     zamu tasks update KEY --check-again 2026-12-03 --reason "Nightly backups need a week of runs"
+   Do this when the rest of the work is done and one item needs time, or when somebody else has to
+   act first. The task keeps its status, and the item that waits stays open.
+
+2. Add a note with the heading "How to check". Write it for somebody who knows nothing about the task:
+     zamu notes add KEY - < how-to-check.md
+   The note gives the commands and the limits:
+     ## How to check
+     Commands, from any machine with access to the backup server:
+       ssh backup.example.com 'restic snapshots --latest 7'
+     Good: 7 snapshots, the newest less than 26 hours old. Then check criterion 3.
+     Bad: fewer than 7, or an older one. Say so in a comment to @ana.
+     Limits: read only. Don't start a backup and don't delete a snapshot.
+     Not ready yet: move the day by a week.
+   Name the machine and the login it needs. Never put a password or a token in the note.
+
+3. Sweep. Once a day, or when you start a session, list the tasks whose day has come:
+     zamu tasks list --ready-to-check
+   This covers every project you can read and prints the day and the reason under each task. --mine or
+   --project KEY narrows it, and --waiting lists the days still ahead.
+
+4. Read how to check, without the rest of the history:
+     zamu tasks show KEY --section notes --newest-first
+   Take the newest note headed "How to check". A task without one: read zamu tasks show KEY, and write
+   the note before you go on.
+
+5. Run the check inside its limits. Then do one of these:
+   - It passed. Check the item, and say what you saw:
+       zamu tasks update KEY --check-ac 3 --no-check-again --append-notes "7 snapshots, newest 5 h old"
+     When that settles the last item, zamu instructions finishing has the steps to In review.
+   - It is too early to tell. Move the day, with a new reason:
+       zamu tasks update KEY --check-again 2026-12-10 --reason "5 of 7 snapshots so far"
+   - It failed. Write what you saw in a note and leave the item open. Fix it when the fix is in the
+     task's scope; otherwise open a task for it and move the day.
+   - You can't run it here: no access, or it needs a person's approval. Ask in a comment that mentions
+     the person, and move the day so the task comes up again.
+
+A day that has passed stays in the list until you clear it or move it. Never clear it without an answer,
+and never check an item because its day came.
 `;
 
 export const INSTRUCTIONS: Record<CliInstructionTopic, string> = {
@@ -269,4 +328,5 @@ export const INSTRUCTIONS: Record<CliInstructionTopic, string> = {
   working: WORKING,
   finishing: FINISHING,
   planning: PLANNING,
+  checking: CHECKING,
 };

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import {
   CLI_BACKLOG_REFRESH_WAIT_MS,
+  CLI_EXIT_BACKLOG_BEHIND,
+  CLI_EXIT_QUEUED,
   CLI_RESULT_NAMES,
   cliOutput,
   cliOutputSchemas,
@@ -20,6 +22,7 @@ import {
   meFixture,
   milestoneWithProgressFixture,
   projectWithCountsFixture,
+  repositorySettingsFixture,
   taskFixture,
   taskListPageFixture,
   timelineFixture,
@@ -36,6 +39,7 @@ describe('CLI output', () => {
       'projects.list',
       'projects.delete',
       'projects.show',
+      'projects.create',
       'tasks.list',
       'tasks.show',
       'tasks.create',
@@ -231,6 +235,32 @@ describe('CLI output', () => {
       data: { deleted: 'PAY' },
     });
     expect(() => cliOutput('projects.delete', { deleted: 'pay' })).toThrow();
+  });
+
+  it('describes zamu projects create: the project, its settings, the page and the file', () => {
+    const project = { ...projectWithCountsFixture, repository: repositorySettingsFixture.repository };
+    const full = cliOutput('projects.create', {
+      project,
+      repository: repositorySettingsFixture,
+      settingsUrl: 'https://zamu.example.com/w/acme/p/PAY/settings/repository',
+      agents: { file: '/repo/AGENTS.md', action: 'created' },
+    });
+    expect(full.schema).toBe('zamu.v1.projects.create');
+    expect(full.data.repository?.webhook?.secretSet).toBe(true);
+    const bare = { project: projectWithCountsFixture, repository: null, settingsUrl: null, agents: null };
+    expect(cliOutput('projects.create', bare).data.agents).toBeNull();
+    expect(() =>
+      cliOutput('projects.create', { ...bare, agents: { file: null, action: 'printed' } } as never),
+    ).toThrow();
+  });
+
+  it('describes zamu backlog export with the counts of --check, and still without them', () => {
+    const data = { project: 'PAY', dir: '/repo/backlog', dryRun: true, format: 'backlog.md 1.57', files: [] };
+    expect(cliOutput('backlog.export', data).data).toEqual(data);
+    const checked = { ...data, check: true, counts: { write: 3, remove: 1 } };
+    expect(cliOutput('backlog.export', checked).data).toEqual(checked);
+    expect(() => cliOutput('backlog.export', { ...checked, counts: { write: -1, remove: 0 } })).toThrow();
+    expect([CLI_EXIT_QUEUED, CLI_EXIT_BACKLOG_BEHIND]).toEqual([7, 8]);
   });
 
   it('prints a TASK_MIRRORED error with its extensions', () => {

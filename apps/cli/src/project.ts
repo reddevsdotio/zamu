@@ -40,13 +40,21 @@ export interface GitRemote {
   url: string;
 }
 
+/**
+ * A clone URL without the user and password an https remote may carry (https://user:token@host/...).
+ * zamu stores and prints remotes, and a token must reach neither. SSH users (git@host) stay.
+ */
+export function withoutCredentials(url: string): string {
+  return url.trim().replace(/^(https?:\/\/)[^/?#]*@/i, '$1');
+}
+
 /** `origin`, or the only remote when there is no origin. Null when there is none to pick. */
 export async function gitRemote(io: Pick<CliIo, 'cwd'>): Promise<GitRemote | null> {
   const names = (await git(io, ['remote']))?.split('\n').filter(Boolean) ?? [];
   const name = names.includes('origin') ? 'origin' : names.length === 1 ? names[0] : undefined;
   if (!name) return null;
   const url = await git(io, ['remote', 'get-url', name]);
-  return url ? { name, url } : null;
+  return url ? { name, url: withoutCredentials(url) } : null;
 }
 
 export interface FoundProjectFile {

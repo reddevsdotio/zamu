@@ -27,6 +27,16 @@ the work, in `zamu tasks list --drift` and on Home.
 - `zamu tasks show --section criteria,notes` prints only those parts of a task, and `--brief` the fields, the
   criteria and the done items. `--newest-first` turns notes, comments and history around.
 - `zamu tasks create --append-notes "text"` adds a work note to the new task.
+- `zamu projects create KEY "Name"` creates a project from the command line. `--link` links this clone's git
+  remote and `--agents` writes the zamu block into `AGENTS.md`. The output ends with the webhook address and
+  where to add it, or with who can set one up. See
+  [docs/agents.md](docs/agents.md#create-the-project-from-the-clone).
+- `zamu backlog export --check` writes nothing and says whether the Backlog.md copy is behind: exit code 0
+  when it matches, and the new exit code 8 when files are to be written or removed. The result of
+  `zamu backlog export --json` has the two `counts`. [docs/backlog-md.md](docs/backlog-md.md#a-nightly-job)
+  has a nightly job that uses it.
+- `zamu instructions checking`, a guide for tasks that wait for a day: set it with a reason, write a note
+  headed "How to check", and sweep the tasks whose day has come.
 - Other names for commands and flags: `zamu task` for `zamu tasks`, `view` and `get` for `show`, and
   `zamu show KEY`; `--add-label` and `--labels` for `--label`, `--body` for `--description`, `--notes` for
   `--append-notes`, and `--title` on `zamu tasks create`.
@@ -38,6 +48,18 @@ the work, in `zamu tasks list --drift` and on Home.
 - `zamu tasks create --help` and `zamu tasks update --help` group their flags under Fields, Relations, Work
   record and Check again.
 - `zamu instructions` covers search, files of tasks, `--brief`, `--drift` and the hints.
+- `zamu tasks list --ready-to-check` and `--waiting` print the check-again day and its reason under each task,
+  in place of the CHECK AGAIN column.
+- The block `zamu agents` writes and `zamu instructions` tell agents not to run `zamu backlog export` after each
+  change, because a scheduled job does it where one is set up. Run `zamu agents` again in a repository to get
+  the new text.
+- `zamu projects show` leaves out the webhook address while the webhook has no secret and your key can't issue
+  one.
+
+### Fixed
+
+- `zamu link` no longer sends the user and password of an https remote (`https://user:token@host/...`) to the
+  server.
 
 ## 0.15.0
 

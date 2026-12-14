@@ -22,6 +22,11 @@ export const COMMAND_GUESSES: Record<string, string> = {
   'tasks search': 'zamu search "text"',
   'tasks find': 'zamu search "text"',
   'tasks import': 'zamu tasks create --from FILE',
+  'projects add': 'zamu projects create KEY "Name"',
+  'projects new': 'zamu projects create KEY "Name"',
+  'projects link': 'zamu link --project KEY',
+  'projects remove': 'zamu projects delete KEY --confirm KEY',
+  'backlog check': 'zamu backlog export --check',
   'comments create': 'zamu comments add KEY "text"',
   'notes create': 'zamu notes add KEY "text"',
   'notes list': 'zamu tasks show KEY --section notes',
@@ -66,6 +71,14 @@ const TASK_FLAG_GUESSES: Record<string, string> = {
 
 /** Unknown flags by command path, then flag, as COMMAND_GUESSES. A value is a flag or a command. */
 export const FLAG_GUESSES: Record<string, Record<string, string>> = {
+  'projects create': {
+    '--key': 'zamu projects create KEY "Name"',
+    '--name': 'zamu projects create KEY "Name"',
+    '--desc': '--description',
+    '--repo': '--repository',
+    '--url': '--repository',
+    '--remote': 'zamu projects create KEY "Name" --link',
+  },
   'tasks list': {
     '--query': '--search',
     '--text': '--search',

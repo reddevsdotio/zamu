@@ -210,6 +210,10 @@ describe('dev seed with pull requests, archive and check again', () => {
     expect(waiting.body.items.map((item: { key: string }) => item.key)).toEqual([keys.sftpHost]);
     const ready = await get('/api/v1/tasks?project=PAY&checkAgain=ready', first.adminKey);
     expect(ready.body.items.map((item: { key: string }) => item.key)).toEqual([keys.payoutTotals]);
+    const { items } = (await get(`/api/v1/tasks/${keys.payoutTotals}/timeline`, first.adminKey)).body;
+    const notes = items.filter((item: { kind: string }) => item.kind === 'note');
+    expect(notes).toHaveLength(1);
+    expect(notes[0].body).toMatch(/^## How to check\n/);
 
     const home = await get('/api/v1/home', first.adminKey);
     const group = (key: string) =>

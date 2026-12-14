@@ -2,7 +2,8 @@
 // plus the process exit code. Scripts and agents branch on the exit code, so it is part of the
 // stable interface:
 //   0 ok, 1 usage (OPEN_ITEMS, TASK_ARCHIVED, WAVE_LOCKED and GATE_TASKS_OPEN included), 2 auth, 3 not found, 4 forbidden, 5 server,
-//   6 Backlog.md conflict, 7 queued while the server was unreachable (queue.ts).
+//   6 Backlog.md conflict, 7 queued while the server was unreachable (queue.ts), 8 the Backlog.md copy is
+//   behind (backlog export --check, and nothing else). 7 and 8 are results, not errors, so no CliError has them.
 import { ORPCError } from '@orpc/client';
 import {
   isMirroredProblemCode,
@@ -80,6 +81,27 @@ export function notFoundError(detail: string, hints: string[] = []): CliError {
 /** The server could not be reached or answered with something the contract does not describe. */
 export function serverError(detail: string, status = 500): CliError {
   return new CliError({ ...problem('INTERNAL_SERVER_ERROR', detail), status }, EXIT.server);
+}
+
+/** No connection was made, so the server never saw the request. */
+const NEVER_SENT = /ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH/;
+
+/**
+ * Whether a write that ended in `cause` may have been made all the same: the request went out and no
+ * usable answer came back. Covers a lost connection and a timeout (503 from toCliError), a proxy that got
+ * no answer (502 to 504) and an answer zamu can't read. A refusal or a plain 500 changed nothing. `offline`
+ * is the failure of an earlier request of the command, after which nothing is sent.
+ */
+export function mayHaveHappened(cause: unknown, offline: unknown): boolean {
+  const error = toCliError(cause);
+  if (error.exitCode !== EXIT.server || offline || NEVER_SENT.test(error.message)) return false;
+  return cause instanceof ORPCError || cause instanceof CliError ? error.problem.status >= 502 : true;
+}
+
+/** `error` with one more sentence: the first hint in human output, the end of the detail with --json. */
+export function withReason(error: CliError, why: string): CliError {
+  const detail = `${error.problem.detail ?? error.message} ${why}`;
+  return new CliError({ ...error.problem, detail }, error.exitCode, [why, ...error.hints], error.message);
 }
 
 /** Validation failure of command input against a contract schema (before anything is sent). */

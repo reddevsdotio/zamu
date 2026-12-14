@@ -17,7 +17,7 @@ import { createMilestone, listMilestones, showMilestone, updateMilestone } from 
 import { addNote } from './commands/notes';
 import { openTask } from './commands/open';
 import { linkPullRequest, unlinkPullRequest } from './commands/pr';
-import { deleteProject, listProjects, showProject } from './commands/projects';
+import { createProject, deleteProject, listProjects, showProject } from './commands/projects';
 import { dropQueueEntry, showQueue } from './commands/queue';
 import { collectKeys, collectList, collectOptionalList } from './commands/shared';
 import {
@@ -144,7 +144,7 @@ Exit codes: 0 ok, 1 usage or rejected input (OPEN_ITEMS: an agent moved a task w
 TASK_ARCHIVED: restore the task first; WAVE_LOCKED: an agent started a task in a locked wave;
 GATE_TASKS_OPEN: a gate can't pass while its wave has open tasks), 2 auth, 3 not found, 4 forbidden,
 5 server (unreachable, and nothing queued), 6 Backlog.md conflict, 7 queued (the server didn't answer;
-the write waits in the offline queue).`,
+the write waits in the offline queue), 8 the Backlog.md copy is behind (only zamu backlog export --check).`,
     );
 
   // Under "Options:", also in the help of a command that groups its other flags under headings.
@@ -210,7 +210,7 @@ the write waits in the offline queue).`,
     program
       .command('instructions')
       .description('print how to work on tasks with zamu: the overview, or a guide for one step')
-      .argument('[topic]', 'overview (default), creating, working, finishing or planning'),
+      .argument('[topic]', 'overview (default), creating, working, finishing, planning or checking'),
   ).action((topic: string | undefined) => instructions(context, topic));
 
   leaf(
@@ -258,7 +258,7 @@ the write waits in the offline queue).`,
     openTask(context, key, options),
   );
 
-  const projects = program.command('projects').description('list, show and delete projects');
+  const projects = program.command('projects').description('list, show, create and delete projects');
   leaf(projects.command('list').description('list projects with open task counts')).action(() =>
     listProjects(context),
   );
@@ -276,6 +276,21 @@ the write waits in the offline queue).`,
         "project key, e.g. PAY (default: ZAMU_PROJECT, .zamu.json or this clone's linked project)",
       ),
   ).action((key: string | undefined) => showProject(context, key));
+
+  leaf(
+    projects
+      .command('create')
+      .description(
+        'create a project, and print what zamu projects show prints and where its webhook goes; needs a ' +
+          'key with write access to all projects, and never waits in the offline queue',
+      )
+      .argument('<KEY>', 'project key, e.g. PAY: the first part of its task keys, unique in the workspace')
+      .argument('<name...>', 'project name (quote it, or pass the words)')
+      .option('--description <text>', 'what the project is for; "-" reads it from stdin')
+      .option('--repository <url>', 'link this git repository, e.g. https://github.com/northwind/payments')
+      .option('--link', "link this clone's git remote instead, as zamu link does")
+      .option('--agents', 'write the zamu block into AGENTS.md (or CLAUDE.md), as zamu agents does'),
+  ).action((key: string, name: string[], options) => createProject(context, key, name, options));
 
   leaf(
     projects
@@ -861,6 +876,11 @@ the write waits in the offline queue).`,
       .option('--project <KEY>', PROJECT_HELP)
       .option('--dir <path>', 'the Backlog.md folder (default: backlog at the repository root)')
       .option('--dry-run', 'list what would change and write nothing')
+      .option(
+        '--check',
+        'write nothing and say whether the folder is behind: exit code 0 when it matches the project, 8 ' +
+          'when an export would write or remove files, another one when the check failed',
+      )
       .option('--force', 'write even when the exported folders have uncommitted changes'),
   ).action((options) => backlogExport(context, options));
 
@@ -874,7 +894,7 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
   const program = buildProgram(context);
   try {
     await program.parseAsync([...argv], { from: 'user' });
-    return EXIT.ok;
+    return context.exitCode ?? EXIT.ok;
   } catch (error) {
     if (error instanceof CommanderError) {
       // --help and --version end here with exit code 0.

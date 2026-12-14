@@ -455,6 +455,7 @@ or switched. Use the export to keep a readable copy in the repository, or to lea
 zamu backlog export --dry-run                     # list what would change, write nothing
 zamu backlog export                               # backlog/ at the repository root
 zamu backlog export --project PAY --dir docs/backlog
+zamu backlog export --check                       # is the folder behind? answers with the exit code
 ```
 
 The files come from `GET /api/v1/projects/{project}/backlog/export`, which a read-only key can call. The
@@ -507,8 +508,91 @@ project.
 
 ### Keep the copy current
 
-The copy is as fresh as the last export. Zamu does not read back edits made to the exported files. Run the
-export again and commit the result whenever you want the copy to catch up.
+The copy is as fresh as the last export. Zamu does not read back edits made to the exported files. Let a
+nightly job export and commit, so that nobody has to think of it and no change set carries task files next to
+its own work. `zamu instructions` and the block `zamu agents` writes tell agents the same: don't export after
+each change.
+
+`zamu backlog export --check` writes nothing and says whether the folder is behind the project:
+
+```text
+$ zamu backlog export --check
+backlog is behind PAY: 3 files to write, 1 to remove.
+  zamu backlog export --dry-run lists them, and zamu backlog export writes them.
+```
+
+| Exit code | Meaning                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------- |
+| 0         | The folder matches the project.                                                                |
+| 8         | The folder is behind: an export would write or remove files.                                   |
+| Any other | The check failed, so it says nothing about the folder. See [exit codes](agents.md#exit-codes). |
+
+The check compares the files on disk, so it doesn't matter whether they are committed. It fails with exit code
+1 when there is no such folder, or when you add `--dry-run` or `--force`, with 5 when the server can't be
+reached and with 6 when the project still mirrors.
+
+#### A nightly job
+
+Save this script as `zamu-export.sh` on a machine that is always on, and make it executable:
+
+```sh
+#!/bin/sh
+# Keeps the Backlog.md copy in one clone current. Usage: zamu-export.sh CLONE [FOLDER]
+set -eu
+cd "$1"
+folder=${2:-backlog}
+
+git pull --ff-only --quiet
+
+status=0
+zamu backlog export --check --dir "$folder" || status=$?
+case $status in
+  0) ;;
+  8) zamu backlog export --dir "$folder" ;;
+  *)
+    echo "The check failed with exit code $status, so nothing was exported." >&2
+    exit "$status"
+    ;;
+esac
+
+# Stage the folders the export owns, and nothing else.
+for path in "$folder/tasks" "$folder/archive/tasks" "$folder/completed" "$folder/milestones"; do
+  if [ -d "$path" ] || [ -n "$(git ls-files -- "$path")" ]; then
+    git add -- "$path"
+  fi
+done
+git diff --cached --quiet || git commit --quiet -m "chore(backlog): nightly export"
+# Also sends the commit of a night whose push failed.
+git push --quiet
+```
+
+Then run it every night at 02:00 with one line in the crontab:
+
+```text
+0 2 * * * PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin" "$HOME/bin/zamu-export.sh" "$HOME/zamu-exports/payments"
+```
+
+What the job needs:
+- A clone of its own, on the branch that holds the copy. Nobody works in it.
+- `zamu` on the `PATH` of the line above, with a login for the workspace (`zamu login --key -`). A read-only
+  key is enough.
+- The project linked to the repository (`zamu link`), or a `.zamu.json` that names it.
+- A Git name and email in the clone, and the right to push to that branch.
+- The folder in the repository. Run the first `zamu backlog export` by hand, next to a `config.yml`.
+
+The script stops at the first command that fails. It never forces a push and never merges. When the branch has
+moved in a way it can't fast-forward, or the host refuses the push, it ends with an error for a person to look
+at. Cron mails what the script prints, so check that the machine can send mail, or send the output to a file.
+
+#### Is there a job for this repository?
+
+Look at the history of the copy. A nightly job leaves its own commits:
+
+```sh
+git log --oneline -5 -- backlog/tasks
+```
+
+Where there is none, the copy changes only when somebody runs `zamu backlog export` and commits the result.
 
 ### When the export refuses
 
