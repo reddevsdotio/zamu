@@ -130,5 +130,6 @@ describe('built web server startup', () => {
       for (const child of children.splice(0)) if (child.exitCode === null) child.kill('SIGKILL');
       await database.drop();
     }
-  });
+    // Migrates a database and starts the server twice, which takes over 5 s when the whole suite runs.
+  }, 30_000);
 });

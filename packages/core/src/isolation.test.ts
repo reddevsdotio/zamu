@@ -56,7 +56,15 @@ import {
   updateRepositorySettings,
 } from './repository';
 import { loadEncryptionKey } from './secrets';
-import { bulkUpdateTasks, createTask, getTask, listTasks, setStatusFromSource, updateTask } from './tasks';
+import {
+  bulkUpdateTasks,
+  createTask,
+  createTasks,
+  getTask,
+  listTasks,
+  setStatusFromSource,
+  updateTask,
+} from './tasks';
 import {
   addMember,
   createPullRequestRow,
@@ -383,6 +391,18 @@ describe('workspace isolation', () => {
 
     await expectRefused(createTask(ctx, patA, { project: 'PAY', title: 'x', assignee: globex.member.id }));
     await expectRefused(createTask(ctx, patA, { project: 'PAY', title: 'x', milestone: ids.milestone }));
+    // M10: the description search, the drift filter, and a batch naming Globex's rows.
+    expect((await listTasks(ctx, patA, { text: MARK })).items).toEqual([]);
+    expectNoLeak(await listTasks(ctx, patA, { drift: 'any' }));
+    for (const entry of [
+      { assignee: globex.member.id },
+      { milestone: ids.milestone },
+      { wave: ids.wave },
+      { parent: 'PAY-3' },
+      { blockedBy: ['PAY-4'] },
+    ]) {
+      await expectRefused(createTasks(ctx, patA, { project: 'PAY', tasks: [{ title: 'x', ...entry }] }));
+    }
     await expectRefused(updateTask(ctx, patA, { key: 'PAY-1', assignee: globex.agent.id }));
     await expectRefused(updateTask(ctx, patA, { key: 'PAY-1', milestone: ids.milestone }));
     await expectRefused(updateTask(ctx, patA, { key: 'PAY-1', cycle: 1 }));
@@ -653,6 +673,17 @@ describe('workspace isolation', () => {
     const contents = await getWorkspaceContents(ctx, acme.ownerActor);
     expect(contents.projects).toBe(1);
     expectNoLeak(await updateWorkspace(ctx, acme.ownerActor, { name: 'Acme Inc' }));
+  });
+
+  it('a batch finds its tasks, milestone and labels in Acme', async () => {
+    await createMilestone(ctx, acme.ownerActor, { project: 'PAY', name: 'Acme batch' });
+    const { tasks } = await createTasks(ctx, patA, {
+      project: 'PAY',
+      tasks: [{ title: 'Acme batch', milestone: 'Acme batch', labels: ['acme-label'], blockedBy: ['PAY-1'] }],
+    });
+    const task = await getTask(ctx, patA, { key: tasks[0]?.key as string });
+    expect(task.blockedBy?.map((blocker) => blocker?.title)).toEqual(['Acme one']);
+    expectNoLeak(task);
   });
 
   it('left every Globex row as it was', async () => {

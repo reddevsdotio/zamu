@@ -84,6 +84,7 @@ repository links and pull requests, the archive, and notifications.
 - `criteria.ts` applies the operations on criteria and done items. It also holds the finishing rule: an
   agent can't move a task to In review or Done while an item is open.
 - `waves.ts` holds the waves, the gate results and the lock rule (see [Waves and gates](#waves-and-gates)).
+- `drift.ts` decides whether a task's status is out of date (see [Status drift](#status-drift)).
 - `notifications.ts` writes every notification, reads the Inbox and stores the switches (see
   [Notifications](#notifications)).
 
@@ -404,6 +405,41 @@ Wave writes take row locks in a fixed order:
   row.
 - Writes that touch only waves lock the milestone row. That keeps the numbers dense when two reorders race.
 
+### Status drift
+
+A task drifts when its status no longer says what is going on. `packages/core/src/drift.ts` holds the rule,
+and nothing about it is stored. It gives one of three kinds, or none:
+- `settled`: every item is checked or waived, and the task is not in review yet.
+- `started`: an item is checked, and the task is still in Backlog or Todo.
+- `quiet`: the task is In progress, its last change or comment is over 7 days old, and no check-again day lies
+  ahead.
+
+The file has the rule twice. `driftOf` takes a row that is already loaded. `driftKindSql` is the same rule in
+SQL, for finding the drifting tasks of a workspace without loading the others. `drift.test.ts` runs both on
+the same tasks and fails when they differ.
+
+Three places read it:
+- The `drift` filter of the task list (SQL).
+- The `drift` field of each list row (the function).
+- The Status out of date group on Home (SQL), which is one more branch of Home's query. Home's counts leave
+  it out.
+
+### Creating several tasks at once
+
+`createTasks` in `tasks.ts` serves `POST /tasks/batch`. It runs in one transaction, so a refused entry leaves
+nothing behind.
+- Each entry goes through the steps `createTask` uses: `draftNewTask`, `insertNewTask` and `recordNewTask`.
+  Defaults, history and refusals are those of a single create.
+- The function looks up keys, milestones and waves first, then takes one run of task numbers. The numbers
+  follow the order of the request. Parents go in before their subtasks, and blockers once every row exists.
+- `tasksBatchIssues` in `packages/contracts` finds the faults between entries, such as a repeated `ref` or a
+  loop. The server calls it, and so does `zamu tasks create --from --dry-run`.
+
+The transaction locks the project row with `for no key update`, then the existing tasks it names, the
+milestones and the waves. A plain `for update` on the project could deadlock. A wave write holds task rows
+when it inserts its history, and those history rows reference the project, which takes a `key share` lock on
+it. `for no key update` lets that lock through and still stops two creates from taking the same numbers.
+
 ### Notifications
 
 `packages/core/src/notifications.ts` is the only code that writes a notification. Each write path calls it
@@ -411,7 +447,7 @@ inside the transaction of the change that causes the notification, so a change t
 and there is no outbox or job in between:
 - `createComment` and `updateComment` in `comments.ts` call `notifyMentions` after storing the mentions. An
   edit passes only the members it adds.
-- `createTask`, `applyTaskPatch` (bulk changes too) and `setStatusFromSource` in `tasks.ts` call
+- `createTask`, `createTasks`, `applyTaskPatch` (bulk changes too) and `setStatusFromSource` in `tasks.ts` call
   `notifyTaskChange` or `notifyTaskChanges` for assignments and moves to In review or Done.
 - The `notifications.dates` job calls `sendDateNotifications`. The unique index makes a second run on the same
   day write nothing.

@@ -24,6 +24,7 @@ import {
   CycleState,
   cycleLengthDays,
   DEFAULT_INBOX_LIMIT,
+  DRIFT_KINDS,
   GateResultState,
   GitConnectionId,
   GitProvider,
@@ -150,6 +151,15 @@ export const DEFAULT_ARCHIVED_FILTER = 'exclude' satisfies ArchivedFilter;
 export const CHECK_AGAIN_FILTERS = ['waiting', 'ready', 'set', 'none'] as const;
 export const CheckAgainFilter = z.enum(CHECK_AGAIN_FILTERS);
 export type CheckAgainFilter = z.infer<typeof CheckAgainFilter>;
+
+/** M10: a status-drift filter value: one kind, or `any` for every task that drifts. */
+export const DRIFT_ANY = 'any';
+export const DRIFT_FILTERS = [DRIFT_ANY, ...DRIFT_KINDS] as const;
+export const DriftFilter = z.enum(DRIFT_FILTERS);
+export type DriftFilter = z.infer<typeof DriftFilter>;
+
+/** M10: shortest ListTasksInput.text, in characters. */
+export const MIN_SEARCH_TEXT_LENGTH = 2;
 
 export const TASK_LIST_ORDERS = ['list', 'board'] as const;
 /** list: status, priority desc, updated desc (M1). board: status, then rank. */
@@ -444,6 +454,18 @@ export const ListTasksInput = z.object({
   cycle: oneOrMany(CycleFilter, 'Use a cycle number, current, next or none').optional(),
   /** Matches the title, the task key or the Backlog.md id. */
   q: z.string().trim().max(200).optional(),
+  /**
+   * M10: search: matches the title, the description, the task key or the Backlog.md id, ignoring
+   * case. `q` stays the light one the command palette sends on every keystroke.
+   */
+  text: z
+    .string()
+    .trim()
+    .min(MIN_SEARCH_TEXT_LENGTH, `Search for ${MIN_SEARCH_TEXT_LENGTH} characters or more`)
+    .max(200, 'Keep the search to 200 characters or fewer')
+    .optional(),
+  /** M10: one value or several (any of them), see DriftFilter: tasks whose status is out of date. */
+  drift: oneOrMany(DriftFilter, `Use ${DRIFT_FILTERS.join(', ')}`).optional(),
   /** Omitted: hidden tasks are left out. */
   hidden: HiddenFilter.optional(),
   /** M5: label ids; a task matches when it has any of them. */

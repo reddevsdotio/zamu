@@ -7,7 +7,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
-import { act, configure, render, screen, waitFor, within } from '@testing-library/react';
+import { act, configure, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type {
   GetHomeInput,
@@ -24,8 +24,7 @@ import { HOME_GROUPS_BY_TAB } from '@zamu/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closePeek, usePeek } from '~/features/peek/store';
 import { readTaskNavigation } from '~/features/views';
-import { testWorkspace } from '~/lib/testing';
-import { WorkspaceProvider } from '~/lib/workspace';
+import { renderInWorkspace, testWorkspace } from '~/lib/testing';
 import { UIProvider } from '~/ui';
 import { HomeScreen, resetHomeShownAllForTests } from './HomeScreen';
 import { resetOpenGroupsForTests } from './open-groups';
@@ -213,6 +212,32 @@ const CHECK_AGAIN: HomeItem = {
   pills: [],
 };
 
+// M10: one task per drift kind, "started" in Backlog and in Todo, then more settled ones (PAY-3xx).
+const driftItem = (
+  key: string,
+  title: string,
+  drift: 'settled' | 'started' | 'quiet',
+  overrides: Partial<TaskListItem> = {},
+  since: string | null = null,
+): HomeItem => ({
+  task: task(key, title, { assignee: asAssignee(CLAUDE, ANA), ...overrides }),
+  reason: { kind: 'drift', drift, since },
+  relation: 'agent',
+  pills: [],
+});
+const DRIFTING: HomeItem[] = [
+  driftItem('PAY-160', 'Refund receipts by email', 'settled', { status: 'in_progress' }),
+  driftItem('PAY-161', 'Show fees on the payout page', 'started', { status: 'todo' }),
+  driftItem('WEB-41', 'Cookie banner wording', 'started', { status: 'backlog' }),
+  driftItem(
+    'WEB-42',
+    'Compress the hero images',
+    'quiet',
+    { status: 'in_progress', updatedAt: ago(20 * 24 * 60 * MIN) },
+    ago(12 * 24 * 60 * MIN),
+  ),
+];
+
 function group(key: HomeGroup['key'], items: HomeItem[], total = items.length): HomeGroup {
   return { key, total, items };
 }
@@ -254,6 +279,8 @@ interface FakeOptions {
   older?: number;
   /** Mine has only older reviews. */
   onlyOlder?: boolean;
+  /** M10: rows in "Status out of date": the four of DRIFTING, then settled ones. */
+  drift?: number;
 }
 
 function reviewItem(n: number, minutes: number): HomeItem {
@@ -271,6 +298,10 @@ function reviewItem(n: number, minutes: number): HomeItem {
 const range = (count: number, from = 0) => Array.from({ length: count }, (_, index) => from + index);
 
 function homeFor(tab: HomeTab, options: FakeOptions): Home {
+  const drifting = [
+    ...DRIFTING,
+    ...range(20).map((n) => driftItem(`PAY-${300 + n}`, `Settled number ${n}`, 'settled')),
+  ].slice(0, options.drift ?? 0);
   const byTab: Record<HomeTab, HomeGroup[]> = {
     mine: options.clear
       ? [
@@ -281,6 +312,7 @@ function homeFor(tab: HomeTab, options: FakeOptions): Home {
           group('mentions', []),
           group('blocked', []),
           group('overdue', []),
+          group('drift', drifting),
           group('assigned', [ASSIGNED], 4),
         ]
       : [
@@ -301,6 +333,7 @@ function homeFor(tab: HomeTab, options: FakeOptions): Home {
           group('mentions', [MENTION]),
           group('blocked', [BLOCKED]),
           group('overdue', []),
+          group('drift', drifting),
           group('assigned', [ASSIGNED], 34),
         ],
     everyone: [
@@ -310,6 +343,10 @@ function homeFor(tab: HomeTab, options: FakeOptions): Home {
       group('blocked', [{ ...BLOCKED, relation: null }]),
       group('overdue', []),
       group('dueThisWeek', []),
+      group(
+        'drift',
+        drifting.map((entry) => ({ ...entry, relation: null })),
+      ),
     ],
     agents: [group('waiting', [{ ...REVIEW, relation: null }])],
   };
@@ -432,12 +469,11 @@ function renderHome(url = '/w/acme') {
     routeTree: root.addChildren([home, taskPage, membersPage]),
     history: createMemoryHistory({ initialEntries: [url] }),
   });
-  const { unmount } = render(
+  const { unmount } = renderInWorkspace(
     <QueryClientProvider client={queryClient}>
-      <WorkspaceProvider workspace={workspace}>
-        <RouterProvider router={router} />
-      </WorkspaceProvider>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
+    { workspace },
   );
   return { router, unmount };
 }
@@ -756,6 +792,80 @@ describe('Home', () => {
       await openGroup(user, /^Merged with open criteria/);
       expect(row('WEB-31')).toHaveTextContent('Merged with 3 open items');
       expect(row('PAY-150')).toHaveTextContent('Merged with 2 open criteria');
+    });
+  });
+
+  describe('M10 "Status out of date"', () => {
+    const titles = () =>
+      screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent ?? '');
+    const pill = (key: string) => row(key).querySelector('[data-row-pill]')?.textContent;
+
+    it('sits before Assigned on Mine, collapsed, with the reason as the pill', async () => {
+      api.current = createFake({ drift: 4 });
+      const user = userEvent.setup();
+      renderHome();
+      await screen.findByText('Idempotency keys for payouts');
+      expect(titles()).toEqual([
+        'Needs your review1Agents and teammates asked you to look',
+        'Mentions1Unanswered',
+        'Blocked1Your tasks waiting on another task',
+        "Status out of date4Your tasks and your agents'",
+        'Assigned to you34By due date, then priority',
+      ]);
+      expect(header(/^Status out of date/)).toHaveAttribute('aria-expanded', 'false');
+      // A hint: the tab shows the server's count as it is.
+      expect(screen.getByRole('tab', { name: /Mine/ })).toHaveTextContent('Mine3');
+      await openGroup(user, /^Status out of date/);
+      expect(pill('PAY-160')).toBe('All items settled');
+      expect(pill('PAY-161')).toBe('Started, still Todo');
+      expect(pill('WEB-41')).toBe('Started, still Backlog');
+      expect(pill('WEB-42')).toBe('Quiet for 12 days');
+      // The age counts from the same day as the pill, not from the update 20 days ago.
+      expect(row('WEB-42')).toHaveTextContent('1 w');
+      for (const key of ['PAY-160', 'PAY-161', 'WEB-41', 'WEB-42']) {
+        expect(row(key).querySelectorAll('[data-row-pill], [data-due]')).toHaveLength(1);
+      }
+    });
+
+    it('comes last on Everyone', async () => {
+      api.current = createFake({ drift: 4 });
+      const user = userEvent.setup();
+      renderHome('/w/acme?tab=everyone');
+      await screen.findByText('Idempotency keys for payouts');
+      expect(titles()).toEqual(['Needs review1In 1 project', 'Blocked1', 'Status out of date4']);
+      expect(screen.getByRole('tab', { name: /Everyone/ })).toHaveTextContent('Everyone2');
+      await openGroup(user, /^Status out of date/);
+      expect(pill('WEB-42')).toBe('Quiet for 12 days');
+      expect(row('WEB-42')).toHaveTextContent('claude-dev · 1 w');
+    });
+
+    it('shows five rows, then "Show N more", and stays open on the next visit', async () => {
+      api.current = createFake({ drift: 9 });
+      const user = userEvent.setup();
+      const first = renderHome();
+      await screen.findByText('Idempotency keys for payouts');
+      await user.click(header(/^Needs your review/));
+      await openGroup(user, /^Status out of date/);
+      expect(document.querySelectorAll('[data-task-key]')).toHaveLength(5);
+      await user.click(screen.getByRole('button', { name: 'Show 4 more' }));
+      expect(document.querySelectorAll('[data-task-key]')).toHaveLength(9);
+      first.unmount();
+      renderHome();
+      expect(await screen.findByText('Refund receipts by email')).toBeInTheDocument();
+      expect(header(/^Status out of date/)).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('shows on Mine instead of All clear when nothing else waits, and is found by the search', async () => {
+      api.current = createFake({ clear: true, drift: 4 });
+      const user = userEvent.setup();
+      renderHome();
+      // The first group with rows, so it starts open.
+      expect(await screen.findByText('Refund receipts by email')).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'All clear' })).toBeNull();
+      expect(screen.getByRole('tab', { name: /Mine/ })).toHaveTextContent(/^Mine$/);
+      await user.type(screen.getByRole('searchbox', { name: 'Search Home' }), 'cookie');
+      expect(screen.queryByText('Refund receipts by email')).toBeNull();
+      expect(row('WEB-41')).toBeInTheDocument();
     });
   });
 

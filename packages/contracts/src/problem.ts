@@ -304,15 +304,25 @@ export function problem(
   };
 }
 
+/**
+ * A path as problems write it: dotted. M10: an entry of POST /tasks/batch reads tasks[3].parent
+ * (batchIssuePath), like the paths core gives that route.
+ */
+function issuePath(segments: string[]): string {
+  const [list, index, ...rest] = segments;
+  return list === 'tasks' && index !== undefined && /^\d+$/.test(index)
+    ? [`tasks[${index}]`, ...rest].join('.')
+    : segments.join('.');
+}
+
 /** Converts Zod (or Standard Schema) issues into Problem issues. */
 export function toProblemIssues(
   issues: readonly { path?: readonly (PropertyKey | { key: PropertyKey })[]; message: string }[],
 ): ProblemIssue[] {
   return issues.map((issue) => ({
-    path: (issue.path ?? [])
-      .map((segment) => (typeof segment === 'object' ? segment.key : segment))
-      .map(String)
-      .join('.'),
+    path: issuePath(
+      (issue.path ?? []).map((segment) => String(typeof segment === 'object' ? segment.key : segment)),
+    ),
     message: issue.message,
   }));
 }

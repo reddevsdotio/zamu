@@ -2,7 +2,8 @@
 // workspace has its own PAY and its own claude-dev, every key stays in its workspace, the admin
 // still lands on the first workspace, and a second run adds keys without duplicating anything.
 // With pullRequests, PAY has requests in every state, archived tasks and check-again days. With inbox
-// (and everything else scripts/dev-seed.ts turns on), the admin's Inbox matches the M9 design's sample.
+// (and everything else scripts/dev-seed.ts turns on), the admin's Inbox matches the M9 design's sample, and
+// PAY has a task for each kind of status drift.
 import { createAuth } from '@zamu/auth';
 import { type Actor, type CoreContext, listInbox } from '@zamu/core';
 import { createTestDatabase, type TestDatabase } from '@zamu/db/test';
@@ -312,6 +313,41 @@ describe('dev seed with the Inbox sample', () => {
     const page = await listInbox(inboxCore, ana(), { tab: 'unread', limit: 100 });
     const mention = page.items.find((item) => item.actor?.name === 'review-bot');
     expect(mention?.onBehalfOf).toMatchObject({ id: seeded.member?.id, name: 'Tomás Berg' });
+  });
+
+  it('has one PAY task for each kind of status drift, in Home on Mine and Everyone', async () => {
+    const seedHandle = createApiFetchHandler(inboxCore);
+    const read = async (path: string) => {
+      const response = await seedHandle(
+        new Request(`${ORIGIN}${path}`, { headers: { authorization: `Bearer ${seeded.adminKey}` } }),
+      );
+      expect(response.status).toBe(200);
+      // biome-ignore lint/suspicious/noExplicitAny: response bodies are checked field by field
+      return (await response.json()) as any;
+    };
+    const expected = [
+      ['Compare card processor fees for Q1', 'quiet'],
+      ['Resend a payout receipt from the support page', 'settled'],
+      ['Show the refund reason on the invoice', 'started'],
+    ];
+    type Row = { key: string; title: string; drift: { kind: string; since: string | null } };
+    const rows: Row[] = (await read('/api/v1/tasks?drift=any')).items;
+    expect(rows.map((task) => [task.title, task.drift.kind]).sort()).toEqual(expected);
+    const quiet = rows.find((task) => task.drift.kind === 'quiet');
+    const days = (Date.now() - Date.parse(quiet?.drift.since ?? '')) / 86_400_000;
+    expect(Math.floor(days)).toBe(12);
+
+    // The last tasks of PAY: the keys of the tasks before them don't move.
+    const pay = seeded.createdProjects.find((project) => project.key === 'PAY');
+    const last = [2, 1, 0].map((back) => `PAY-${(pay?.tasks as number) - back}`);
+    expect(rows.map((task) => task.key).sort()).toEqual(last.sort());
+
+    for (const tab of ['mine', 'everyone']) {
+      const home = await read(`/api/v1/home?tab=${tab}`);
+      const group = home.groups.find((item: { key: string }) => item.key === 'drift');
+      const kinds = group.items.map((item: { reason: { drift: string } }) => item.reason.drift);
+      expect(kinds, tab).toEqual(['settled', 'started', 'quiet']);
+    }
   });
 
   it('gives claude-dev one unread assignment', async () => {

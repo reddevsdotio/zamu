@@ -183,7 +183,8 @@ In the web app:
 - The task view shows one small Backlog.md badge, which links to the file.
 - A field shows a lock only when you point at it or try to change it, and the pickers open read-only.
 - The board does not let you move a mirrored card to another column.
-- New task is disabled and says that tasks are created in Backlog.md.
+- New task is disabled and says that tasks are created in Backlog.md. The API and `zamu` refuse new tasks
+  too, one by one or from a file (`POST /api/v1/tasks/batch`, `zamu tasks create --from`).
 - Changes to several tasks at once don't work in a mirrored project. That covers the action bar and
   `POST /api/v1/tasks/bulk`.
 

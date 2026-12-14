@@ -8,6 +8,7 @@ import {
   type Comment,
   CYCLE_STATE_LABELS,
   type CycleState,
+  type DriftKind,
   type EntrySource,
   formatWaveNumber,
   GATE_STATE_LABELS,
@@ -26,6 +27,7 @@ import {
   type PullRequestLinkHow,
   type PullRequestState,
   TASK_STATUS_LABELS,
+  type TaskDrift,
   type TaskStatus,
   type TaskWave,
   type TimelineItem,
@@ -411,6 +413,21 @@ export function mergedOpenText({
   return `Merged with ${total} open ${total === 1 ? 'item' : 'items'}`;
 }
 
+/**
+ * M10: why a status is out of date, in one cell: "all items settled", "started, still Todo", "quiet
+ * 12 d" (whole days since `now`, in milliseconds). Empty when it isn't.
+ */
+export function driftLabel(drift: TaskDrift | null | undefined, status: TaskStatus, now: number): string {
+  if (!drift) return '';
+  const words: Record<DriftKind, () => string> = {
+    settled: () => 'all items settled',
+    started: () => `started, still ${statusLabel(status)}`,
+    quiet: () =>
+      drift.since ? `quiet ${Math.floor((now - Date.parse(drift.since)) / 86_400_000)} d` : 'quiet',
+  };
+  return words[drift.kind]();
+}
+
 /** "2026-12-01: Wait for the bank's answer". */
 export function checkAgainLabel(checkAgain: CheckAgain): string {
   return `${checkAgain.on}: ${checkAgain.reason}`;
@@ -614,8 +631,8 @@ function activityLine(activity: Activity, style: Style): string {
 }
 
 /**
- * Activity as one line each, comments and notes as indented blocks set off by blank lines, oldest
- * first.
+ * Activity as one line each, comments and notes as indented blocks set off by blank lines, in the
+ * order given.
  */
 export function timelineText(items: TimelineItem[], style: Style): string {
   const lines: string[] = [];

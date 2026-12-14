@@ -215,7 +215,7 @@ matches the version installed. That keeps the block `zamu agents` writes short.
 
 ```sh
 zamu instructions                # overview: the work record, the rules, the exit codes
-zamu instructions creating       # search before creating; criteria that can be tested
+zamu instructions creating       # search before creating; testable criteria; several tasks from a file
 zamu instructions working        # the Inbox, the work branch, the plan, notes, Closes: lines, check-again days
 zamu instructions finishing      # the final summary, stopping at In review, the final report
 zamu instructions planning       # the plan link, waves with gates, zamu milestones show
@@ -232,6 +232,7 @@ git switch -c claude/pay-142-retry-queue  # the branch the pull request will com
 zamu tasks update PAY-142 --status in_progress --plan - < plan.md
 zamu notes add PAY-142 "Retry queue written and tested"
 zamu tasks update PAY-142 --check-ac 1 --check-ac 2 --check-dod 1
+zamu tasks show PAY-142 --brief           # what is left: the fields, criteria and done items
 zamu tasks update PAY-142 --final-summary - --status in_review < summary.md
 zamu inbox read 0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4d01   # the mention it answered
 ```
@@ -241,6 +242,40 @@ to mark read what it handled. See [The Inbox](#the-inbox).
 
 `--mine` lists the tasks assigned to the key's owner across every project the key can read. Add `--project`
 to narrow it to one or more projects.
+
+### Search before creating
+
+Two tasks for one piece of work split its history, so an agent looks first:
+
+```sh
+zamu search "failed payout"                  # every project the key can read, any status
+zamu search "failed payout" --project PAY
+```
+
+`zamu search` finds the text in titles, descriptions, keys and Backlog.md IDs, and ignores case. It matches
+the text as one phrase, so one or two words find more than a whole sentence. It leaves out archived tasks
+unless you pass `--archived include`. `zamu tasks list --search "text"` is the same search with every other
+filter of the list. Both need Zamu 0.16 or newer on the server.
+
+### Read only what you need
+
+A long task costs an agent a lot of text. `zamu tasks show` can print less of it:
+
+```sh
+zamu tasks show PAY-142 --brief                   # the fields, the criteria and the done items
+zamu tasks show PAY-142 --section plan,notes      # only these parts
+zamu tasks show PAY-142 --section comments --newest-first
+```
+
+The parts are `criteria`, `dod`, `description`, `plan`, `summary`, `notes`, `comments` and `history`. With
+`--json`, zamu always prints the whole task.
+
+### When an agent types the wrong name
+
+zamu accepts some names agents often guess, such as `zamu task view` for `zamu tasks show` and `--body` for
+`--description`. For others it exits with code 1 and names the right command:
+`(Did you mean zamu comments add KEY "text"?)`. The
+[CLI reference](../apps/cli/README.md#other-names) has the list.
 
 ## Exit codes
 
@@ -313,6 +348,29 @@ The lists and texts have limits:
 
 The [CLI reference](../apps/cli/README.md#work-record) lists every flag.
 
+### Keep the status up to date
+
+People read the board, not the checklists, so a status that lags behind the work misleads them. zamu helps in
+two ways.
+
+An update that changes an item prints the numbered lists, then a hint when the status doesn't fit them:
+
+```text
+Hint: PAY-142 is still Todo. Add --status in_progress when you start it.
+Hint: every item of PAY-142 is settled. Move it to In review with --status in_review.
+```
+
+`zamu tasks list --mine --drift` lists the agent's tasks whose status is out of date:
+
+| DRIFT column          | Kind      | What to do                                                                             |
+| --------------------- | --------- | -------------------------------------------------------------------------------------- |
+| `all items settled`   | `settled` | Write the final summary and move the task to In review                                 |
+| `started, still Todo` | `started` | Move it to In progress                                                                 |
+| `quiet 12 d`          | `quiet`   | Nothing happened for over 7 days. Go on, or set a [check-again day](#check-again-days) |
+
+The agent's person sees the same tasks on Home, under Status out of date (see
+[guide.md](guide.md#status-out-of-date)).
+
 ### An agent can't finish a task with open items
 
 An agent can't move a task to In review or Done while a criterion or done item is open. The server answers
@@ -329,6 +387,71 @@ zamu: PAY-142 has open items: criterion 6. Check or waive them before moving it 
 
 The rule applies to agents only. A person moving the task in the web app sees the open items first and can
 move it anyway.
+
+## Create several tasks from a file
+
+An agent that turns a plan into tasks writes them in one JSON file instead of running `zamu tasks create`
+once per task:
+
+```json
+{
+  "project": "PAY",
+  "tasks": [
+    {
+      "ref": "ledger",
+      "title": "Ledger entries for payouts",
+      "priority": "high",
+      "milestone": "Payouts v2",
+      "wave": 1,
+      "criteria": ["Entries balance for every payout in the staging run"]
+    },
+    {
+      "ref": "screens",
+      "title": "Payout screens",
+      "description": "The list and the detail page.",
+      "labels": ["ui"],
+      "blockedBy": ["ledger"],
+      "criteria": ["The list shows the last 50 payouts"],
+      "doneItems": ["Screenshot attached"]
+    },
+    { "title": "Empty state for payouts", "parent": "screens" }
+  ]
+}
+```
+
+```text
+$ zamu tasks create --from tasks.json --dry-run
+tasks.json is valid: 3 tasks for PAY. Nothing was created.
+...
+$ zamu tasks create --from tasks.json
+Created 3 tasks in PAY.
+REF      KEY      TITLE
+ledger   PAY-127  Ledger entries for payouts
+screens  PAY-128  Payout screens
+-        PAY-129  Empty state for payouts
+```
+
+- A file holds 1 to 100 tasks of one project. The server creates all of them or none.
+- `ref` is a name that lives only in the file. Other entries use it in `parent` and `blockedBy`, next to
+  keys of tasks that exist.
+- Only `title` is required. An entry also takes `status`, `assignee`, `dueDate`, `cycle`, `plan`,
+  `skipDefaultDoneItems` and `checkAgain`. The
+  [CLI reference](../apps/cli/README.md#create-tasks-from-a-file) describes each field.
+- `--dry-run` checks the shape of the file and the `ref`s without asking the server. Task keys, milestones,
+  waves, cycles and assignees are checked when you create the tasks.
+- `--from -` reads the file from stdin.
+
+A refusal names the entry, counted from 1, and the field:
+
+```text
+$ zamu tasks create --from tasks.json
+zamu: tasks.json was refused. Nothing was created.
+  Task 2 "Payout screens", parent: Task PAY-999 not found
+```
+
+Fix the file and run it again, since nothing was created. One case needs a look first. When the connection
+breaks before the answer arrives, the server may have created the tasks. zamu says so, exits with code 5 and
+gives the command that lists the newest tasks.
 
 ## Where a change comes from
 
@@ -450,7 +573,7 @@ zamu queues these writes, and only on an existing task:
 - A wave change (`--wave`, `--no-wave`), once zamu has seen the milestone's waves on this machine (see
   [Plans, waves and gates](#plans-waves-and-gates)).
 
-Every other write, such as creating a task, fails as before.
+Every other write, such as creating a task or several from a file, fails as before.
 
 Three commands show and change the queue:
 - `zamu queue` lists what waits.
@@ -634,6 +757,8 @@ zamu milestones show "Payouts v2"
 - `--position N` adds a wave in between, or moves one with `zamu waves update`. The other waves renumber.
 - `zamu waves remove` removes a wave with its gate results. Its tasks stay in the milestone, in no wave.
 - `zamu waves put` takes up to 100 tasks, all or nothing. `none` as the wave takes them out.
+- Tasks that don't exist yet can go straight into their waves: give each entry of a
+  [file of tasks](#create-several-tasks-from-a-file) its `milestone` and `wave`.
 
 Commands name a wave by its number (`3` or `W3`) or its name, ignoring case. They name the milestone by id,
 or by name with `--project` (or the folder's project).
@@ -735,6 +860,8 @@ The rule applies to agents only:
   `Warning: PAY-36 is in W4, which is locked until W3 passes.` on stderr.
 - Moves by a merged pull request or a Backlog.md refresh are never refused.
 - In bulk changes each refused task is listed.
+- One started task in a locked wave refuses a whole file of tasks. Leave its `status` out, and it waits in
+  Todo for its wave.
 
 ### Offline, access and mirrors
 
@@ -1001,6 +1128,7 @@ The Zod schemas live in `packages/contracts` (`cliDataSchemas` in `src/cli.ts`, 
 | `zamu.v1.tasks.list`        | `{ items: TaskListItem[], nextCursor, counts }`                                        |
 | `zamu.v1.tasks.show`        | `{ task: Task, activity: Activity[], timeline, timelineCounts }`                       |
 | `zamu.v1.tasks.create`      | `Task`                                                                                 |
+| `zamu.v1.tasks.batch`       | `{ project, dryRun, tasks: [{ ref, key, title }] }`: `key` is null with `--dry-run`    |
 | `zamu.v1.tasks.update`      | `Task`                                                                                 |
 | `zamu.v1.tasks.archive`     | `{ items: TaskListItem[] }`, in the order sent                                         |
 | `zamu.v1.tasks.restore`     | `{ items: TaskListItem[] }`, in the order sent                                         |
@@ -1082,6 +1210,10 @@ Since 0.12.0, waves and gates:
   `{ number, name }` of the wave it waits for.
 - Milestones carry `planUrl` and `waves`: `{ count, current, currentState, allPassed }`, or null.
 - History has a `wave` change.
+
+Since 0.16.0, list rows carry `drift`: `{ kind, since }`, or null when the status is fine. `kind` is
+`settled`, `started` or `quiet`. `since` is the last change or comment of a `quiet` task, and null for the
+other two.
 
 ### A task list
 

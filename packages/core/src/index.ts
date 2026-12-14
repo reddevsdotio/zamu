@@ -10,6 +10,7 @@ export * from './context';
 export * from './criteria';
 export * from './cycles';
 export * from './dashboard';
+export * from './drift';
 export * from './errors';
 export * from './git-connections';
 export * from './home';

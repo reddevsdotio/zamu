@@ -2,9 +2,10 @@
 // Problem bodies decoded into ORPCErrors that carry the contract's codes. Every request has 5 seconds
 // to connect and answer (M6): an agent's command never hangs on a server that is down or restarting,
 // and a write the offline queue accepts (queue.ts) is stored instead. The Backlog.md export (PM-32)
-// gets 2 minutes: it sends a whole project in one answer, which can take longer on a slow link. A login's requests name its
-// workspace in the x-zamu-workspace header (0.10), so a key used for another workspace fails loudly
-// with WORKSPACE_MISMATCH instead of reading the wrong data.
+// gets 2 minutes: it sends a whole project in one answer, which can take longer on a slow link. Creating
+// tasks from a file (M10) gets 30 seconds for up to 100 tasks. A login's requests name its workspace
+// in the x-zamu-workspace header (0.10), so a key used for another workspace fails loudly with
+// WORKSPACE_MISMATCH instead of reading the wrong data.
 import { createORPCClient } from '@orpc/client';
 import type { ContractRouterClient } from '@orpc/contract';
 import { OpenAPILink } from '@orpc/openapi-client/fetch';
@@ -25,13 +26,20 @@ export const REQUEST_TIMEOUT_MS = 5_000;
 /** The limit for requests that send a whole project back (PM-32). None of them can be queued. */
 export const LONG_REQUEST_TIMEOUT_MS = 120_000;
 
+/**
+ * The limit for POST /tasks/batch (M10): up to 100 tasks in one transaction. It can't be queued either,
+ * and giving up early would leave open whether the tasks exist.
+ */
+export const BATCH_REQUEST_TIMEOUT_MS = 30_000;
+
 /** GET paths that get LONG_REQUEST_TIMEOUT_MS: the Backlog.md export. */
 const LONG_REQUEST_PATHS = [/\/api\/v1\/projects\/[^/]+\/backlog\/export$/];
 
-/** The limit for one request: long for the export, REQUEST_TIMEOUT_MS for everything else. */
+/** The limit for one request: longer for the export and a batch, REQUEST_TIMEOUT_MS for everything else. */
 export function requestTimeout(request: Request): number {
-  if (request.method !== 'GET') return REQUEST_TIMEOUT_MS;
   const { pathname } = new URL(request.url);
+  if (request.method === 'POST' && pathname.endsWith('/api/v1/tasks/batch')) return BATCH_REQUEST_TIMEOUT_MS;
+  if (request.method !== 'GET') return REQUEST_TIMEOUT_MS;
   return LONG_REQUEST_PATHS.some((path) => path.test(pathname))
     ? LONG_REQUEST_TIMEOUT_MS
     : REQUEST_TIMEOUT_MS;
