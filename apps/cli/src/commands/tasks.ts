@@ -6,6 +6,7 @@ import {
   ASSIGNEE_ME,
   CreateCommentInput,
   CreateTaskInput,
+  DRIFT_ANY,
   FILTER_NONE,
   GetTaskInput,
   LabelId,
@@ -25,12 +26,13 @@ import {
 } from '@zamu/contracts';
 import type { ApiClient } from '../client';
 import { type CommandContext, emit } from '../context';
-import { CliError, EXIT, usageError } from '../errors';
+import { CliError, EXIT, serverError, toCliError, usageError } from '../errors';
 import {
   assigneeLabel,
   checkAgainLabel,
   cycleLabel,
   cycleStateLabel,
+  driftLabel,
   fields,
   formatDate,
   formatTime,
@@ -52,8 +54,9 @@ import {
 } from '../format';
 import { refPrefix } from '../mirrored';
 import { requireProject, resolveProject } from '../project';
-import { queueBehind, statusBucket } from '../queue';
+import { QueuedWrite, queueBehind, statusBucket } from '../queue';
 import { rememberedWaves } from '../waves-memory';
+import { createTasksFromFile } from './batch';
 import { resolveLabelIds } from './labels';
 import { noteSummary, postNote } from './notes';
 import {
@@ -273,6 +276,19 @@ function backlogFields(task: Task): [string, string][] {
   return entries;
 }
 
+/** The --append-notes values as one note, "-" read from stdin; undefined without the flag. */
+async function joinedNotes(
+  values: string[] | undefined,
+  read: (value: string) => Promise<string>,
+): Promise<string | undefined> {
+  return values?.length ? (await Promise.all(values.map(read))).join('\n\n') : undefined;
+}
+
+/** "Added note <id>" under the summary of a create or update that wrote one. */
+function addedNote(context: CommandContext, note: { id: string } | null): string {
+  return note ? `\nAdded note ${context.style.bold(note.id)}\n` : '';
+}
+
 /** The value of --cycle as the API takes it: a number, current, next, or null for none. */
 function cycleValue(value: string): string | null {
   const cycle = normalizeCycle(value);
@@ -312,9 +328,37 @@ export interface ListOptions {
   readyToCheck?: boolean;
   /** M7: include or only; archived tasks are left out without it. */
   archived?: string;
+  /** M10: text to find in the title, the description, the key or the Backlog.md id. */
+  search?: string;
+  /** M10: true without a value (every kind), else the kinds. */
+  drift?: true | string[];
   sort?: string;
   limit?: string;
   cursor?: string;
+}
+
+/** The input fields that say where to look or how to page. Any other one narrows the search. */
+const SCOPE_FIELDS = new Set(['project', 'text', 'archived', 'order', 'sort', 'limit', 'cursor']);
+
+/**
+ * A search that found nothing says where it looked, so nobody takes it for "there is no such task"
+ * when another project, another filter or the archive could hold it.
+ */
+function nothingFound(input: ListTasksInput): string {
+  const filtered = Object.keys(input).some((name) => !SCOPE_FIELDS.has(name));
+  const scope = input.project
+    ? `in ${input.project.join(', ')}`
+    : 'in any project you can read in this workspace';
+  const wider = [
+    ...(input.project ? ['Leave --project out to search every project you can read.'] : []),
+    ...(input.archived === undefined ? ['Archived tasks are left out: add --archived include.'] : []),
+    ...(/\s/.test(input.text ?? '')
+      ? ['The text is matched as one phrase: try a single word of it as well.']
+      : []),
+  ];
+  return `No tasks match "${input.text}" ${scope}${filtered ? ' with the other filters you gave' : ''}.\n${wider
+    .map((line) => `  ${line}\n`)
+    .join('')}`;
 }
 
 export async function listTasks(context: CommandContext, options: ListOptions): Promise<void> {
@@ -348,6 +392,8 @@ export async function listTasks(context: CommandContext, options: ListOptions): 
     ...(options.waiting ? { checkAgain: 'waiting' } : {}),
     ...(options.readyToCheck ? { checkAgain: 'ready' } : {}),
     ...(options.archived !== undefined ? { archived: normalizeChoice(options.archived) } : {}),
+    ...(options.search !== undefined ? { text: options.search } : {}),
+    ...(options.drift !== undefined ? { drift: options.drift === true ? DRIFT_ANY : options.drift } : {}),
     ...(options.sort !== undefined ? { sort: normalizeChoice(options.sort) } : {}),
     ...(options.limit !== undefined ? { limit: options.limit } : {}),
     ...(options.cursor !== undefined ? { cursor: options.cursor } : {}),
@@ -377,10 +423,16 @@ export async function listTasks(context: CommandContext, options: ListOptions): 
     ...(label ? { label } : {}),
   });
   const page = await client.tasks.list(input);
+  // A server before 0.16 ignores both filters and sends every task. Its rows have no drift field.
+  if ((input.text !== undefined || input.drift) && page.items.some((item) => item.drift === undefined)) {
+    const flags = [...(input.text !== undefined ? ['--search'] : []), ...(input.drift ? ['--drift'] : [])];
+    throw serverError(`${flags.join(' and ')} needs Zamu 0.16 or newer on the server.`);
+  }
 
   emit(context, 'tasks.list', page, (data) => {
     const { style } = context;
     if (data.items.length === 0) {
+      if (input.text !== undefined) return nothingFound(input);
       return input.project ? `No tasks in ${input.project.join(', ')} match.\n` : 'No tasks match.\n';
     }
     // Milestone, cycle and the M5 columns appear only when some task has a value for them.
@@ -390,6 +442,7 @@ export async function listTasks(context: CommandContext, options: ListOptions): 
     const optional = (header: string, value: (t: Row) => string, style?: (t: Row, cell: string) => string) =>
       data.items.some((t) => value(t) !== '') ? [{ header, value, ...(style ? { style } : {}) }] : [];
     const today = localToday();
+    const now = context.io.now?.() ?? Date.now();
     const rows = table(
       data.items,
       [
@@ -404,6 +457,8 @@ export async function listTasks(context: CommandContext, options: ListOptions): 
           value: (t) => priorityLabel(t.priority),
           style: (t, cell) => style.priority(t.priority, cell),
         },
+        // M10: why each task is here. Only asked for with --drift, so other lists keep their columns.
+        ...(input.drift ? [{ header: 'DRIFT', value: (t: Row) => driftLabel(t.drift, t.status, now) }] : []),
         { header: 'ASSIGNEE', value: (t) => assigneeLabel(t.assignee) },
         ...(withMilestone
           ? [{ header: 'MILESTONE', value: (t: (typeof data.items)[number]) => t.milestone?.name ?? '' }]
@@ -473,14 +528,16 @@ export async function listTasks(context: CommandContext, options: ListOptions): 
 // zamu tasks show
 // ---------------------------------------------------------------------------
 
+interface LoadedTimeline {
+  items: TimelineItem[];
+  counts?: TimelineCounts;
+}
+
 /**
  * The task's timeline. A server older than M2 has no /timeline route: fall back to the activity
  * list so zamu tasks show still works there.
  */
-async function loadTimeline(
-  client: ApiClient,
-  input: GetTaskInput,
-): Promise<{ items: TimelineItem[]; counts?: TimelineCounts }> {
+async function loadTimeline(client: ApiClient, input: GetTaskInput): Promise<LoadedTimeline> {
   try {
     const timeline = Timeline.parse(await client.tasks.timeline(input));
     return { items: timeline.items, ...(timeline.counts ? { counts: timeline.counts } : {}) };
@@ -514,17 +571,128 @@ function subtaskEntries(task: Pick<Task, 'subtasks' | 'subtaskProgress'>): [stri
   ];
 }
 
+/** What --section takes. notes, comments and history (the changes) come from the timeline. */
+export const SHOW_SECTIONS = [
+  'criteria',
+  'dod',
+  'description',
+  'plan',
+  'summary',
+  'notes',
+  'comments',
+  'history',
+] as const;
+
+type ShowSection = (typeof SHOW_SECTIONS)[number];
+
+const TIMELINE_SECTIONS: readonly ShowSection[] = ['notes', 'comments', 'history'];
+
+export interface ShowOptions {
+  project?: string;
+  section?: string[];
+  brief?: boolean;
+  newestFirst?: boolean;
+}
+
+/** The --section names, checked before any request; null without the flag. */
+function chosenSections(options: ShowOptions): ShowSection[] | null {
+  if (options.section === undefined) return null;
+  if (options.brief) throw usageError('Use either --brief or --section, not both.');
+  const names = options.section.map((name) => name.toLowerCase());
+  const unknown = names.find((name) => !SHOW_SECTIONS.some((section) => section === name));
+  if (unknown !== undefined || names.length === 0) {
+    throw usageError(
+      `${unknown === undefined ? '--section needs a name' : `Unknown section "${unknown}"`}. ` +
+        `Sections: ${SHOW_SECTIONS.join(', ')}.`,
+    );
+  }
+  return SHOW_SECTIONS.filter((section) => names.includes(section));
+}
+
+/** One section of --section. An empty one reads "Plan  none", so it is not taken for a missing line. */
+function sectionText(
+  context: CommandContext,
+  section: ShowSection,
+  task: Task,
+  timeline: TimelineItem[],
+): string {
+  const { style } = context;
+  const orNone = (title: string, text: string) => text || `\n${style.bold(title)}  ${style.dim('none')}\n`;
+  const items = (title: string, list: WorkItem[] | undefined) =>
+    orNone(title, list?.length ? itemSection(context, title, list) : '');
+  const entries = (title: string, kind: TimelineItem['kind']) => {
+    const found = timeline.filter((item) => item.kind === kind);
+    const heading = `\n${style.bold(title)}  ${style.dim(String(found.length))}\n`;
+    return orNone(title, found.length ? `${heading}${timelineText(found, style)}` : '');
+  };
+  switch (section) {
+    case 'criteria':
+      return items('Acceptance criteria', task.criteria);
+    case 'dod':
+      return items('Definition of done', task.doneItems);
+    case 'description':
+      return orNone('Description', textSection(context, 'Description', task.description, null));
+    case 'plan':
+      return orNone('Plan', textSection(context, 'Plan', task.plan, task.planMeta));
+    case 'summary':
+      return orNone(
+        'Final summary',
+        textSection(context, 'Final summary', task.finalSummary, task.finalSummaryMeta),
+      );
+    case 'notes':
+      return entries('Notes', 'note');
+    case 'comments':
+      return entries('Comments', 'comment');
+    case 'history':
+      return entries('History', 'activity');
+  }
+}
+
+/** The label and value lines under the title of zamu tasks show. */
+function showFields(context: CommandContext, t: Task): string {
+  const createdBy = t.createdOnBehalfOf
+    ? `${t.createdBy.name} for ${t.createdOnBehalfOf.name}`
+    : t.createdBy.name;
+  return fields(
+    [
+      ['Status', statusField(context, t)],
+      ...archiveEntries(context, t),
+      ['Priority', context.style.priority(t.priority, priorityLabel(t.priority))],
+      ['Assignee', assigneeLabel(t.assignee)],
+      ...checkAgainEntries(context, t),
+      ...planningFields(context, t),
+      ...fieldEntries(t),
+      ...subtaskEntries(t),
+      ...relatedEntries('Blocked by', t.blockedBy ?? []),
+      ...relatedEntries('Blocks', t.blocks ?? []),
+      ...requestEntries(t),
+      ...workProgressEntries(t),
+      ['Project', `${t.project.key}  ${t.project.name}`],
+      ...backlogFields(t),
+      ['Created', `${formatTime(t.createdAt)} by ${createdBy}`],
+      ['Updated', formatTime(t.updatedAt)],
+    ],
+    context.style,
+  );
+}
+
 export async function showTask(
   context: CommandContext,
   key: string,
-  options: { project?: string } = {},
+  options: ShowOptions = {},
 ): Promise<void> {
+  const sections = chosenSections(options);
   const ref = await taskRef(context, key, options.project);
   parseInput(GetTaskInput, ref);
   const client = await context.client();
+  // --section and --brief shape the text only: --json always carries the whole task and its timeline.
+  const needsTimeline =
+    context.json ||
+    (sections ? sections.some((section) => TIMELINE_SECTIONS.includes(section)) : !options.brief);
+  const noTimeline: LoadedTimeline = { items: [] };
   const [task, loaded] = await withTaskRef(context, ref, (r) => {
     const input = parseInput(GetTaskInput, r);
-    return Promise.all([client.tasks.get(input), loadTimeline(client, input)]);
+    return Promise.all([client.tasks.get(input), needsTimeline ? loadTimeline(client, input) : noTimeline]);
   });
   const timeline = loaded.items;
   const activity = timeline.filter((item) => item.kind === 'activity');
@@ -533,39 +701,22 @@ export async function showTask(
   emit(context, 'tasks.show', { task, activity, timeline, ...counts }, (data) => {
     const { style } = context;
     const t = data.task;
-    const createdBy = t.createdOnBehalfOf
-      ? `${t.createdBy.name} for ${t.createdOnBehalfOf.name}`
-      : t.createdBy.name;
-    const parts = [
-      `${style.bold(t.key)}  ${style.bold(t.title)}\n`,
-      fields(
-        [
-          ['Status', statusField(context, t)],
-          ...archiveEntries(context, t),
-          ['Priority', style.priority(t.priority, priorityLabel(t.priority))],
-          ['Assignee', assigneeLabel(t.assignee)],
-          ...checkAgainEntries(context, t),
-          ...planningFields(context, t),
-          ...fieldEntries(t),
-          ...subtaskEntries(t),
-          ...relatedEntries('Blocked by', t.blockedBy ?? []),
-          ...relatedEntries('Blocks', t.blocks ?? []),
-          ...requestEntries(t),
-          ...workProgressEntries(t),
-          ['Project', `${t.project.key}  ${t.project.name}`],
-          ...backlogFields(t),
-          ['Created', `${formatTime(t.createdAt)} by ${createdBy}`],
-          ['Updated', formatTime(t.updatedAt)],
-        ],
-        style,
-      ),
-    ];
+    const entries = options.newestFirst ? (data.timeline ?? []).toReversed() : (data.timeline ?? []);
+    const head = `${style.bold(t.key)}  ${style.bold(t.title)}\n`;
+    if (sections) {
+      return head + sections.map((section) => sectionText(context, section, t, entries)).join('');
+    }
+    if (options.brief) return head + showFields(context, t) + itemSections(context, t);
     // As on the task page: the summary first, then the description, the lists and the plan.
-    parts.push(textSection(context, 'Final summary', t.finalSummary, t.finalSummaryMeta));
+    const parts = [
+      head,
+      showFields(context, t),
+      textSection(context, 'Final summary', t.finalSummary, t.finalSummaryMeta),
+    ];
     if (t.description?.trim()) parts.push(`\n${t.description.replace(/\s+$/, '')}\n`);
     parts.push(itemSections(context, t));
     parts.push(textSection(context, 'Plan', t.plan, t.planMeta));
-    const history = timelineText(data.timeline ?? [], style);
+    const history = timelineText(entries, style);
     if (history) parts.push(`\n${style.dim(historyHeading(data.timelineCounts))}\n`, history);
     return parts.join('');
   });
@@ -587,6 +738,26 @@ export interface CreateOptions extends CreateWorkOptions {
   due?: string;
   parent?: string;
   blockedBy?: string[];
+  /** --title, for the title given as a flag instead of the argument. */
+  title?: string;
+  /** --append-notes: a work note written on the new task; repeated ones join into one note. */
+  appendNotes?: string[];
+  /** M10: --from: a JSON file with several tasks, or "-" for stdin (batch.ts). */
+  from?: string;
+  /** M10: --dry-run: with --from, check the file and create nothing. */
+  dryRun?: boolean;
+}
+
+/** The note of tasks create failed: the task exists, so the error names it and how to add the note. */
+function noteLost(context: CommandContext, key: string, cause: unknown): unknown {
+  if (cause instanceof QueuedWrite) {
+    context.io.stderr(`${key} was created. Only its note waits in the offline queue.\n`);
+    return cause;
+  }
+  const error = toCliError(cause, context.url);
+  const detail = `${key} was created, but its note was not saved: ${error.message}`;
+  const hint = `Add the note with zamu notes add ${key} "text". Don't create the task again.`;
+  return new CliError({ ...error.problem, detail }, error.exitCode, [...error.hints, hint], detail);
 }
 
 export async function createTask(
@@ -594,14 +765,26 @@ export async function createTask(
   titleWords: string[],
   options: CreateOptions,
 ): Promise<void> {
+  if (options.from !== undefined) {
+    return createTasksFromFile(context, titleWords, { ...options, from: options.from });
+  }
+  if (options.dryRun) throw usageError('--dry-run goes with --from FILE.');
+  if (options.title !== undefined && titleWords.length) {
+    throw usageError('Give the title once: as the argument or with --title, not both.');
+  }
+  const title = options.title ?? titleWords.join(' ');
+  if (!title.trim()) throw usageError('The task needs a title: zamu tasks create "Title".');
   const milestoneNone = options.milestone !== undefined && isNone(options.milestone);
   checkStdinFlags(options);
   const read = stdinReader(context);
   const project = await requireProject(context, options.project);
   context.target = { ...context.target, project };
+  const notes = await joinedNotes(options.appendNotes, read);
+  // Checked before the task is created, with a key that only has to look like one.
+  if (notes !== undefined) parseInput(CreateCommentInput, { key: `${project}-1`, body: notes, kind: 'note' });
   const draft = {
     project,
-    title: titleWords.join(' '),
+    title,
     ...(options.description !== undefined ? { description: await read(options.description) } : {}),
     ...(options.priority !== undefined ? { priority: normalizeChoice(options.priority) } : {}),
     ...(options.status !== undefined ? { status: normalizeChoice(options.status) } : {}),
@@ -628,11 +811,14 @@ export async function createTask(
     ...(milestone ? { milestone } : {}),
   });
   const task = await client.tasks.create(input);
-  emit(
-    context,
-    'tasks.create',
-    task,
-    (data) => `${taskSummary(context, 'Created', data)}${itemSections(context, data)}`,
+  const note =
+    notes === undefined
+      ? null
+      : await postNote(context, client, { key: task.key }, notes).catch((error: unknown) => {
+          throw noteLost(context, task.key, error);
+        });
+  emit(context, 'tasks.create', task, (data) =>
+    [taskSummary(context, 'Created', data), itemSections(context, data), addedNote(context, note)].join(''),
   );
 }
 
@@ -753,6 +939,25 @@ async function resolveTaskWave(
   }
 }
 
+/**
+ * M10: one line after an update whose items and status no longer agree, or nothing. "Every item is
+ * settled" wins over "still Todo". Tasks of a mirrored project get none: their status changes in the
+ * Backlog.md files.
+ */
+function driftHint(task: Task, work: Record<string, unknown>): string {
+  if (task.locked?.length || !touchesItems(work)) return '';
+  const waiting = task.status === 'backlog' || task.status === 'todo';
+  if (!waiting && task.status !== 'in_progress') return '';
+  const items = [...(task.criteria ?? []), ...(task.doneItems ?? [])];
+  if (items.length > 0 && items.every((item) => item.state !== 'open')) {
+    return `\nHint: every item of ${task.key} is settled. Move it to In review with --status in_review.\n`;
+  }
+  if (waiting && ('checkCriteria' in work || 'checkDoneItems' in work)) {
+    return `\nHint: ${task.key} is still ${statusLabel(task.status)}. Add --status in_progress when you start it.\n`;
+  }
+  return '';
+}
+
 export async function updateTask(
   context: CommandContext,
   key: string,
@@ -778,9 +983,7 @@ export async function updateTask(
   }
   const ref = await taskRef(context, key, options.project);
   const work = await updateWorkFields(options, waives, read);
-  const notes = options.appendNotes?.length
-    ? (await Promise.all(options.appendNotes.map(read))).join('\n\n')
-    : undefined;
+  const notes = await joinedNotes(options.appendNotes, read);
   const draft = {
     ...ref,
     ...(options.title !== undefined ? { title: options.title } : {}),
@@ -869,7 +1072,8 @@ export async function updateTask(
     [
       taskSummary(context, 'Updated', data),
       touchesItems(work) ? itemSections(context, data) : '',
-      note ? `\nAdded note ${context.style.bold(note.id)}\n` : '',
+      addedNote(context, note),
+      driftHint(data, work),
     ].join(''),
   );
   // M8: a person may start a task in a locked wave (an agent is refused with WAVE_LOCKED): say so.

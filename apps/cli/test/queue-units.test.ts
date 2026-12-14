@@ -83,6 +83,10 @@ describe('client.ts', () => {
       120_000,
     );
     expect(requestTimeout(new Request(`${URL}/api/v1/tasks`))).toBe(5_000);
+    // M10: POST /tasks/batch creates up to 100 tasks at once.
+    expect(requestTimeout(new Request(`${URL}/api/v1/tasks/batch`, { method: 'POST', body: '{}' }))).toBe(
+      30_000,
+    );
     expect(requestTimeout(new Request(`${URL}/api/v1/projects/PAY/backlog`))).toBe(5_000);
     expect(requestTimeout(new Request(`${URL}/api/v1/tasks/PAY-1`, { method: 'PATCH', body: '{}' }))).toBe(
       5_000,

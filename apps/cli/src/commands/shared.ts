@@ -31,6 +31,14 @@ export function collectList(value: string, previous: string[] = []): string[] {
   return [...previous, ...value.split(',').map(normalizeChoice).filter(Boolean)];
 }
 
+/**
+ * collectList for a flag whose value is optional (--drift, --drift quiet). Commander stores true for the
+ * bare flag, which a later value replaces.
+ */
+export function collectOptionalList(value: string, previous?: true | string[]): string[] {
+  return collectList(value, Array.isArray(previous) ? previous : []);
+}
+
 /** Like collectList, but keeps the values as typed (project keys: `--project PAY,WEB`). */
 export function collectKeys(value: string, previous: string[] = []): string[] {
   return [

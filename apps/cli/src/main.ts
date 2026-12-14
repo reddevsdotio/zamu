@@ -1,7 +1,7 @@
 // Command tree and the run loop. main() never exits the process: it returns the exit code, so tests
 // can run any command in-process with a fake CliIo and the API handler as fetch.
 import { CLI_EXIT_QUEUED } from '@zamu/contracts';
-import { Command, CommanderError } from 'commander';
+import { type Command, CommanderError, Option } from 'commander';
 import { agents } from './commands/agents';
 import { login, logout, whoami, workspaces } from './commands/auth';
 import { backlogRefresh, backlogStatus } from './commands/backlog';
@@ -19,12 +19,21 @@ import { openTask } from './commands/open';
 import { linkPullRequest, unlinkPullRequest } from './commands/pr';
 import { deleteProject, listProjects, showProject } from './commands/projects';
 import { dropQueueEntry, showQueue } from './commands/queue';
-import { collectKeys, collectList } from './commands/shared';
-import { archiveTasks, createTask, listTasks, restoreTasks, showTask, updateTask } from './commands/tasks';
+import { collectKeys, collectList, collectOptionalList } from './commands/shared';
+import {
+  archiveTasks,
+  createTask,
+  listTasks,
+  restoreTasks,
+  SHOW_SECTIONS,
+  showTask,
+  updateTask,
+} from './commands/tasks';
 import { addWave, putTasksInWave, recordGate, removeWave, updateWave } from './commands/waves';
 import { collectNumbers, collectTexts, waiveCollector } from './commands/work';
 import { type CommandContext, createContext, reportError } from './context';
 import { EXIT, toCliError, usageError } from './errors';
+import { aliasFlags, ZamuCommand } from './guesses';
 import type { CliIo } from './io';
 import { describeFailure } from './mirrored';
 import { QueuedWrite, reportQueued, withOfflineQueue } from './queue';
@@ -59,7 +68,7 @@ function wantsJson(argv: readonly string[]): boolean {
 
 export function buildProgram(context: CommandContext): Command {
   const { io } = context;
-  const program = new Command('zamu');
+  const program: Command = new ZamuCommand('zamu');
 
   // Settings set here are copied to every subcommand created afterwards.
   program
@@ -138,7 +147,9 @@ GATE_TASKS_OPEN: a gate can't pass while its wave has open tasks), 2 auth, 3 not
 the write waits in the offline queue).`,
     );
 
-  const leaf = (command: Command) => command.option('--json', 'print the versioned JSON result (zamu.v1.*)');
+  // Under "Options:", also in the help of a command that groups its other flags under headings.
+  const leaf = (command: Command) =>
+    command.optionsGroup('Options:').option('--json', 'print the versioned JSON result (zamu.v1.*)');
 
   leaf(
     program
@@ -255,6 +266,7 @@ the write waits in the offline queue).`,
   leaf(
     projects
       .command('show')
+      .aliases(['view', 'get'])
       .description(
         'show a project: open tasks, the repository (how Zamu reads its requests, close on merge, the ' +
           'webhook and the hourly check) and the archive setting',
@@ -276,7 +288,10 @@ the write waits in the offline queue).`,
       .option('--confirm <KEY>', 'the project key again; nothing is deleted without it'),
   ).action((key: string, options: { confirm?: string }) => deleteProject(context, key, options));
 
-  const tasks = program.command('tasks').description('list, show, create, update, archive and restore tasks');
+  const tasks = program
+    .command('tasks')
+    .alias('task')
+    .description('list, show, create, update, archive and restore tasks');
   // --waive-ac, --waive-dod and --reason share one list, so a reason pairs with the waives before it.
   const waives = waiveCollector();
   leaf(
@@ -317,115 +332,195 @@ the write waits in the offline queue).`,
         '--archived <which>',
         'include: archived tasks with the rest; only: just archived tasks (default: left out)',
       )
+      .option(
+        '--search <text>',
+        'only tasks with this text in the title, the description or the key, ignoring case; matched as ' +
+          'one phrase, in every project unless --project is given',
+      )
+      .option(
+        '--drift [kind]',
+        'only open tasks whose status is out of date, with the reason: settled (every item is settled, not ' +
+          'In review yet), started (an item is checked, still Backlog or Todo), quiet (In progress, ' +
+          'untouched for over 7 days) or any (the default); repeatable or comma-separated',
+        collectOptionalList,
+      )
       .option('--sort <order>', `one order for the whole list: ${SORT_HELP} (default: status, then priority)`)
       .option('--limit <n>', 'tasks per page, 1 to 200 (default 50)')
       .option('--cursor <cursor>', 'next page, from the previous result'),
   ).action((options) => listTasks(context, options));
 
   leaf(
+    program
+      .command('search')
+      .description(
+        'find tasks by text in the title, the description or the key, in every project you can read; ' +
+          'same as zamu tasks list --search',
+      )
+      .argument('<text...>', 'text to find, matched as one phrase (quote it, or pass the words)')
+      .option(
+        '--project <KEY>',
+        'only these projects, e.g. PAY; repeatable or comma-separated (default: every project)',
+        collectKeys,
+      )
+      .option(
+        '--status <status>',
+        `filter by status, repeatable or comma-separated: ${STATUS_HELP}`,
+        collectList,
+      )
+      .option(
+        '--archived <which>',
+        'include: archived tasks with the rest; only: just archived tasks (default: left out)',
+      )
+      .option('--limit <n>', 'tasks per page, 1 to 200 (default 50)')
+      .option('--cursor <cursor>', 'next page, from the previous result'),
+  ).action((words: string[], options) => listTasks(context, { ...options, search: words.join(' ') }));
+
+  // zamu tasks show, and zamu show for agents that guess the short form.
+  const showCommand = (command: Command) =>
+    leaf(
+      command
+        .argument('<TASK-KEY>', TASK_KEY_HELP)
+        .option('--project <KEY>', TASK_PROJECT_HELP)
+        .option(
+          '--section <name>',
+          `print only these sections under the title: ${SHOW_SECTIONS.join(', ')} (history is the ` +
+            'changes without notes and comments); repeatable or comma-separated; --json prints everything',
+          collectKeys,
+        )
+        .option(
+          '--brief',
+          'leave out the description, plan, final summary and history; --json prints everything',
+        )
+        .option(
+          '--newest-first',
+          'newest notes, comments and history first (default: oldest); --json keeps its order',
+        ),
+    ).action((key: string, options) => showTask(context, key, options));
+  showCommand(
     tasks
       .command('show')
+      .aliases(['view', 'get'])
       .description(
         'show a task with its work record (criteria, done items, plan, final summary) and its history: ' +
           'activity, comments and notes, oldest first',
-      )
-      .argument('<TASK-KEY>', TASK_KEY_HELP)
-      .option('--project <KEY>', TASK_PROJECT_HELP),
-  ).action((key: string, options) => showTask(context, key, options));
-
-  leaf(
-    tasks
-      .command('create')
-      .description('create a task')
-      .argument('<title...>', 'task title (quote it, or pass the words)')
-      .option('--project <KEY>', PROJECT_HELP)
-      .option('--description <text>', 'Markdown description; "-" reads it from stdin')
-      .option('--priority <priority>', PRIORITY_HELP)
-      .option('--assignee <who>', 'me, or a member name, email or id')
-      .option('--status <status>', `${STATUS_HELP} (default todo)`)
-      .option('--milestone <name>', 'milestone of the project, by name or id')
-      .option('--cycle <cycle>', 'cycle number, current or next')
-      .option('--label <name>', LABEL_HELP, collectKeys)
-      .option('--due <date>', 'due date, YYYY-MM-DD')
-      .option(
-        '--parent <TASK-KEY>',
-        "make it a subtask of this task (same project, one level); it takes the parent's assignee unless --assignee is given",
-      )
-      .option('--blocked-by <TASK-KEY>', BLOCKER_HELP, collectKeys)
-      .option('--ac <text>', 'add an acceptance criterion (one line); repeatable', collectTexts)
-      .option('--dod <text>', "add a done item after the project's default ones; repeatable", collectTexts)
-      .option('--no-dod-defaults', "leave the project's default done items out")
-      .option('--plan <text>', 'implementation plan, Markdown; "-" reads it from stdin'),
-  ).action((title: string[], options) => createTask(context, title, options));
-
-  leaf(
-    tasks
-      .command('update')
-      .description(
-        'change a task; send only what changes (mirrored tasks: only --cycle, and --wave within the ' +
-          'milestone; the rest changes in Backlog.md)',
-      )
-      .argument('<TASK-KEY>', TASK_KEY_HELP)
-      .option('--project <KEY>', TASK_PROJECT_HELP)
-      .option('--status <status>', STATUS_HELP)
-      .option('--priority <priority>', PRIORITY_HELP)
-      .option('--assignee <who>', 'me, or a member name, email or id')
-      .option('--unassign', 'remove the assignee')
-      .option('--title <title>', 'new title')
-      .option('--description <text>', 'new Markdown description; "-" reads it from stdin')
-      .option(
-        '--milestone <name>',
-        "milestone of the task's project, by name or id; none clears it (and takes it out of its wave); " +
-          'with --wave, the milestone to look the wave up in',
-      )
-      .option(
-        '--wave <wave>',
-        "put it in a wave of its milestone (or --milestone's): number (3 or W3), name or id; " +
-          "the task's milestone becomes the wave's",
-      )
-      .option('--no-wave', 'take it out of its wave (it stays in the milestone)')
-      .option('--cycle <cycle>', 'cycle number, current or next; none clears it')
-      .option('--label <name>', `add a label: ${LABEL_HELP}`, collectKeys)
-      .option('--remove-label <name>', 'take a label off; repeatable or comma-separated', collectKeys)
-      .option('--due <date>', 'due date, YYYY-MM-DD; none clears it')
-      .option(
-        '--parent <TASK-KEY>',
-        'make it a subtask of this task (same project, one level); none makes it top level',
-      )
-      .option('--blocked-by <TASK-KEY>', `add a blocker: ${BLOCKER_HELP}`, collectKeys)
-      .option('--unblock <TASK-KEY>', 'remove a blocker; repeatable or comma-separated', collectKeys)
-      .option('--ac <text>', 'add an acceptance criterion at the end (one line); repeatable', collectTexts)
-      .option('--check-ac <n>', `check criterion n: ${ITEM_NUMBER_HELP}`, collectNumbers)
-      .option('--uncheck-ac <n>', `uncheck criterion n: ${ITEM_NUMBER_HELP}`, collectNumbers)
-      .option('--remove-ac <n>', `remove criterion n: ${ITEM_NUMBER_HELP}`, collectNumbers)
-      .option('--waive-ac <n>', 'waive criterion n; needs --reason; repeatable', waives.waive('criterion'))
-      .option('--unwaive-ac <n>', `take the waiver off criterion n: ${ITEM_NUMBER_HELP}`, collectNumbers)
-      .option('--dod <text>', 'add a done item at the end (one line); repeatable', collectTexts)
-      .option('--check-dod <n>', `check done item n: ${ITEM_NUMBER_HELP}`, collectNumbers)
-      .option('--uncheck-dod <n>', `uncheck done item n: ${ITEM_NUMBER_HELP}`, collectNumbers)
-      .option('--remove-dod <n>', `remove done item n: ${ITEM_NUMBER_HELP}`, collectNumbers)
-      .option('--waive-dod <n>', 'waive done item n; needs --reason; repeatable', waives.waive('done'))
-      .option('--unwaive-dod <n>', `take the waiver off done item n: ${ITEM_NUMBER_HELP}`, collectNumbers)
-      .option(
-        '--check-again <day>',
-        'look at the task again on this day, YYYY-MM-DD; needs --reason (what it waits for)',
-        waives.checkAgain,
-      )
-      .option('--no-check-again', 'clear the check-again day', waives.noCheckAgain)
-      .option(
-        '--reason <text>',
-        'one line: why the waived items no longer apply, or what the task waits for with --check-again; ' +
-          'applies to the --waive-ac, --waive-dod and --check-again before it',
-        waives.reason,
-      )
-      .option('--plan <text>', 'implementation plan, Markdown; "-" reads it from stdin, "" clears it')
-      .option('--final-summary <text>', 'final summary, Markdown; "-" reads it from stdin, "" clears it')
-      .option(
-        '--append-notes <text>',
-        'add a work note after the update; "-" reads it from stdin; repeated ones join into one note',
-        collectTexts,
       ),
-  ).action((key: string, options) => updateTask(context, key, options));
+  );
+  showCommand(program.command('show').description('show a task; same as zamu tasks show'));
+
+  const create = tasks
+    .command('create')
+    .description('create a task, or several from a JSON file with --from')
+    .argument('[title...]', 'task title (quote it, or pass the words)')
+    .addOption(new Option('--title <title>', 'the title as a flag').hideHelp())
+    .option('--project <KEY>', PROJECT_HELP)
+    .option(
+      '--from <file>',
+      'create up to 100 tasks from a JSON file, all or none; "-" reads it from stdin. Goes with --project ' +
+        'and --dry-run only; zamu instructions creating shows the format',
+    )
+    .option('--dry-run', 'with --from: check the file and create nothing')
+    .optionsGroup('Fields:')
+    .option('--description <text>', 'Markdown description; "-" reads it from stdin')
+    .option('--status <status>', `${STATUS_HELP} (default todo)`)
+    .option('--priority <priority>', PRIORITY_HELP)
+    .option('--assignee <who>', 'me, or a member name, email or id')
+    .option('--label <name>', LABEL_HELP, collectKeys)
+    .option('--due <date>', 'due date, YYYY-MM-DD')
+    .optionsGroup('Relations:')
+    .option('--milestone <name>', 'milestone of the project, by name or id')
+    .option('--cycle <cycle>', 'cycle number, current or next')
+    .option(
+      '--parent <TASK-KEY>',
+      "make it a subtask of this task (same project, one level); it takes the parent's assignee unless --assignee is given",
+    )
+    .option('--blocked-by <TASK-KEY>', BLOCKER_HELP, collectKeys)
+    .optionsGroup('Work record:')
+    .option('--ac <text>', 'add an acceptance criterion (one line); repeatable', collectTexts)
+    .option('--dod <text>', "add a done item after the project's default ones; repeatable", collectTexts)
+    .option('--no-dod-defaults', "leave the project's default done items out")
+    .option('--plan <text>', 'implementation plan, Markdown; "-" reads it from stdin')
+    .option(
+      '--append-notes <text>',
+      'add a work note to the new task; "-" reads it from stdin; repeated ones join into one note',
+      collectTexts,
+    );
+  const update = tasks
+    .command('update')
+    .description(
+      'change a task; send only what changes (mirrored tasks: only --cycle, and --wave within the ' +
+        'milestone; the rest changes in Backlog.md)',
+    )
+    .argument('<TASK-KEY>', TASK_KEY_HELP)
+    .option('--project <KEY>', TASK_PROJECT_HELP)
+    .optionsGroup('Fields:')
+    .option('--title <title>', 'new title')
+    .option('--description <text>', 'new Markdown description; "-" reads it from stdin')
+    .option('--status <status>', STATUS_HELP)
+    .option('--priority <priority>', PRIORITY_HELP)
+    .option('--assignee <who>', 'me, or a member name, email or id')
+    .option('--unassign', 'remove the assignee')
+    .option('--label <name>', `add a label: ${LABEL_HELP}`, collectKeys)
+    .option('--remove-label <name>', 'take a label off; repeatable or comma-separated', collectKeys)
+    .option('--due <date>', 'due date, YYYY-MM-DD; none clears it')
+    .optionsGroup('Relations:')
+    .option(
+      '--milestone <name>',
+      "milestone of the task's project, by name or id; none clears it (and takes it out of its wave); " +
+        'with --wave, the milestone to look the wave up in',
+    )
+    .option(
+      '--wave <wave>',
+      "put it in a wave of its milestone (or --milestone's): number (3 or W3), name or id; " +
+        "the task's milestone becomes the wave's",
+    )
+    .option('--no-wave', 'take it out of its wave (it stays in the milestone)')
+    .option('--cycle <cycle>', 'cycle number, current or next; none clears it')
+    .option(
+      '--parent <TASK-KEY>',
+      'make it a subtask of this task (same project, one level); none makes it top level',
+    )
+    .option('--blocked-by <TASK-KEY>', `add a blocker: ${BLOCKER_HELP}`, collectKeys)
+    .option('--unblock <TASK-KEY>', 'remove a blocker; repeatable or comma-separated', collectKeys)
+    .optionsGroup('Work record:')
+    .option('--ac <text>', 'add an acceptance criterion at the end (one line); repeatable', collectTexts)
+    .option('--check-ac <n>', `check criterion n: ${ITEM_NUMBER_HELP}`, collectNumbers)
+    .option('--uncheck-ac <n>', `uncheck criterion n: ${ITEM_NUMBER_HELP}`, collectNumbers)
+    .option('--remove-ac <n>', `remove criterion n: ${ITEM_NUMBER_HELP}`, collectNumbers)
+    .option('--waive-ac <n>', 'waive criterion n; needs --reason; repeatable', waives.waive('criterion'))
+    .option('--unwaive-ac <n>', `take the waiver off criterion n: ${ITEM_NUMBER_HELP}`, collectNumbers)
+    .option('--dod <text>', 'add a done item at the end (one line); repeatable', collectTexts)
+    .option('--check-dod <n>', `check done item n: ${ITEM_NUMBER_HELP}`, collectNumbers)
+    .option('--uncheck-dod <n>', `uncheck done item n: ${ITEM_NUMBER_HELP}`, collectNumbers)
+    .option('--remove-dod <n>', `remove done item n: ${ITEM_NUMBER_HELP}`, collectNumbers)
+    .option('--waive-dod <n>', 'waive done item n; needs --reason; repeatable', waives.waive('done'))
+    .option('--unwaive-dod <n>', `take the waiver off done item n: ${ITEM_NUMBER_HELP}`, collectNumbers)
+    .option('--plan <text>', 'implementation plan, Markdown; "-" reads it from stdin, "" clears it')
+    .option('--final-summary <text>', 'final summary, Markdown; "-" reads it from stdin, "" clears it')
+    .option(
+      '--append-notes <text>',
+      'add a work note after the update; "-" reads it from stdin; repeated ones join into one note',
+      collectTexts,
+    )
+    .optionsGroup('Check again:')
+    .option(
+      '--check-again <day>',
+      'look at the task again on this day, YYYY-MM-DD; needs --reason (what it waits for)',
+      waives.checkAgain,
+    )
+    .option('--no-check-again', 'clear the check-again day', waives.noCheckAgain)
+    .option(
+      '--reason <text>',
+      'one line: why the waived items no longer apply, or what the task waits for with --check-again; ' +
+        'applies to the --waive-ac, --waive-dod and --check-again before it',
+      waives.reason,
+    );
+  for (const command of [create, update]) {
+    aliasFlags(command, '--label', '--add-label', '--labels');
+    aliasFlags(command, '--description', '--body');
+    aliasFlags(command, '--append-notes', '--notes');
+  }
+  leaf(create).action((title: string[], options) => createTask(context, title, options));
+  leaf(update).action((key: string, options) => updateTask(context, key, options));
 
   leaf(
     tasks
@@ -582,6 +677,7 @@ the write waits in the offline queue).`,
   leaf(
     milestones
       .command('show')
+      .aliases(['view', 'get'])
       .description(
         'show the plan of a milestone: the plan link, each wave with its progress, gate (the latest ' +
           'result and who recorded it), lock and tasks, the tasks in no wave, and what comes next',
