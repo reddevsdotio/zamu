@@ -184,6 +184,33 @@ git add AGENTS.md && git commit -m "Add zamu instructions for agents"
 
 A repository belongs to one project. Linking it to a second one fails with exit code 1 and names the first.
 
+### Create the project from the clone
+
+When the repository has no project yet, one command creates it, links the clone's remote and writes the block:
+
+```sh
+cd payments
+zamu projects create PAY "Payments" --link --agents
+git add AGENTS.md && git commit -m "Add zamu instructions for agents"
+```
+
+The key needs the whole workspace and read and write permission (see [Scope keys](#scope-keys)). An agent's
+key works. zamu prints what `zamu projects show` prints, and then how to get updates within seconds. With an
+owner's or admin's key that is the webhook address and where to add it on the git host. Agents and members
+can't issue the webhook's secret, so zamu names the settings page where an owner or admin does. Without a
+webhook the hourly check reads the repository.
+
+| Case                                                   | Result                                              |
+| ------------------------------------------------------ | --------------------------------------------------- |
+| The key is taken                                       | Exit code 1. Nothing is created.                    |
+| Another project links the repository                   | Exit code 1, with that project. Nothing is created. |
+| A read-only key, or a key for selected projects        | Exit code 4. Nothing is created.                    |
+| `--link` outside a clone, or in one without a remote   | Exit code 1 before anything is sent                 |
+| The project exists, but its block could not be written | Exit code 1, with the command that finishes it      |
+
+Creating a project never waits in the [offline queue](#offline-queue). When the connection breaks before the
+answer arrives, zamu says that the project may exist and how to look.
+
 ### Other ways to set the project
 
 zamu checks these in order and uses the first one that names a project:
@@ -201,6 +228,8 @@ zamu checks these in order and uses the first one that names a project:
 in `CLAUDE.md` when only that exists. The block names the project and points the agent to
 `zamu instructions` (see [Instructions for agents](#instructions-for-agents)).
 - Run it again after upgrading zamu. It replaces only its own block.
+- For a project owned by Zamu, the block also says what to do with a Backlog.md copy in the repository: never
+  edit it, and don't export after each change. See [Keep the copy current](backlog-md.md#keep-the-copy-current).
 - `zamu agents --print` shows the block without writing it.
 
 A project owned by Zamu keeps its tasks in Zamu and does not read them from Backlog.md files. In such a
@@ -219,6 +248,7 @@ zamu instructions creating       # search before creating; testable criteria; se
 zamu instructions working        # the Inbox, the work branch, the plan, notes, Closes: lines, check-again days
 zamu instructions finishing      # the final summary, stopping at In review, the final report
 zamu instructions planning       # the plan link, waves with gates, zamu milestones show
+zamu instructions checking       # check-again days, the "How to check" note, the daily sweep
 ```
 
 A typical loop for an agent:
@@ -291,6 +321,7 @@ Tell the agent about the exit codes so it can react without parsing text:
 | 5    | Server unreachable, 5xx, or a response this CLI does not understand                                                       |
 | 6    | Backlog.md: the change belongs in the files, or the mirror is paused or switched (409)                                    |
 | 7    | Queued: the server didn't answer, and zamu stored the write to send later                                                 |
+| 8    | The Backlog.md copy is behind the project. Only `zamu backlog export --check` returns it                                  |
 
 Code 6 is for conflicts with a mirror, a project that reads its tasks from the Backlog.md files in its
 repository. Other conflicts stay on 1. The problem codes map to exit codes like this:
@@ -535,10 +566,32 @@ zamu tasks list --mine --waiting          # the day is still ahead
 zamu tasks list --mine --ready-to-check   # the day has come
 ```
 
+Both lists print the day and the reason under each task, and cover every project the key can read unless you
+pass `--project`:
+
+```text
+$ zamu tasks list --ready-to-check
+KEY     STATUS       PRIORITY  ASSIGNEE  TITLE
+PAY-31  In progress  Medium    Ana Ruiz  Confirm last month's payout totals with finance
+  2026-12-13: Finance said they would answer by yesterday
+1 shown · In progress 1
+```
+
 - The reason is required. A day without one exits 1 before anything is sent.
 - `--reason` belongs to the `--check-again`, `--waive-ac` or `--waive-dod` typed before it.
 - Moving the task to Done or Canceled clears the day.
 - Once the day comes, the task shows on its person's Home under Check again.
+
+#### The sweep
+
+Whoever looks on that day may not know the task, so write down how to check it. `zamu instructions checking`
+prints these steps for an agent:
+1. Set the day with the reason.
+2. Add a note with the heading "How to check". It has the commands, what a good and a bad result look like,
+   and the limits, such as "read only".
+3. Once a day, list the tasks whose day has come with `zamu tasks list --ready-to-check`.
+4. Read the note with `zamu tasks show PAY-31 --section notes --newest-first`, and run the check.
+5. Check the item, or move the day with a new reason.
 
 ### The archive
 
@@ -993,10 +1046,13 @@ in `AGENTS.md` to say so.
 The repository can still keep a copy of the tasks as files:
 
 ```sh
+zamu backlog export --check        # exit code 0 when the copy matches, 8 when it is behind
 zamu backlog export --dry-run      # what would change under backlog/, nothing written
 zamu backlog export                # write the tasks and milestones, remove task files Zamu no longer has
-git add backlog && git commit -m "Update the Backlog.md copy"
 ```
+
+Agents don't export after each change. A nightly job does it where one is set up, and otherwise they export
+when a person asks. [Keep the copy current](backlog-md.md#keep-the-copy-current) has the script.
 
 The export refuses in two cases:
 - With exit code 1, while the exported folders have uncommitted changes, unless you pass `--force`.
@@ -1124,6 +1180,7 @@ The Zod schemas live in `packages/contracts` (`cliDataSchemas` in `src/cli.ts`, 
 | `zamu.v1.dashboard`         | `{ scope, generatedAt, groups, projects, agents }` (see Dashboard above)               |
 | `zamu.v1.projects.list`     | `{ items: Project[] }` with open counts per status                                     |
 | `zamu.v1.projects.show`     | `{ project, repository }`: `repository` is null when the key can't read the settings   |
+| `zamu.v1.projects.create`   | `{ project, repository, settingsUrl, agents }`, all but `project` null when not used   |
 | `zamu.v1.projects.delete`   | `{ deleted }`: the key of the deleted project                                          |
 | `zamu.v1.tasks.list`        | `{ items: TaskListItem[], nextCursor, counts }`                                        |
 | `zamu.v1.tasks.show`        | `{ task: Task, activity: Activity[], timeline, timelineCounts }`                       |
@@ -1156,7 +1213,7 @@ The Zod schemas live in `packages/contracts` (`cliDataSchemas` in `src/cli.ts`, 
 | `zamu.v1.labels.delete`     | `{ deleted: Label, usageCount }`: the label as it was, and how many lost it            |
 | `zamu.v1.backlog.status`    | `BacklogSourceStatus`: mode, state, source, last read, counts, problems                |
 | `zamu.v1.backlog.refresh`   | The refresh request plus `outcome` and, with `--wait`, the final `status`              |
-| `zamu.v1.backlog.export`    | `{ project, dir, dryRun, format, files: [{ path, action }] }`                          |
+| `zamu.v1.backlog.export`    | `{ project, dir, dryRun, check, counts, format, files: [{ path, action }] }`           |
 | `zamu.v1.instructions`      | `{ topic, text }`                                                                      |
 | `zamu.v1.inbox`             | `InboxPage`: `{ items: Notification[], nextCursor, unread }` (see The Inbox above)     |
 | `zamu.v1.inbox.read`        | `{ marked, ids }`: the notifications whose read state changed                          |

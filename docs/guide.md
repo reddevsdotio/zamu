@@ -98,7 +98,8 @@ when the project uses them. A **milestone** is a goal with an optional target da
 numbered, dated period of work, usually two weeks.
 
 The "+" next to Projects creates a project or a project from Backlog.md (see
-[Projects that mirror Backlog.md](#projects-that-mirror-backlogmd)).
+[Projects that mirror Backlog.md](#projects-that-mirror-backlogmd)). From a clone, `zamu projects create` does
+the same and links the repository (see [agents.md](agents.md#create-the-project-from-the-clone)).
 
 Home's count is a filled pill: things that wait on you now. The Inbox count is a plain number, 99+ above 99,
 and it counts what you haven't read yet. In the collapsed sidebar the Inbox icon gets a small dot instead.
@@ -605,6 +606,10 @@ Display > "Waiting tasks" shows waiting tasks dimmed by default. From the day on
 Home under Check again when it is yours. The chip never uses the overdue colour.
 
 The Waiting and Ready to check filters list the tasks on either side of the day.
+
+Whoever looks on the day may not know the task, so say how to check it in a note headed "How to check".
+Agents read that note when they go through the tasks whose day has come (see
+[agents.md](agents.md#the-sweep)).
 
 The day stays until someone changes or clears it, or the task moves to Done or Canceled. That move clears
 the day and adds a line to the history.
