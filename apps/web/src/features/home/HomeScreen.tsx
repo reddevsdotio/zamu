@@ -50,10 +50,11 @@ import {
 // Home rows, each task once. Only the first group with rows starts open, and each shows five rows
 // before "Show N more"; the person's opened and collapsed groups are remembered (open-groups.ts).
 // Reviews older than a week (the reviewOlder group) sit behind "Older than a week" at the end of
-// Needs review. Agent cards and "Waiting on a person" on Agents; "All clear" when nothing waits; the
-// first steps (a project, an agent) while the workspace has no projects. Tab and filter live in the
-// URL (?tab=everyone&project=PAY&label=backend); a page search opens every group and shows every
-// match.
+// Needs review. "Status out of date" (the drift group: before Assigned on Mine, last on Everyone) is a
+// hint: no tab count includes it. Agent cards and "Waiting on a person" on Agents; "All clear" when
+// nothing waits; the first steps (a project, an agent) while the workspace has no projects. Tab and
+// filter live in the URL (?tab=everyone&project=PAY&label=backend); a page search opens every group
+// and shows every match.
 //
 // Keys (shortcuts.md "Lists and boards", "A selected or open task"): J / K and ↓ / ↑ move the focus,
 // X selects, Shift+↓ / ↑ extend, ⌘A selects all, Space peeks, Enter opens the task view, and S, P, A,
@@ -169,11 +170,13 @@ export function HomeScreen({ search }: HomeScreenProps) {
   }
 
   const assigned = data?.groups.find((group) => group.key === 'assigned');
+  // counts.mine leaves the drift group out, and All clear would hide its rows.
+  const drifting = data?.groups.some((group) => group.key === 'drift' && group.total > 0) ?? false;
   const isClear =
     data !== undefined &&
     !filtered &&
     (tab === 'mine'
-      ? data.counts.mine === 0 && !showAssigned
+      ? data.counts.mine === 0 && !drifting && !showAssigned
       : tab === 'everyone'
         ? data.groups.every((group) => group.total === 0)
         : false);

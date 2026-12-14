@@ -47,7 +47,7 @@ export function HomeRow({
 }: HomeRowProps) {
   const workspace = useWorkspaceSlug();
   const { task } = item;
-  const pill = rowPill(item, group);
+  const pill = rowPill(item, group, now);
   const age = ageText(item, tab, now);
   const today = now == null ? null : localToday(new Date(now));
   return (

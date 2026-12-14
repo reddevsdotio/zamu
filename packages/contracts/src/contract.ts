@@ -90,6 +90,7 @@ import {
   UpdateWaveInput,
 } from './inputs';
 import { PROBLEM_STATUS, ProblemData } from './problem';
+import { CreateTasksBatchInput, CreateTasksBatchResult } from './tasks-batch';
 
 /** Every path in the contract starts with this prefix. Mount the OpenAPI handler without a prefix. */
 export const API_PREFIX = '/api/v1';
@@ -272,7 +273,10 @@ export const contract = base.prefix(API_PREFIX).router({
           'status, then board rank. sort (priority, due, updated, created, manual) orders the whole ' +
           'result by one key instead. Filters: label ids (any of), due (overdue, soon, none, set), ' +
           'blocked, topLevel and parent; archived (exclude by default, include or only) and ' +
-          'checkAgain (waiting, ready, set or none). Paginate with nextCursor.',
+          'checkAgain (waiting, ready, set or none). q matches the title, the key and the Backlog.md ' +
+          'id; text (2 to 200 characters) also searches the description. drift (any, settled, started ' +
+          'or quiet) keeps tasks whose status is out of date; every row says so in its drift field. ' +
+          'Paginate with nextCursor.',
       })
       .input(ListTasksInput)
       .output(TaskListPage),
@@ -297,6 +301,25 @@ export const contract = base.prefix(API_PREFIX).router({
       })
       .input(CreateTaskInput)
       .output(Task),
+    createBatch: base
+      .route({
+        method: 'POST',
+        path: '/tasks/batch',
+        successStatus: 201,
+        tags: ['tasks'],
+        summary: 'Create several tasks at once',
+        description:
+          'Creates 1 to 100 tasks of one project in one transaction: every task or none. An entry has ' +
+          'the fields of POST /tasks, plus ref (a name other entries use; letters, digits and dashes, ' +
+          'unique in the request). parent and blockedBy take a ref or a task key, also of a later ' +
+          'entry. milestone takes a name or an id; wave a number, name or id, within the milestone of ' +
+          'the entry. The issues of a refusal name the entry, counted from 0, and the field: ' +
+          'tasks[3].parent. Activity and notifications are those of single creates. An agent creating ' +
+          'a started task in a locked wave gets 409 WAVE_LOCKED. A project that mirrors Backlog.md ' +
+          'refuses with 409 TASK_MIRRORED. Returns the new keys in the order sent.',
+      })
+      .input(CreateTasksBatchInput)
+      .output(CreateTasksBatchResult),
     update: base
       .route({
         method: 'PATCH',

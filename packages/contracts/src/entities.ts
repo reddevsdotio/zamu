@@ -12,6 +12,7 @@ import {
   CommentId,
   CycleId,
   CycleState,
+  DriftKind,
   GateResultState,
   GateState,
   GitConnectionId,
@@ -702,6 +703,14 @@ export const Task = z.object({
 });
 export type Task = z.output<typeof Task>;
 
+/** M10: why a task's status is out of date (see DRIFT_KINDS). */
+export const TaskDrift = z.object({
+  kind: DriftKind,
+  /** quiet: when the task was last touched (its last change or newest comment). Null for the others. */
+  since: Timestamp.nullable(),
+});
+export type TaskDrift = z.output<typeof TaskDrift>;
+
 /** A row in the task list, on the board and on My tasks: everything but the description and creator. */
 export const TaskListItem = Task.pick({
   id: true,
@@ -745,6 +754,11 @@ export const TaskListItem = Task.pick({
   pullRequest: PullRequestSummary.nullable().optional(),
   /** M7: linked requests, the newest included ("+3" counts the others). Missing reads as 0. */
   pullRequestCount: z.number().int().nonnegative().optional(),
+  /**
+   * M10: why the status is out of date; null when it isn't. Optional in the type, so shapes built
+   * before M10 stay valid; servers from M10 on always send it.
+   */
+  drift: TaskDrift.nullable().optional(),
 });
 export type TaskListItem = z.output<typeof TaskListItem>;
 
@@ -1800,6 +1814,9 @@ export type HomeTab = z.infer<typeof HomeTab>;
  * assigned: the rest of the caller's open tasks, by due date (overdue first, none last) then
  * priority. dueThisWeek: open tasks due from today to the end of the week (Everyone).
  * waiting: agent questions and review requests that wait on a person (Agents).
+ * drift (M10): tasks whose status is out of date (DRIFT_KINDS). On Mine: assigned to the caller or
+ * to an agent they are responsible for, or unassigned and created by either. On Everyone: all of
+ * them. A hint: no tab count includes it.
  */
 export const HOME_GROUP_KEYS = [
   'review',
@@ -1809,6 +1826,7 @@ export const HOME_GROUP_KEYS = [
   'mentions',
   'blocked',
   'overdue',
+  'drift',
   'assigned',
   'dueThisWeek',
   'waiting',
@@ -1818,8 +1836,18 @@ export type HomeGroupKey = z.infer<typeof HomeGroupKey>;
 
 /** The groups of each tab, in order. A task shows once, in the first group it qualifies for. */
 export const HOME_GROUPS_BY_TAB = {
-  mine: ['review', 'reviewOlder', 'mergedOpen', 'checkAgain', 'mentions', 'blocked', 'overdue', 'assigned'],
-  everyone: ['review', 'reviewOlder', 'mergedOpen', 'blocked', 'overdue', 'dueThisWeek'],
+  mine: [
+    'review',
+    'reviewOlder',
+    'mergedOpen',
+    'checkAgain',
+    'mentions',
+    'blocked',
+    'overdue',
+    'drift',
+    'assigned',
+  ],
+  everyone: ['review', 'reviewOlder', 'mergedOpen', 'blocked', 'overdue', 'dueThisWeek', 'drift'],
   agents: ['waiting'],
 } as const satisfies Record<HomeTab, readonly HomeGroupKey[]>;
 
@@ -1926,6 +1954,16 @@ export const HomeReason = z.discriminatedUnion('kind', [
     /** Days since the day in APP_TIME_ZONE: 0 on the day. */
     daysAgo: z.number().int().nonnegative(),
   }),
+  /**
+   * M10: the status is out of date ("All items settled", "Started, still Todo", "Quiet for 12 days").
+   * The status itself is on the row's task.
+   */
+  z.object({
+    kind: z.literal('drift'),
+    drift: DriftKind,
+    /** quiet: when the task was last touched. Null for the others. */
+    since: Timestamp.nullable(),
+  }),
 ]);
 export type HomeReason = z.output<typeof HomeReason>;
 
@@ -1950,6 +1988,8 @@ export const HomePill = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('mergedOpen'), openItems: z.number().int().positive() }),
   /** M7: the check-again day came, shown outside the checkAgain group. */
   z.object({ kind: z.literal('checkAgain'), on: CalendarDate }),
+  /** M10: the status is out of date, shown outside the drift group. */
+  z.object({ kind: z.literal('drift'), drift: DriftKind, since: Timestamp.nullable() }),
 ]);
 export type HomePill = z.output<typeof HomePill>;
 
@@ -2065,8 +2105,8 @@ export type HomeAgent = z.output<typeof HomeAgent>;
 
 /**
  * Tab counts in the Home header. mine: review + mergedOpen + checkAgain + mentions + blocked +
- * overdue (assigned is not counted; the sidebar shows the same number). everyone: the sum of its
- * groups. agents: the number of agent cards.
+ * overdue (assigned and drift are not counted; the sidebar shows the same number). everyone: the sum
+ * of its groups without drift. agents: the number of agent cards.
  */
 export const HomeTabCounts = z.object({
   mine: z.number().int().nonnegative(),

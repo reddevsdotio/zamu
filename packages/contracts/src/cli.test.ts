@@ -39,6 +39,7 @@ describe('CLI output', () => {
       'tasks.list',
       'tasks.show',
       'tasks.create',
+      'tasks.batch',
       'tasks.update',
       'tasks.archive',
       'tasks.restore',

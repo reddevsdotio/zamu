@@ -9,7 +9,7 @@ import type {
   Task,
   UserRef,
 } from '@zamu/contracts';
-import { toProblemIssues } from '@zamu/contracts';
+import { batchIssuePath, toProblemIssues } from '@zamu/contracts';
 import { ZodError } from 'zod';
 
 export type CoreErrorCode = Extract<
@@ -207,6 +207,27 @@ export function mirroredExtensions(error: unknown): MirroredProblemExtensions | 
 
 export function isCoreError(error: unknown): error is CoreError {
   return error instanceof CoreError;
+}
+
+/**
+ * Runs one step for entry `index` of a batch (POST /tasks/batch). A refusal keeps its class and
+ * code, and its message and issues name the entry: path `parent` becomes `tasks[3].parent`.
+ * `field` is the field to name when the refusal names none.
+ */
+export async function atBatchEntry<T>(index: number, step: () => Promise<T>, field = ''): Promise<T> {
+  try {
+    return await step();
+  } catch (error) {
+    if (!isCoreError(error)) throw error;
+    const issues = (error.issues ?? [{ path: field, message: error.message }]).map((issue) => ({
+      path: batchIssuePath(index, issue.path),
+      message: issue.message,
+    }));
+    throw Object.assign(error, {
+      message: `${issues[0]?.path ?? batchIssuePath(index)}: ${error.message}`,
+      issues,
+    });
+  }
 }
 
 /** Parses `value` with `schema`, turning a ZodError into Invalid. */

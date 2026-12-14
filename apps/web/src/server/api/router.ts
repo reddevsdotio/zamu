@@ -12,6 +12,7 @@ import {
   createMilestone,
   createProject,
   createTask,
+  createTasks,
   createWave,
   deleteComment,
   deleteLabel,
@@ -90,6 +91,9 @@ export const router = api.router({
     get: api.tasks.get.handler(({ context, input }) => getTask(context.core, context.actor, input)),
     create: api.tasks.create.handler(({ context, input }) => createTask(context.core, context.actor, input)),
     update: api.tasks.update.handler(({ context, input }) => updateTask(context.core, context.actor, input)),
+    createBatch: api.tasks.createBatch.handler(({ context, input }) =>
+      createTasks(context.core, context.actor, input),
+    ),
     bulkUpdate: api.tasks.bulkUpdate.handler(({ context, input }) =>
       bulkUpdateTasks(context.core, context.actor, input),
     ),

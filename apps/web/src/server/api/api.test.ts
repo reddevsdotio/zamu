@@ -170,6 +170,7 @@ describe('OpenAPI document', () => {
       '/api/v1/projects/{project}/repository/webhook-secret',
       '/api/v1/tasks',
       '/api/v1/tasks/archive',
+      '/api/v1/tasks/batch',
       '/api/v1/tasks/bulk',
       '/api/v1/tasks/restore',
       '/api/v1/tasks/{key}',
@@ -183,7 +184,7 @@ describe('OpenAPI document', () => {
     ]);
     // Every operation has an id, a summary and a tag; ids are unique.
     const operations = Object.values(result.body.paths).flatMap((item) => Object.values(item as object));
-    expect(operations).toHaveLength(59);
+    expect(operations).toHaveLength(60);
     const ids = operations.map((op: { operationId: string }) => op.operationId);
     expect(new Set(ids).size).toBe(ids.length);
     for (const op of operations) {
@@ -1648,6 +1649,7 @@ describe('M5: labels, due dates, blockers and subtasks', () => {
       'mentions',
       'blocked',
       'overdue',
+      'drift',
       'assigned',
     ]);
     const keysOf = (body: { groups: { key: string; items: { task: { key: string } }[] }[] }, group: string) =>
@@ -1672,6 +1674,7 @@ describe('M5: labels, due dates, blockers and subtasks', () => {
       'blocked',
       'overdue',
       'dueThisWeek',
+      'drift',
     ]);
     const agents = await call('GET', '/api/v1/home?tab=agents', { auth: session() });
     expect(agents.status).toBe(200);

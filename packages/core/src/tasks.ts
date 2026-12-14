@@ -16,6 +16,9 @@
 // M9: assignments, moves to In review and agents finishing write notifications in the transaction
 // of the change (notifications.ts notifyTaskChange): createTask, applyTaskPatch (bulk changes too)
 // and setStatusFromSource for In review.
+// M10: the `text` search (description included), the `drift` filter and field of list rows (the
+// rule is in drift.ts), and createTasks: several new tasks in one transaction, through the steps of
+// the single create.
 import {
   type ActivityCause,
   ASSIGNEE_AGENTS,
@@ -23,10 +26,15 @@ import {
   BacklogBlock,
   type BacklogTaskLink,
   BulkUpdateTasksInput,
+  batchRefIndexes,
+  batchTaskTarget,
   CalendarDate,
   type CheckAgain,
   type CheckAgainInput,
   CreateTaskInput,
+  type CreateTasksBatchEntry,
+  CreateTasksBatchInput,
+  CreateTasksBatchResult,
   type CycleSelector,
   DEFAULT_TASK_PRIORITY,
   DEFAULT_TASK_STATUS,
@@ -34,11 +42,13 @@ import {
   FILTER_NONE,
   formatBacklogId,
   formatTaskKey,
+  formatWaveNumber,
   GetTaskInput,
   ListTasksInput,
   MAX_TASK_LABELS,
   MAX_WORK_BRANCH_LENGTH,
   MAX_WORK_ITEMS,
+  MilestoneId,
   OPEN_TASK_STATUSES,
   type Priority,
   type PullRequestLinkHow,
@@ -47,6 +57,7 @@ import {
   parseBacklogId,
   parseRepositoryUrl,
   parseTaskKey,
+  parseWaveReference,
   priorityFromValue,
   priorityToValue,
   TASK_OWNED_FIELDS,
@@ -62,7 +73,9 @@ import {
   type TaskPosition,
   type TaskSort,
   type TaskStatus,
+  tasksBatchIssues,
   UpdateTaskInput,
+  WaveId,
   type WorkItemKind,
   type WorkTextMeta,
 } from '@zamu/contracts';
@@ -126,7 +139,9 @@ import {
   resolveCycleSelector,
   todayIn,
 } from './cycles';
+import { type DriftClock, driftClock, driftFilterSql, driftOf } from './drift';
 import {
+  atBatchEntry,
   Invalid,
   NotFound,
   ProjectMirrored,
@@ -924,6 +939,19 @@ function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
+/** Tasks whose title, key or Backlog.md id contains `text`, ignoring case. `project` is joined. */
+function nameMatches(text: string): SQL[] {
+  const pattern = `%${escapeLike(text)}%`;
+  return [
+    ilike(task.title, pattern),
+    ilike(
+      sql`${project.key} || '-' || ${task.number}::text || coalesce('.' || ${task.keySuffix}, '')`,
+      pattern,
+    ),
+    ilike(task.backlogId, pattern),
+  ];
+}
+
 /** Ids of the cycles `selector` names in each project; projects without such a cycle add none. */
 async function cycleIdsFor(
   ctx: TaskContext,
@@ -976,6 +1004,8 @@ const isOpenTask = () => inArray(task.status, [...OPEN_TASK_STATUSES]);
  * M7: so are archived tasks unless `archived` is include or only; `checkAgain` keeps tasks whose
  * check-again day is after today (waiting), today or past (ready), set or not set (none), today
  * in the context's time zone.
+ * M10: `text` is `q` plus the description; `drift` keeps tasks whose status is out of date
+ * (drift.ts), which every item carries in its drift field.
  *
  * Assignee, milestone and cycle take one value or several (M5); a task matches any of them, `none`
  * matching tasks without one. M5 filters: label ids (any of), due (overdue and soon count open tasks only, judged on today in
@@ -1041,19 +1071,14 @@ export async function listTasks(
     else if (filters.checkAgain === 'set') conditions.push(isNotNull(task.checkAgainOn));
     else conditions.push(isNull(task.checkAgainOn));
   }
-  if (filters.q) {
-    const pattern = `%${escapeLike(filters.q)}%`;
+  if (filters.q) conditions.push(or(...nameMatches(filters.q)));
+  // M10: reads every description of the projects (no index), so the palette keeps `q`.
+  if (filters.text) {
     conditions.push(
-      or(
-        ilike(task.title, pattern),
-        ilike(
-          sql`${project.key} || '-' || ${task.number}::text || coalesce('.' || ${task.keySuffix}, '')`,
-          pattern,
-        ),
-        ilike(task.backlogId, pattern),
-      ),
+      or(...nameMatches(filters.text), ilike(task.description, `%${escapeLike(filters.text)}%`)),
     );
   }
+  if (filters.drift) conditions.push(driftFilterSql('task', filters.drift, driftClock(ctx)));
   if (filters.label) {
     conditions.push(
       inArray(
@@ -1138,29 +1163,30 @@ export async function listTasks(
   }
   for (const row of countRows) counts[row.status] = row.count;
 
-  return TaskListPage.parse({ items: await toListItems(db, page, todayIn(ctx)), nextCursor, counts });
+  return TaskListPage.parse({ items: await toListItems(db, page, driftClock(ctx)), nextCursor, counts });
 }
 
 /** Tasks as list rows (see toListItems), for other services that return rows (archive.ts). */
 export function toTaskListItems(
   db: DbOrTx,
   rows: Pick<ListRow, 'task' | 'project' | 'hasFinalSummary'>[],
-  today: string,
+  clock: DriftClock,
   options: { inTransaction?: boolean } = {},
 ): Promise<z.input<typeof TaskListItem>[]> {
-  return toListItems(db, rows, today, options);
+  return toListItems(db, rows, clock, options);
 }
 
 /**
  * Tasks as list rows, with everything a row shows. A fixed number of queries for the whole set
  * (users, milestones, cycles, mirrors, comment counts, labels, blockers, subtask progress, parent
  * keys, M6 criteria and done item counts, M7 the newest request and the request count, M8 the
- * waves of the rows' milestones with their locks), whatever its size.
+ * waves of the rows' milestones with their locks), whatever its size. M10: drift is worked out from
+ * those, the comments' newest time included.
  */
 async function toListItems(
   db: DbOrTx,
   rows: Pick<ListRow, 'task' | 'project' | 'hasFinalSummary'>[],
-  today: string,
+  clock: DriftClock,
   options: { inTransaction?: boolean } = {},
 ): Promise<z.input<typeof TaskListItem>[]> {
   const ids = rows.map((row) => row.task.id);
@@ -1174,14 +1200,14 @@ async function toListItems(
       planningRefs(
         db,
         rows.map((row) => row.task),
-        today,
+        clock.today,
       ),
     () =>
       mirroredProjectIds(
         db,
         rows.map((row) => row.project.id),
       ),
-    () => liveCommentCounts(db, ids),
+    () => commentFacts(db, ids),
     () => labelsOfTasks(db, ids),
     () => blockedTaskIds(db, ids),
     () => subtaskProgressOf(db, ids),
@@ -1219,7 +1245,7 @@ async function toListItems(
     locked: lockedFields(mirrored.has(projectRef.id)),
     hidden: row.hiddenAt !== null,
     hiddenAt: row.hiddenAt,
-    commentCount: comments.get(row.id) ?? 0,
+    commentCount: comments.get(row.id)?.live ?? 0,
     labels: labels.get(row.id) ?? [],
     dueDate: row.dueDate,
     blocked: blocked.has(row.id),
@@ -1233,6 +1259,10 @@ async function toListItems(
     pullRequest: requests.get(row.id)?.newest ?? null,
     pullRequestCount: requests.get(row.id)?.count ?? 0,
     wave: taskWaveOf(waves, row.waveId),
+    drift: driftOf(
+      { ...row, ...progressFor(items, row.id), lastCommentAt: comments.get(row.id)?.newest ?? null },
+      clock,
+    ),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   }));
@@ -1253,15 +1283,25 @@ async function runReads<T extends readonly (() => Promise<unknown>)[]>(
   return results as ReadResults<T>;
 }
 
-/** Comments that are not deleted, per task id; tasks without any are left out. */
-async function liveCommentCounts(db: DbOrTx, taskIds: string[]): Promise<Map<string, number>> {
+/**
+ * Per task id: the comments that are not deleted, and when the newest one was written (deleted ones
+ * count: writing one touched the task). Tasks without any are left out.
+ */
+async function commentFacts(
+  db: DbOrTx,
+  taskIds: string[],
+): Promise<Map<string, { live: number; newest: Date }>> {
   if (taskIds.length === 0) return new Map();
   const rows = await db
-    .select({ taskId: comment.taskId, count: sql<number>`count(*)`.mapWith(Number) })
+    .select({
+      taskId: comment.taskId,
+      live: sql<number>`count(*) filter (where ${comment.deletedAt} is null)`.mapWith(Number),
+      newest: sql<Date>`max(${comment.createdAt})`.mapWith(comment.createdAt),
+    })
     .from(comment)
-    .where(and(inArray(comment.taskId, taskIds), isNull(comment.deletedAt)))
+    .where(inArray(comment.taskId, taskIds))
     .groupBy(comment.taskId);
-  return new Map(rows.map((row) => [row.taskId, row.count]));
+  return new Map(rows.map(({ taskId, ...facts }) => [taskId, facts]));
 }
 
 // ---------------------------------------------------------------------------
@@ -1316,8 +1356,12 @@ async function resolveMilestone(
     .from(milestone)
     .where(and(eq(milestone.id, value), eq(milestone.projectId, projectRow.id)))
     .limit(1);
-  if (!row) throw invalidField('milestone', `The milestone is not in project ${projectRow.key}`);
+  if (!row) throw milestoneNotIn(projectRow);
   return row;
+}
+
+function milestoneNotIn(projectRow: ProjectRow): Invalid {
+  return invalidField('milestone', `The milestone is not in project ${projectRow.key}`);
 }
 
 /**
@@ -1719,137 +1763,443 @@ export async function createTask(
     authorize(actor, 'task.write', { type: 'project', projectId: projectRow.id });
     const source = await loadBacklogSource(tx, projectRow.id);
     if (sourceMirrors(source)) throw projectMirroredCreate(projectRow, source, parsed.title);
-    // An import that has not finished its first read still needs every number it will take.
-    if (sourceIsActive(source)) {
-      throw new ProjectMirrored(
-        `${projectRow.name} is importing from Backlog.md. Add tasks once the import has finished.`,
-      );
-    }
+    assertNotImporting(projectRow, source);
     const [parentRow] = parsed.parent
       ? await resolveProjectTasks(tx, projectRow, [parsed.parent], 'parent')
       : [];
     if (parentRow) await assertParentAllowed(tx, projectRow, null, parentRow);
-    const assigneeId =
-      parsed.assignee === undefined && parentRow
-        ? parentRow.assigneeId
-        : ((await resolveAssignee(tx, actor, parsed.assignee)) ?? null);
-    const waveTarget = parsed.wave ? await resolveWave(tx, projectRow, parsed.wave) : null;
-    if (waveTarget) assertWaveInMilestone(parsed.milestone, waveTarget.milestoneId);
-    const milestoneRow =
-      (await resolveMilestone(tx, projectRow, parsed.milestone ?? waveTarget?.milestoneId)) ?? null;
-    const waveState = waveTarget
-      ? findWaveState(await waveStates(tx, [waveTarget.milestoneId]), waveTarget.id)
-      : null;
-    const cycleRow = (await resolveCycle(tx, ctx, projectRow, parsed.cycle)) ?? null;
+    const draft = await draftNewTask(tx, ctx, actor, projectRow, parsed, parentRow ?? null);
     const blockers = await resolveProjectTasks(tx, projectRow, parsed.blockedBy ?? [], 'blockedBy');
-    const labelRows = await findOrCreateLabels(tx, labelScope(projectRow), parsed.labels ?? []);
-    const doneTexts = initialDoneItems(projectRow, parsed.doneItems ?? [], parsed.skipDefaultDoneItems);
-
-    const [counter] = await tx
-      .update(project)
-      .set({ nextTaskNumber: sql`${project.nextTaskNumber} + 1`, updatedAt: sql`${project.updatedAt}` })
-      .where(eq(project.id, projectRow.id))
-      .returning({ number: sql<number>`${project.nextTaskNumber} - 1`.mapWith(Number) });
-    if (!counter) throw new NotFound(`Project ${projectRow.key} not found`);
-    // M8: the lock rule, with the key the task would get (the transaction rolls back on refusal).
-    if (waveState?.locked && waveLockApplies(actor, null, parsed.status)) {
-      throw await waveLocked(tx, projectRow, formatTaskKey(projectRow.key, counter.number, null), waveState);
-    }
+    const number = await takeTaskNumbers(tx, projectRow, 1);
     const rank = await topRank(tx, projectRow.id, parsed.status);
-
-    const description = parsed.description ? parsed.description : null;
-    const dueDate = parsed.dueDate ?? null;
-    const plan = parsed.plan ? parsed.plan : null;
-    // M7: a task created closed has closed now and keeps no check-again day.
-    const closed = CLOSED_STATUSES.has(parsed.status);
-    const checkAgain = closed ? null : (parsed.checkAgain ?? null);
-    const workBranch = await workBranchFor(tx, actor, projectRow, parsed.status);
-    const [row] = await tx
-      .insert(task)
-      .values({
-        projectId: projectRow.id,
-        number: counter.number,
-        title: parsed.title,
-        description,
-        status: parsed.status,
-        priority: priorityToValue(parsed.priority),
-        assigneeId,
-        createdById: actor.userId,
-        createdOnBehalfOfId: actor.onBehalfOfId,
-        milestoneId: milestoneRow?.id ?? null,
-        waveId: waveState?.id ?? null,
-        cycleId: cycleRow?.id ?? null,
-        cycleAddedAt: cycleRow ? sql`now()` : null,
-        rank,
-        dueDate,
-        parentId: parentRow?.id ?? null,
-        plan,
-        closedAt: closed ? clockNow(ctx) : null,
-        checkAgainOn: checkAgain?.on ?? null,
-        checkAgainReason: checkAgain?.reason ?? null,
-        workBranch,
-      })
-      .returning();
-    if (!row) throw new Error('task insert returned no row');
-    const itemPlans = [
-      planItemOperations('criterion', [], { add: parsed.criteria ?? [] }, actor.userId),
-      planItemOperations('done', [], { add: doneTexts }, actor.userId),
-    ];
-    for (const itemPlan of itemPlans) await writeItemPlan(tx, row.id, [], itemPlan);
-    await setTaskLabels(
-      tx,
-      row.id,
-      labelRows.map((label) => label.id),
-    );
-    await insertBlockers(
-      tx,
-      row.id,
-      blockers.map((blocker) => blocker.id),
-    );
-
-    if (milestoneRow && STARTED_STATUSES.has(row.status)) await activateMilestoneForTask(tx, milestoneRow.id);
-
-    // task.created lists the title and every initial value that differs from the defaults.
-    const changes: StoredChange[] = [{ field: 'title', from: null, to: row.title }];
-    if (description !== null) changes.push({ field: 'description', from: null, to: description });
-    if (parsed.status !== DEFAULT_TASK_STATUS)
-      changes.push({ field: 'status', from: null, to: parsed.status });
-    if (parsed.priority !== DEFAULT_TASK_PRIORITY) {
-      changes.push({ field: 'priority', from: null, to: parsed.priority });
+    const row = await insertNewTask(tx, ctx, actor, projectRow, draft, { number, rank });
+    if (row.milestoneId && STARTED_STATUSES.has(row.status)) {
+      await activateMilestoneForTask(tx, row.milestoneId);
     }
-    if (assigneeId) changes.push({ field: 'assignee', from: null, to: assigneeId });
-    if (milestoneRow) changes.push({ field: 'milestone', from: null, to: milestoneRow.id });
-    if (waveState) changes.push({ field: 'wave', from: null, to: storedWaveRef(waveState) });
-    if (cycleRow) changes.push({ field: 'cycle', from: null, to: cycleRow.id });
-    if (labelRows.length > 0) changes.push({ field: 'labels', from: [], to: storedLabels(labelRows) });
-    if (dueDate !== null) changes.push({ field: 'dueDate', from: null, to: dueDate });
-    if (parentRow) changes.push({ field: 'parent', from: null, to: storedTaskRef(projectRow, parentRow) });
-    if (blockers.length > 0) {
-      changes.push({ field: 'blockedBy', from: [], to: storedBlockers(projectRow, blockers) });
-    }
-    if (plan !== null) changes.push({ field: 'plan', from: null, to: plan });
-    for (const itemPlan of itemPlans) changes.push(...itemPlan.changes);
-    if (checkAgain) changes.push({ field: 'checkAgain', from: null, to: checkAgain });
-    if (workBranch) changes.push({ field: 'workBranch', from: null, to: workBranch });
-    await recordActivity(tx, actor, {
-      projectId: projectRow.id,
-      taskId: row.id,
-      type: 'task.created',
-      changes,
-    });
-    // M9: the assignee (inherited from the parent too) and a task created In review or Done.
-    await notifyTaskChange(tx, ctx, {
-      workspaceId: projectRow.workspaceId,
-      task: row,
-      actor,
-      changes: {
-        ...(assigneeId ? { assignee: assigneeId } : {}),
-        ...(parsed.status !== DEFAULT_TASK_STATUS ? { status: parsed.status } : {}),
-      },
-    });
-    if (workBranch) await linkBranchRequests(tx, actor, projectRow, row.id, workBranch);
-
+    await notifyTaskChange(tx, ctx, await recordNewTask(tx, actor, projectRow, draft, row, blockers));
     return toTask(tx, projectRow, row, viewOf(ctx));
+  });
+}
+
+/** An import that has not finished its first read still needs every number it will take. */
+function assertNotImporting(projectRow: ProjectRow, source: BacklogSourceRow | null): void {
+  if (!sourceIsActive(source)) return;
+  throw new ProjectMirrored(
+    `${projectRow.name} is importing from Backlog.md. Add tasks once the import has finished.`,
+  );
+}
+
+// The steps of a create, shared by createTask and createTasks so both give a task the same defaults,
+// history and notifications. Callers hold the project row lock.
+
+/** The fields of a new task as sent, its milestone and wave as ids. */
+type NewTaskFields = Omit<CreateTaskInput, 'project' | 'parent' | 'blockedBy'>;
+
+/** A new task with everything it refers to looked up and checked, before it has a number. */
+interface TaskDraft {
+  fields: NewTaskFields;
+  parent: ProjectTask | null;
+  assigneeId: string | null;
+  milestoneRow: MilestoneRow | null;
+  waveState: WaveState | null;
+  cycleRow: CycleRow | null;
+  labelRows: LabelRow[];
+  doneTexts: string[];
+  checkAgain: CheckAgain | null;
+  workBranch: string | null;
+}
+
+/** Looks up and checks what `fields` refer to; creates missing labels. Invalid names the field. */
+async function draftNewTask(
+  tx: Tx,
+  ctx: TaskContext,
+  actor: Actor,
+  projectRow: ProjectRow,
+  fields: NewTaskFields,
+  parent: ProjectTask | null,
+): Promise<TaskDraft> {
+  const assigneeId =
+    fields.assignee === undefined && parent
+      ? parent.assigneeId
+      : ((await resolveAssignee(tx, actor, fields.assignee)) ?? null);
+  const waveTarget = fields.wave ? await resolveWave(tx, projectRow, fields.wave) : null;
+  if (waveTarget) assertWaveInMilestone(fields.milestone, waveTarget.milestoneId);
+  const milestoneRow =
+    (await resolveMilestone(tx, projectRow, fields.milestone ?? waveTarget?.milestoneId)) ?? null;
+  const waveState = waveTarget
+    ? findWaveState(await waveStates(tx, [waveTarget.milestoneId]), waveTarget.id)
+    : null;
+  return {
+    fields,
+    parent,
+    assigneeId,
+    milestoneRow,
+    waveState,
+    cycleRow: (await resolveCycle(tx, ctx, projectRow, fields.cycle)) ?? null,
+    labelRows: await findOrCreateLabels(tx, labelScope(projectRow), fields.labels ?? []),
+    doneTexts: initialDoneItems(projectRow, fields.doneItems ?? [], fields.skipDefaultDoneItems),
+    // M7: a task created closed keeps no check-again day.
+    checkAgain: CLOSED_STATUSES.has(fields.status) ? null : (fields.checkAgain ?? null),
+    workBranch: await workBranchFor(tx, actor, projectRow, fields.status),
+  };
+}
+
+/** Takes the next `count` task numbers of the project and returns the first. */
+async function takeTaskNumbers(tx: Tx, projectRow: ProjectRow, count: number): Promise<number> {
+  const [counter] = await tx
+    .update(project)
+    .set({ nextTaskNumber: sql`${project.nextTaskNumber} + ${count}`, updatedAt: sql`${project.updatedAt}` })
+    .where(eq(project.id, projectRow.id))
+    .returning({ next: project.nextTaskNumber });
+  if (!counter) throw new NotFound(`Project ${projectRow.key} not found`);
+  return counter.next - count;
+}
+
+/** Inserts the row of `draft`, after the agent-only lock rule on the status it starts in. */
+async function insertNewTask(
+  tx: Tx,
+  ctx: TaskContext,
+  actor: Actor,
+  projectRow: ProjectRow,
+  draft: TaskDraft,
+  place: { number: number; rank: number },
+): Promise<TaskRow> {
+  const { fields, waveState, cycleRow, checkAgain } = draft;
+  // M8: the lock rule, with the key the task would get (the transaction rolls back on refusal).
+  if (waveState?.locked && waveLockApplies(actor, null, fields.status)) {
+    throw await waveLocked(tx, projectRow, formatTaskKey(projectRow.key, place.number, null), waveState);
+  }
+  const [row] = await tx
+    .insert(task)
+    .values({
+      projectId: projectRow.id,
+      number: place.number,
+      title: fields.title,
+      description: fields.description ? fields.description : null,
+      status: fields.status,
+      priority: priorityToValue(fields.priority),
+      assigneeId: draft.assigneeId,
+      createdById: actor.userId,
+      createdOnBehalfOfId: actor.onBehalfOfId,
+      milestoneId: draft.milestoneRow?.id ?? null,
+      waveId: waveState?.id ?? null,
+      cycleId: cycleRow?.id ?? null,
+      cycleAddedAt: cycleRow ? sql`now()` : null,
+      rank: place.rank,
+      dueDate: fields.dueDate ?? null,
+      parentId: draft.parent?.id ?? null,
+      plan: fields.plan ? fields.plan : null,
+      // M7: a task created closed has closed now.
+      closedAt: CLOSED_STATUSES.has(fields.status) ? clockNow(ctx) : null,
+      checkAgainOn: checkAgain?.on ?? null,
+      checkAgainReason: checkAgain?.reason ?? null,
+      workBranch: draft.workBranch,
+    })
+    .returning();
+  if (!row) throw new Error('task insert returned no row');
+  return row;
+}
+
+/**
+ * Writes what belongs to the new task `row` in other tables (items, labels, blockers) and its
+ * task.created entry, and links the open requests of its work branch. Returns the change for the
+ * caller to notify about (M9: the assignee, inherited from the parent too, and a task created In
+ * review or Done).
+ */
+async function recordNewTask(
+  tx: Tx,
+  actor: Actor,
+  projectRow: ProjectRow,
+  draft: TaskDraft,
+  row: TaskRow,
+  blockers: ProjectTask[],
+): Promise<TaskChangeNotice> {
+  const { fields, assigneeId, milestoneRow, waveState, cycleRow, labelRows, checkAgain, workBranch } = draft;
+  const itemPlans = [
+    planItemOperations('criterion', [], { add: fields.criteria ?? [] }, actor.userId),
+    planItemOperations('done', [], { add: draft.doneTexts }, actor.userId),
+  ];
+  for (const itemPlan of itemPlans) await writeItemPlan(tx, row.id, [], itemPlan);
+  await setTaskLabels(
+    tx,
+    row.id,
+    labelRows.map((label) => label.id),
+  );
+  await insertBlockers(
+    tx,
+    row.id,
+    blockers.map((blocker) => blocker.id),
+  );
+
+  // task.created lists the title and every initial value that differs from the defaults.
+  const changes: StoredChange[] = [{ field: 'title', from: null, to: row.title }];
+  if (row.description !== null) changes.push({ field: 'description', from: null, to: row.description });
+  if (fields.status !== DEFAULT_TASK_STATUS) changes.push({ field: 'status', from: null, to: fields.status });
+  if (fields.priority !== DEFAULT_TASK_PRIORITY) {
+    changes.push({ field: 'priority', from: null, to: fields.priority });
+  }
+  if (assigneeId) changes.push({ field: 'assignee', from: null, to: assigneeId });
+  if (milestoneRow) changes.push({ field: 'milestone', from: null, to: milestoneRow.id });
+  if (waveState) changes.push({ field: 'wave', from: null, to: storedWaveRef(waveState) });
+  if (cycleRow) changes.push({ field: 'cycle', from: null, to: cycleRow.id });
+  if (labelRows.length > 0) changes.push({ field: 'labels', from: [], to: storedLabels(labelRows) });
+  if (row.dueDate !== null) changes.push({ field: 'dueDate', from: null, to: row.dueDate });
+  if (draft.parent) {
+    changes.push({ field: 'parent', from: null, to: storedTaskRef(projectRow, draft.parent) });
+  }
+  if (blockers.length > 0) {
+    changes.push({ field: 'blockedBy', from: [], to: storedBlockers(projectRow, blockers) });
+  }
+  if (row.plan !== null) changes.push({ field: 'plan', from: null, to: row.plan });
+  for (const itemPlan of itemPlans) changes.push(...itemPlan.changes);
+  if (checkAgain) changes.push({ field: 'checkAgain', from: null, to: checkAgain });
+  if (workBranch) changes.push({ field: 'workBranch', from: null, to: workBranch });
+  await recordActivity(tx, actor, {
+    projectId: projectRow.id,
+    taskId: row.id,
+    type: 'task.created',
+    changes,
+  });
+  if (workBranch) await linkBranchRequests(tx, actor, projectRow, row.id, workBranch);
+  return {
+    workspaceId: projectRow.workspaceId,
+    task: row,
+    actor,
+    changes: {
+      ...(assigneeId ? { assignee: assigneeId } : {}),
+      ...(fields.status !== DEFAULT_TASK_STATUS ? { status: fields.status } : {}),
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Create several (M10)
+// ---------------------------------------------------------------------------
+
+/** The milestone and wave of one entry, as ids. */
+type BatchPlace = Pick<NewTaskFields, 'milestone' | 'wave'>;
+
+/** The milestone and wave of each entry as ids. Milestones, and the waves of each, are read once. */
+async function resolveBatchPlaces(
+  tx: Tx,
+  projectRow: ProjectRow,
+  entries: CreateTasksBatchEntry[],
+): Promise<BatchPlace[]> {
+  const milestones = entries.some((entry) => entry.milestone)
+    ? await tx
+        .select({ id: milestone.id, name: milestone.name })
+        .from(milestone)
+        .where(eq(milestone.projectId, projectRow.id))
+        .orderBy(asc(milestone.createdAt), asc(milestone.id))
+    : [];
+  const wavesOf = new Map<string, WaveState[]>();
+
+  const places: BatchPlace[] = [];
+  for (const [index, entry] of entries.entries()) {
+    const { milestone: milestoneName, wave: waveName } = entry;
+    if (!milestoneName) {
+      // A wave id may come without its milestone; resolveWave checks it belongs to the project.
+      places.push({ milestone: milestoneName, wave: waveName });
+      continue;
+    }
+    const place = await atBatchEntry(index, async () => {
+      if (!projectRow.usesMilestones) {
+        throw invalidField('milestone', `Project ${projectRow.key} does not use milestones`);
+      }
+      const target = byIdOrName(milestones, milestoneName);
+      if (!target) {
+        if (MilestoneId.safeParse(milestoneName).success) throw milestoneNotIn(projectRow);
+        const names = milestones.map((row) => row.name).join(', ');
+        throw invalidField(
+          'milestone',
+          `No milestone ${milestoneName} in ${projectRow.key}, which has ${names || 'none'}`,
+        );
+      }
+      // No wave, or one by id, which resolveWave checks against the milestone.
+      if (!waveName || WaveId.safeParse(waveName).success) return { milestone: target.id, wave: waveName };
+      const waves = wavesOf.get(target.id) ?? (await waveStates(tx, [target.id])).get(target.id) ?? [];
+      wavesOf.set(target.id, waves);
+      const reference = parseWaveReference(waveName);
+      const found =
+        reference.kind === 'number'
+          ? waves.find((state) => state.number === reference.number)
+          : byIdOrName(waves, reference.name);
+      if (!found) {
+        const names = waves.map((state) => `${formatWaveNumber(state.number)} · ${state.name}`).join(', ');
+        throw invalidField('wave', `No wave ${waveName} in ${target.name}, which has ${names || 'none'}`);
+      }
+      return { milestone: target.id, wave: found.id };
+    });
+    places.push(place);
+  }
+  return places;
+}
+
+/** The row with the id `value`, else the one with that name, ignoring case. */
+function byIdOrName<T extends { id: string; name: string }>(rows: T[], value: string): T | undefined {
+  const folded = value.trim().toLowerCase();
+  return (
+    rows.find((row) => row.id === folded) ?? rows.find((row) => row.name.trim().toLowerCase() === folded)
+  );
+}
+
+/** The existing tasks the entries name in `parent` and `blockedBy`, by key. */
+async function resolveBatchTasks(
+  tx: Tx,
+  projectRow: ProjectRow,
+  entries: CreateTasksBatchEntry[],
+  refs: Map<string, number>,
+): Promise<Map<string, ProjectTask>> {
+  const found = new Map<string, ProjectTask>();
+  const resolve = async (index: number, field: 'parent' | 'blockedBy', values: string[]) => {
+    const keys = values.flatMap((value) => {
+      const target = batchTaskTarget(value, refs);
+      return target?.kind === 'task' && !found.has(target.key) ? [target.key] : [];
+    });
+    const rows = await atBatchEntry(index, () => resolveProjectTasks(tx, projectRow, keys, field));
+    for (const row of rows) found.set(formatTaskKey(projectRow.key, row.number, row.keySuffix), row);
+  };
+  for (const [index, entry] of entries.entries()) {
+    await resolve(index, 'parent', entry.parent ? [entry.parent] : []);
+    await resolve(index, 'blockedBy', entry.blockedBy ?? []);
+  }
+  return found;
+}
+
+/** A rank for each entry: on top of its status column, the first entry of the file highest. */
+async function batchRanks(
+  tx: Tx,
+  projectRow: ProjectRow,
+  entries: CreateTasksBatchEntry[],
+): Promise<number[]> {
+  const ranks: number[] = new Array(entries.length);
+  const next = new Map<TaskStatus, number>();
+  // From the last entry up, as if each were created on top of the one below it.
+  for (let index = entries.length - 1; index >= 0; index--) {
+    const { status } = entries[index] as CreateTasksBatchEntry;
+    const rank = next.get(status) ?? (await topRank(tx, projectRow.id, status));
+    ranks[index] = rank;
+    next.set(status, rank - 1);
+  }
+  return ranks;
+}
+
+/**
+ * M10: creates 1 to MAX_BATCH_TASKS tasks of one project in one transaction, all or none. Each goes
+ * through the steps of createTask, so defaults, history, notifications and the agent-only
+ * WAVE_LOCKED refusal are those of single creates. What differs:
+ * - Entries name each other by `ref` in `parent` and `blockedBy`, later entries included, and
+ *   milestones and waves by name or number.
+ * - Every refusal names the entry and the field in its issues (`tasks[3].parent`). Faults between
+ *   the entries (tasksBatchIssues) are reported together, the others one at a time.
+ * - Keys follow the order of the file, and the first entry of a status is on top of its column.
+ * - A mirrored project refuses with TaskMirrored.
+ * Lock order: the project, the existing tasks the entries name, their milestones, then waves (see
+ * lockMilestoneRow in waves.ts). The project lock is the weaker one that lets other transactions
+ * refer to the project, because a wave write holds task rows when it writes its history.
+ */
+export async function createTasks(
+  ctx: TaskContext,
+  actor: Actor,
+  input: z.input<typeof CreateTasksBatchInput>,
+): Promise<CreateTasksBatchResult> {
+  const batch = parseInput(CreateTasksBatchInput, input);
+  const entries = batch.tasks;
+  return ctx.db.transaction(async (tx) => {
+    const projectRow = await findProjectByKey(tx, actor, batch.project, { forNoKeyUpdate: true });
+    authorize(actor, 'task.write', { type: 'project', projectId: projectRow.id });
+    const source = await loadBacklogSource(tx, projectRow.id);
+    if (sourceMirrors(source)) {
+      const refusal = projectMirroredCreate(projectRow, source, entries[0]?.title ?? '');
+      throw new TaskMirrored(refusal.message, refusal.extensions);
+    }
+    assertNotImporting(projectRow, source);
+    const faults = tasksBatchIssues(batch);
+    if (faults[0]) {
+      const more = faults.length > 1 ? ` (and ${faults.length - 1} more)` : '';
+      throw new Invalid(`${faults[0].path}: ${faults[0].message}${more}`, { issues: faults });
+    }
+
+    const refs = batchRefIndexes(entries);
+    const existing = await resolveBatchTasks(tx, projectRow, entries, refs);
+    const existingIds = [...existing.values()].map((row) => row.id);
+    if (existingIds.length > 0) {
+      await tx
+        .select({ id: task.id })
+        .from(task)
+        .where(inArray(task.id, existingIds))
+        .orderBy(asc(task.id))
+        .for('key share');
+    }
+    const places = await resolveBatchPlaces(tx, projectRow, entries);
+    const milestoneIds = places.flatMap((place) => (place.milestone ? [place.milestone] : []));
+    if (milestoneIds.length > 0) {
+      await tx
+        .select({ id: milestone.id })
+        .from(milestone)
+        .where(inArray(milestone.id, [...new Set(milestoneIds)]))
+        .orderBy(asc(milestone.id))
+        .for('key share');
+    }
+
+    const firstNumber = await takeTaskNumbers(tx, projectRow, entries.length);
+    const ranks = await batchRanks(tx, projectRow, entries);
+    const created = new Map<number, { draft: TaskDraft; row: TaskRow }>();
+    /** The task a `parent` or `blockedBy` value names; an entry only once it is inserted. */
+    const taskNamed = (value: string): ProjectTask => {
+      const target = batchTaskTarget(value, refs);
+      const row =
+        target?.kind === 'entry' ? created.get(target.index)?.row : target && existing.get(target.key);
+      if (!row) throw new Error(`batch reference ${value} was not resolved`);
+      return row;
+    };
+    const namesEntry = ({ parent }: CreateTasksBatchEntry) =>
+      !!parent && batchTaskTarget(parent, refs)?.kind === 'entry';
+
+    // Rows: parents that are entries come before their subtasks.
+    const indexed = [...entries.entries()];
+    const ordered = [
+      ...indexed.filter(([, entry]) => !namesEntry(entry)),
+      ...indexed.filter(([, entry]) => namesEntry(entry)),
+    ];
+    for (const [index, entry] of ordered) {
+      const { ref: _ref, parent, blockedBy: _blockedBy, ...own } = entry;
+      const fields: NewTaskFields = { ...own, ...places[index] };
+      const draft = await atBatchEntry(index, async () => {
+        const parentRow = parent ? taskNamed(parent) : null;
+        if (parentRow) await assertParentAllowed(tx, projectRow, null, parentRow);
+        return draftNewTask(tx, ctx, actor, projectRow, fields, parentRow);
+      });
+      const place = { number: firstNumber + index, rank: ranks[index] as number };
+      const row = await atBatchEntry(
+        index,
+        () => insertNewTask(tx, ctx, actor, projectRow, draft, place),
+        'status',
+      );
+      created.set(index, { draft, row });
+    }
+
+    // What hangs off the rows, once every row a blocker can name exists.
+    const notices: TaskChangeNotice[] = [];
+    const startedMilestones = new Set<string>();
+    for (const [index, entry] of indexed) {
+      const { draft, row } = created.get(index) as { draft: TaskDraft; row: TaskRow };
+      const blockers = (entry.blockedBy ?? []).map(taskNamed);
+      // PAY-1 and pay-1 are one blocker.
+      const unique = [...new Map(blockers.map((blocker) => [blocker.id, blocker])).values()];
+      notices.push(await recordNewTask(tx, actor, projectRow, draft, row, unique));
+      if (row.milestoneId && STARTED_STATUSES.has(row.status)) startedMilestones.add(row.milestoneId);
+    }
+    for (const id of [...startedMilestones].sort()) await activateMilestoneForTask(tx, id);
+    await notifyTaskChanges(tx, ctx, notices);
+
+    return CreateTasksBatchResult.parse({
+      tasks: indexed.map(([index, entry]) => ({
+        ref: entry.ref ?? null,
+        key: formatTaskKey(projectRow.key, firstNumber + index, null),
+        title: entry.title,
+      })),
+    });
   });
 }
 
@@ -2466,7 +2816,7 @@ export async function bulkUpdateTasks(
       };
     });
     return TaskBulkResult.parse({
-      items: await toListItems(tx, rows, todayIn(ctx), { inTransaction: true }),
+      items: await toListItems(tx, rows, driftClock(ctx), { inTransaction: true }),
     });
   });
 }

@@ -189,6 +189,99 @@ describe('rows', () => {
   });
 });
 
+describe('M10 drift', () => {
+  const days = (count: number) => minutesAgo(count * 24 * 60);
+  const drifting = (
+    drift: 'settled' | 'started' | 'quiet',
+    overrides: Partial<TaskListItem> = {},
+    since: string | null = null,
+  ) => item({ kind: 'drift', drift, since }, { task: task(overrides) });
+  const text = (text: string) => ({ kind: 'pill', text, tone: 'default' });
+
+  it('names the group, and says on Mine whose tasks it holds', () => {
+    expect(groupTitle('drift', 'mine')).toBe('Status out of date');
+    expect(groupTitle('drift', 'everyone')).toBe('Status out of date');
+    expect(groupHint({ key: 'drift', items: [] }, 'mine')).toBe("Your tasks and your agents'");
+    expect(groupHint({ key: 'drift', items: [] }, 'everyone')).toBe('');
+    expect(showsStatus('drift')).toBe(true);
+  });
+
+  it('says why the status is out of date, before any other pill', () => {
+    const open = { settled: 1, open: 2, waived: 0, total: 3 };
+    expect(rowPill(drifting('settled'), 'drift', NOW)).toEqual(text('All items settled'));
+    expect(rowPill(drifting('started', { status: 'todo', criteriaProgress: open }), 'drift', NOW)).toEqual(
+      text('Started, still Todo'),
+    );
+    expect(rowPill(drifting('started', { status: 'backlog' }), 'drift', NOW)).toEqual(
+      text('Started, still Backlog'),
+    );
+    const blocked = { ...drifting('quiet', {}, days(12)), pills: [{ kind: 'blocked' as const }] };
+    expect(rowPill(blocked, 'drift', NOW)).toEqual(text('Quiet for 12 days'));
+  });
+
+  it('counts the quiet days only once the clock is known', () => {
+    const quiet = drifting('quiet', {}, days(7.9));
+    expect(rowPill(quiet, 'drift', null)).toEqual(text('Quiet'));
+    expect(rowPill(quiet, 'drift', NOW)).toEqual(text('Quiet for 7 days'));
+    // A browser clock that runs behind, and a row whose drift ended while Home was read.
+    expect(rowPill(drifting('quiet', {}, days(1)), 'drift', NOW)).toEqual(text('Quiet for 1 day'));
+    expect(rowPill(drifting('quiet'), 'drift', NOW)).toEqual(text('Quiet'));
+  });
+
+  it('drops "Started, still …" once the task is moved, before Home loads again', () => {
+    expect(rowPill(drifting('started', { status: 'in_progress' }), 'drift', NOW)).toBeNull();
+  });
+
+  it('comes last in the other groups', () => {
+    const mention = (pills: HomeItem['pills'], overrides: Partial<TaskListItem> = {}) =>
+      item(
+        {
+          kind: 'mention',
+          author: TOMAS,
+          onBehalfOf: null,
+          mentioned: ANA,
+          comment: { id: '30000000-0000-4000-8000-000000000001', excerpt: 'Can you look?' },
+          at: minutesAgo(5),
+        },
+        { task: task(overrides), pills },
+      );
+    const drift = { kind: 'drift', drift: 'quiet', since: days(9) } as const;
+    expect(rowPill(mention([drift]), 'mentions', NOW)).toEqual(text('Quiet for 9 days'));
+    expect(rowPill(mention([drift, { kind: 'blocked' }]), 'mentions', NOW)).toMatchObject({
+      text: 'Blocked',
+    });
+    expect(rowPill(mention([drift, { kind: 'overdue', daysOverdue: 3 }]), 'mentions', NOW)).toMatchObject({
+      text: '3 d overdue',
+    });
+    expect(rowPill(mention([drift, { kind: 'blocks', count: 2 }]), 'mentions', NOW)).toMatchObject({
+      text: 'Blocks 2',
+    });
+    const criteriaProgress = { settled: 1, open: 2, waived: 0, total: 3 };
+    expect(rowPill(mention([drift], { criteriaProgress }), 'mentions', NOW)).toMatchObject({
+      text: '1 of 3 criteria',
+    });
+    // The groups with a marker of their own keep it.
+    const check = item(
+      { kind: 'checkAgain', on: '2026-11-03', reason: 'Wait for the bank', daysAgo: 0 },
+      { pills: [drift] },
+    );
+    expect(rowPill(check, 'checkAgain', NOW)).toMatchObject({ kind: 'checkAgain' });
+    const late = item(
+      { kind: 'overdue', dueDate: '2026-11-01', daysOverdue: 2 },
+      { task: task({ dueDate: '2026-11-01' }), pills: [drift] },
+    );
+    expect(rowPill(late, 'overdue', NOW)).toEqual({ kind: 'due', dueDate: '2026-11-01' });
+  });
+
+  it('counts the age of a quiet task from the day its pill counts from', () => {
+    // Updated later than it was last commented on, or the other way round: the server sends the later.
+    expect(ageText(drifting('quiet', { updatedAt: days(30) }, days(12)), 'mine', NOW)).toBe('1 w');
+    expect(ageText(drifting('settled', { updatedAt: days(2) }), 'mine', NOW)).toBe('2 d');
+    const held = { assignee: { ...CLAUDE, responsible: ANA }, updatedAt: days(2) };
+    expect(ageText(drifting('settled', held), 'everyone', NOW)).toBe('claude-dev · 2 d');
+  });
+});
+
 describe('M7 groups', () => {
   const merged = (provider: 'github' | 'gitlab', openDoneItems: number) =>
     item({

@@ -43,6 +43,7 @@ import {
   WorkspaceId,
 } from './primitives';
 import { Problem } from './problem';
+import { CreateTasksBatchResult } from './tasks-batch';
 
 // Versioned `zamu ... --json` output. Every result is { "schema": "zamu.v1.<name>", "data": ... }.
 // Adding optional fields keeps v1. Removing or renaming fields, or changing a type, needs zamu.v2.
@@ -351,6 +352,15 @@ export const cliDataSchemas = {
   }),
   /** zamu tasks create */
   'tasks.create': Task,
+  /**
+   * zamu tasks create --from FILE [--dry-run] (M10): the tasks of the file in its order, with the
+   * key each got. With --dry-run nothing is created and every key is null.
+   */
+  'tasks.batch': z.object({
+    project: ProjectKey,
+    dryRun: z.boolean(),
+    tasks: z.array(CreateTasksBatchResult.shape.tasks.element.extend({ key: TaskKey.nullable() })),
+  }),
   /**
    * zamu tasks update. From M7 the task carries workBranch, pullRequests, checkAgain, closedAt,
    * archivedAt, archivedBy and mergedOpen, and tasks.list rows the compact pullRequest,
