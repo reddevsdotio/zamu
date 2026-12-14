@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.16.0
 
 Fewer detours for agents at the command line. `zamu` searches tasks by text, creates a whole plan from one
 file and prints only the part of a task you ask for. Zamu also says when a task's status has fallen behind
