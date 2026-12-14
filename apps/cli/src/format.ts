@@ -101,9 +101,15 @@ export interface Column<Row> {
 
 /**
  * Left-aligned columns separated by two spaces. The last column is not padded and, on a terminal,
- * is cut to fit the width.
+ * is cut to fit the width. `under` adds an indented line below a row, never cut.
  */
-export function table<Row>(rows: Row[], columns: Column<Row>[], style: Style, maxWidth?: number): string {
+export function table<Row>(
+  rows: Row[],
+  columns: Column<Row>[],
+  style: Style,
+  maxWidth?: number,
+  under?: (row: Row) => string | null,
+): string {
   const cells = rows.map((row) => columns.map((column) => column.value(row)));
   const widths = columns.map((column, i) =>
     Math.max(width(column.header), ...cells.map((row) => width(row[i] ?? ''))),
@@ -125,6 +131,8 @@ export function table<Row>(rows: Row[], columns: Column<Row>[], style: Style, ma
       })
       .join('  ');
     lines.push(line.trimEnd());
+    const more = under?.(row);
+    if (more) lines.push(`  ${more}`);
   });
   return `${lines.join('\n')}\n`;
 }

@@ -498,11 +498,14 @@ export async function listTasks(context: CommandContext, options: ListOptions): 
           (_t, cell) => style.warn(cell),
         ),
         // M7: the check-again day (marked once it has come), the newest request and the archive date.
-        ...optional(
-          'CHECK AGAIN',
-          (t) => t.checkAgain?.on ?? '',
-          (t, cell) => (t.checkAgain && t.checkAgain.on <= today ? style.warn(cell) : cell),
-        ),
+        // A list asked for by check-again day has the day and the reason under each task instead (M10).
+        ...(input.checkAgain
+          ? []
+          : optional(
+              'CHECK AGAIN',
+              (t) => t.checkAgain?.on ?? '',
+              (t, cell) => (t.checkAgain && t.checkAgain.on <= today ? style.warn(cell) : cell),
+            )),
         ...optional('REQUEST', (t) => {
           if (!t.pullRequest) return '';
           const more = (t.pullRequestCount ?? 1) - 1;
@@ -514,6 +517,7 @@ export async function listTasks(context: CommandContext, options: ListOptions): 
       ],
       style,
       context.io.columns,
+      (t) => (input.checkAgain && t.checkAgain ? checkAgainLabel(t.checkAgain) : null),
     );
     const counts = TASK_STATUSES.filter((status) => data.counts[status] > 0)
       .map((status) => `${statusLabel(status)} ${data.counts[status]}`)

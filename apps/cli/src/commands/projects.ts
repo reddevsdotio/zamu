@@ -1,22 +1,34 @@
-// zamu projects list | show | delete.
+// zamu projects list | show | create | delete.
 import { ORPCError } from '@orpc/client';
 import {
+  CreateProjectInput,
   DeleteProjectInput,
   GIT_ACTOR_NAMES,
   GIT_CONNECTION_STATUS_LABELS,
   OPEN_TASK_STATUSES,
-  type Project,
+  Project,
   ProjectKeyInput,
   type ProjectWithCounts,
   parseRepositoryUrl,
   type RepositorySettings,
+  sameRepository,
 } from '@zamu/contracts';
 import type { ApiClient } from '../client';
 import { type CommandContext, emit } from '../context';
-import { notFoundError, usageError } from '../errors';
+import {
+  CliError,
+  EXIT,
+  mayHaveHappened,
+  notFoundError,
+  toCliError,
+  usageError,
+  withReason,
+} from '../errors';
 import { fields, formatDate, formatTime, statusLabel, table } from '../format';
-import { requireProject } from '../project';
-import { parseInput } from './shared';
+import { findProjectFile, gitRemote, requireProject, withoutCredentials } from '../project';
+import { agentsBlock, agentsText, backlogRelation, type WrittenAgents, writeAgents } from './agents';
+import { cloneRepository } from './link';
+import { parseInput, readText } from './shared';
 
 export async function listProjects(context: CommandContext): Promise<void> {
   const client = await context.client();
@@ -129,7 +141,9 @@ function repositoryEntries(settings: RepositorySettings): [string, string][] {
     } else if (webhook.lastStatus === 'bad_payload') {
       text = `last event ${formatTime(webhook.lastAt)} could not be read`;
     } else text = `last event ${formatTime(webhook.lastAt)}`;
-    entries.push(['Webhook', text], ['', webhook.url]);
+    entries.push(['Webhook', text]);
+    // Without a secret the address accepts nothing, and only an owner or admin can issue one.
+    if (webhook.secretSet || settings.canEdit) entries.push(['', webhook.url]);
   }
   const sync = settings.sync;
   const parts = [
@@ -148,6 +162,27 @@ function archiveText(project: Pick<Project, 'archiveAfterDays' | 'backlog'>): st
   return `Done and Canceled tasks, ${days} ${days === 1 ? 'day' : 'days'} after they close`;
 }
 
+/** The project as zamu projects show and zamu projects create print it. */
+function projectText(
+  context: CommandContext,
+  p: Project,
+  counts: Pick<ProjectWithCounts, 'openCount' | 'openCounts'>,
+  settings: RepositorySettings | null,
+): string {
+  const { style } = context;
+  const open = OPEN_TASK_STATUSES.map((status) => `${statusLabel(status)} ${counts.openCounts[status]}`);
+  const entries: [string, string][] = [
+    ['Open tasks', `${counts.openCount} · ${open.join(' · ')}`],
+    [
+      'Repository',
+      p.repository ? repositoryText(p.repository, settings) : 'none (zamu link sets one from a clone)',
+    ],
+    ...(p.repository && settings ? repositoryEntries(settings) : []),
+    ['Archive', archiveText(p)],
+  ];
+  return `${style.bold(p.key)}  ${style.bold(p.name)}\n${fields(entries, style)}`;
+}
+
 /**
  * zamu projects show [KEY]: the project with its open tasks, its repository settings (how Zamu
  * reads requests, close on merge, the webhook and the hourly check) and its archive setting.
@@ -162,21 +197,183 @@ export async function showProject(context: CommandContext, key: string | undefin
     throw notFoundError(`No project ${wanted} you can read.`, ['zamu projects list lists the projects.']);
   }
   const repository = await repositorySettings(client, wanted);
-  const counts: ProjectWithCounts = project;
-  emit(context, 'projects.show', { project, repository }, (data) => {
-    const { style } = context;
-    const p = data.project;
-    const settings = data.repository;
-    const open = OPEN_TASK_STATUSES.map((status) => `${statusLabel(status)} ${counts.openCounts[status]}`);
-    const entries: [string, string][] = [
-      ['Open tasks', `${counts.openCount} · ${open.join(' · ')}`],
-      [
-        'Repository',
-        p.repository ? repositoryText(p.repository, settings) : 'none (zamu link sets one from a clone)',
-      ],
-      ...(p.repository && settings ? repositoryEntries(settings) : []),
-      ['Archive', archiveText(p)],
-    ];
-    return `${style.bold(p.key)}  ${style.bold(p.name)}\n${fields(entries, style)}`;
+  emit(context, 'projects.show', { project, repository }, (data) =>
+    projectText(context, data.project, project, data.repository),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// zamu projects create (M10)
+// ---------------------------------------------------------------------------
+
+export interface CreateProjectOptions {
+  description?: string;
+  repository?: string;
+  /** The repository is this clone's git remote, as zamu link reads it. */
+  link?: boolean;
+  /** Write the zamu block into AGENTS.md or CLAUDE.md, as zamu agents does. */
+  agents?: boolean;
+}
+
+const NOTHING_CREATED = 'Nothing was created.';
+
+/**
+ * The failure of POST /projects, with what it means for the project. A refusal created nothing. A request
+ * without an answer may have: the create is never queued, so the reader has to look.
+ */
+function createFailure(context: CommandContext, cause: unknown, key: string): CliError {
+  const error = toCliError(cause, context.url);
+  const { code, issues } = error.problem;
+  if (error.exitCode === EXIT.server) {
+    return withReason(
+      error,
+      mayHaveHappened(cause, context.offline)
+        ? `Nothing was queued, but the server may have created ${key} all the same. Look before you run this ` +
+            `again: zamu projects show ${key}`
+        : `${NOTHING_CREATED} A new project never waits in the offline queue: run this again once the server answers.`,
+    );
+  }
+  if (code === 'CONFLICT') {
+    return withReason(
+      error,
+      issues?.some((issue) => issue.path === 'repository')
+        ? `${NOTHING_CREATED} Leave --link or --repository out to create ${key} without a repository.`
+        : `${NOTHING_CREATED} Pick another key. zamu projects list lists the projects.`,
+    );
+  }
+  if (code === 'FORBIDDEN') {
+    return withReason(
+      error,
+      `${NOTHING_CREATED} Creating a project takes a key with the whole workspace and read and write ` +
+        'permission. An owner or admin can create such a key, or the project itself, in the web app.',
+    );
+  }
+  return error;
+}
+
+/** Whether zamu finds the new project in this folder by itself: through .zamu.json or the git remote. */
+async function pickedHere(context: CommandContext, project: Project): Promise<boolean> {
+  const file = await findProjectFile(context.io).catch(() => null);
+  if (file) return file.project === project.key;
+  const remote = project.repository ? await gitRemote(context.io) : null;
+  return remote !== null && sameRepository(remote.url, project.repository as string);
+}
+
+/** The Repository page in the project's settings, where an owner or admin sets the webhook up. */
+async function repositoryPage(
+  context: CommandContext,
+  client: ApiClient,
+  key: string,
+): Promise<string | null> {
+  const slug =
+    context.login?.workspace?.slug ??
+    (await client.me.get().then(
+      (me) => me.workspace.slug,
+      () => null,
+    ));
+  return slug && context.url ? `${context.url}/w/${slug}/p/${key}/settings/repository` : null;
+}
+
+/**
+ * The last lines of zamu projects create: the webhook address and where it goes, for the person who can
+ * issue its secret. Everyone else (every agent) gets who sets it up and where: the address alone is of no
+ * use to them.
+ */
+function webhookText(settings: RepositorySettings | null, page: string | null): string {
+  const where = page ?? "the project's Settings > Repository in the web app";
+  const webhook = settings?.webhook;
+  if (!webhook || !settings.canEdit) {
+    return (
+      'The hourly check reads the repository without a webhook. For updates within seconds, an owner or admin ' +
+      `sets one up here: ${where}\n`
+    );
+  }
+  const host = settings.provider ? `on ${GIT_ACTOR_NAMES[settings.provider]}` : 'on the git host';
+  return (
+    `Webhook address: ${webhook.url}\n` +
+    `Add it ${host} in the repository's Settings > Webhooks, with the secret you issue here: ${where}. ` +
+    'Until then the hourly check reads the repository.\n'
+  );
+}
+
+/**
+ * zamu projects create <KEY> <name>: creates the project, with its repository (--repository, or --link for
+ * this clone's remote) and the block in AGENTS.md (--agents). What can be checked without the server is
+ * checked first. Once the project exists, a step that fails says so and names the command that finishes it.
+ */
+export async function createProject(
+  context: CommandContext,
+  key: string,
+  nameWords: string[],
+  options: CreateProjectOptions,
+): Promise<void> {
+  if (options.link && options.repository !== undefined) {
+    throw usageError("Use either --link (this clone's remote) or --repository, not both.");
+  }
+  const repository = options.link
+    ? (
+        await cloneRepository(
+          context.io,
+          `${NOTHING_CREATED} Run this in a clone with an origin remote, or pass --repository URL.`,
+        )
+      ).remote.url
+    : options.repository;
+  const input = parseInput(CreateProjectInput, {
+    key,
+    name: nameWords.join(' '),
+    ...(options.description !== undefined
+      ? { description: await readText(context, options.description) }
+      : {}),
+    ...(repository !== undefined ? { repository: withoutCredentials(repository) } : {}),
   });
+
+  context.target = { ...context.target, project: input.key };
+  const client = await context.client();
+  const project = await client.projects
+    .create(input)
+    .then((answer) => Project.parse(answer))
+    .catch((error: unknown) => {
+      throw createFailure(context, error, input.key);
+    });
+
+  let written: WrittenAgents | null = null;
+  if (options.agents) {
+    const relation = backlogRelation(project);
+    const block = agentsBlock(project.key, relation, await pickedHere(context, project));
+    written = await writeAgents(context, block, relation).catch((cause: unknown) => {
+      const error = toCliError(cause);
+      const detail = `Created project ${project.key}, but could not write its zamu block. ${error.message}`;
+      throw withReason(
+        new CliError({ ...error.problem, detail }, error.exitCode),
+        `The project exists, so don't create it again. To finish: zamu agents --project ${project.key}`,
+      );
+    });
+  }
+
+  // The project is there: a failure to read more about it is a note, not an error.
+  const settings = project.repository
+    ? await repositorySettings(client, project.key).catch((cause: unknown) => {
+        context.io.stderr(
+          `zamu: could not read the repository settings (${toCliError(cause, context.url).message}). ` +
+            `zamu projects show ${project.key} prints them.\n`,
+        );
+        return null;
+      })
+    : null;
+  const settingsUrl = project.repository ? await repositoryPage(context, client, project.key) : null;
+  const none = { openCount: 0, openCounts: { backlog: 0, todo: 0, in_progress: 0, in_review: 0 } };
+  // A folder no login matches uses the default one, so the workspace is worth naming.
+  const workspace = context.login?.workspace?.name;
+  const agents = written && { file: written.path, action: written.action };
+  emit(context, 'projects.create', { project, repository: settings, settingsUrl, agents }, (data) =>
+    [
+      `Created project ${context.style.bold(data.project.key)}${workspace ? ` in ${workspace}` : ''}.\n\n`,
+      projectText(context, data.project, none, data.repository),
+      '\n',
+      ...(written ? [agentsText(written, data.project.key)] : []),
+      data.project.repository
+        ? webhookText(data.repository, data.settingsUrl)
+        : `No repository is linked, so Zamu reads no pull requests. To link one, run this in a clone: zamu link --project ${data.project.key}\n`,
+    ].join(''),
+  );
 }

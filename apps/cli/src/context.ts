@@ -48,6 +48,8 @@ export interface CommandContext {
    * uses it to name the task's file branch and what is still allowed (see describeFailure).
    */
   target?: CommandTarget;
+  /** The exit code of a command that worked, when it is not 0 (backlog export --check). */
+  exitCode?: number;
 }
 
 export interface LoginTarget {

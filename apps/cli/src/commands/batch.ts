@@ -17,7 +17,7 @@ import {
 } from '@zamu/contracts';
 import type { ApiClient } from '../client';
 import { type CommandContext, emit } from '../context';
-import { CliError, EXIT, toCliError, usageError } from '../errors';
+import { CliError, EXIT, mayHaveHappened, toCliError, usageError, withReason } from '../errors';
 import { table } from '../format';
 import { requireProject } from '../project';
 import { normalizeChoice, resolveAssignee } from './shared';
@@ -151,12 +151,6 @@ function fileError(name: string, issues: ProblemIssue[], tasks: unknown): CliErr
   );
 }
 
-/** A request that got no answer, or a server error, with what that means for the tasks of the file. */
-function noAnswer(error: CliError, why: string): CliError {
-  const detail = `${error.problem.detail ?? error.message} ${why}`;
-  return new CliError({ ...error.problem, detail }, error.exitCode, [...error.hints, why], error.message);
-}
-
 const NOT_SENT = `${NOTHING_CREATED} A file of tasks never waits in the offline queue: run this again once the server answers.`;
 
 /** The entries with their assignees as the API takes them, each name looked up once. One that doesn't resolve names its entry. */
@@ -178,7 +172,7 @@ async function resolveAssignees(
     if (id === undefined) {
       id = await resolveAssignee(client, value, { allowAgents: false }).catch((cause: unknown) => {
         const error = toCliError(cause, context.url);
-        if (error.exitCode === EXIT.server) throw noAnswer(error, NOT_SENT);
+        if (error.exitCode === EXIT.server) throw withReason(error, NOT_SENT);
         const issue = { path: batchIssuePath(index, 'assignee'), message: error.message };
         throw new CliError(
           { ...error.problem, detail: `${issue.path}: ${error.message}`, issues: [issue] },
@@ -194,9 +188,6 @@ async function resolveAssignees(
   return resolved;
 }
 
-/** No connection was made, so the server never saw the request. */
-const NEVER_SENT = /ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH/;
-
 /**
  * The failure of POST /tasks/batch. A refusal names its entries; a request that got no answer says that
  * nothing waits in the queue, and how to find out whether the tasks exist.
@@ -211,12 +202,9 @@ function batchFailure(
   const error = toCliError(cause, context.url);
   const { problem } = error;
   if (error.exitCode === EXIT.server) {
-    // 503 is a request without an answer (toCliError), 502 to 504 a proxy that got none. A plain 500 is the
-    // server's own failure, which rolled everything back.
-    const unsure = problem.status >= 502 && !context.offline && !NEVER_SENT.test(error.message);
-    return noAnswer(
+    return withReason(
       error,
-      unsure
+      mayHaveHappened(cause, context.offline)
         ? 'Nothing was queued, but the server may have created the tasks all the same. Look before you run ' +
             `this again: zamu tasks list --project ${project} --sort created`
         : NOT_SENT,

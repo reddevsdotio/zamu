@@ -178,9 +178,16 @@ export const CLI_BACKLOG_REFRESH_WAIT_MS = 5 * 60 * 1000;
 
 /**
  * zamu instructions [topic]: an overview and the guides bundled with the CLI. M8 adds planning
- * (plan link, waves, gates and zamu milestones show).
+ * (plan link, waves, gates and zamu milestones show), M10 checking (check-again days).
  */
-export const CLI_INSTRUCTION_TOPICS = ['overview', 'creating', 'working', 'finishing', 'planning'] as const;
+export const CLI_INSTRUCTION_TOPICS = [
+  'overview',
+  'creating',
+  'working',
+  'finishing',
+  'planning',
+  'checking',
+] as const;
 export const CliInstructionTopic = z.enum(CLI_INSTRUCTION_TOPICS);
 export type CliInstructionTopic = z.infer<typeof CliInstructionTopic>;
 
@@ -201,6 +208,12 @@ export type CliBacklogExportFile = z.output<typeof CliBacklogExportFile>;
 
 /** Exit code of a write the CLI queued because the server didn't answer. */
 export const CLI_EXIT_QUEUED = 7;
+
+/**
+ * Exit code of zamu backlog export --check when the folder is behind the project (M10). Nothing else
+ * returns it, so a script can tell "export now" from a check that failed.
+ */
+export const CLI_EXIT_BACKLOG_BEHIND = 8;
 
 /** Where the offline queue lives, under $XDG_STATE_HOME (default ~/.local/state). */
 export const CLI_QUEUE_DIR = 'zamu';
@@ -337,6 +350,17 @@ export const cliDataSchemas = {
     project: Project,
     repository: RepositorySettings.nullable(),
   }),
+  /**
+   * zamu projects create <KEY> <name> (M10): what zamu projects show prints, the page where an owner
+   * or admin sets the repository's webhook up (null without a repository, or when zamu could not tell)
+   * and the file --agents wrote (null without the flag).
+   */
+  'projects.create': z.object({
+    project: Project,
+    repository: RepositorySettings.nullable(),
+    settingsUrl: z.url().nullable(),
+    agents: z.object({ file: z.string(), action: z.enum(['created', 'updated', 'unchanged']) }).nullable(),
+  }),
   /** zamu tasks list [--mine] [--project ...] [--milestone ...] [--cycle ...] */
   'tasks.list': TaskListPage,
   /**
@@ -468,13 +492,22 @@ export const cliDataSchemas = {
     status: BacklogSourceStatus.nullable(),
   }),
   /**
-   * zamu backlog export [--dir] [--dry-run] (M6): every file the export touched or would touch,
-   * by path. `dir` is the Backlog.md folder written to (absolute).
+   * zamu backlog export [--dir] [--dry-run] [--check] (M6): every file the export touched or would
+   * touch, by path. `dir` is the Backlog.md folder written to (absolute). From M10 `counts` says how
+   * many files it writes (created and updated) and removes, and `check` marks the result of --check,
+   * which writes nothing (dryRun is true) and exits with CLI_EXIT_BACKLOG_BEHIND when a count is not 0.
    */
   'backlog.export': z.object({
     project: ProjectKey,
     dir: z.string(),
     dryRun: z.boolean(),
+    check: z.boolean().optional(),
+    counts: z
+      .object({
+        write: z.number().int().nonnegative(),
+        remove: z.number().int().nonnegative(),
+      })
+      .optional(),
     /** The Backlog.md file format the files target, as the server reported it. */
     format: z.string(),
     files: z.array(CliBacklogExportFile),

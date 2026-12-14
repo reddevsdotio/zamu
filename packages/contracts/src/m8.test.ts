@@ -560,7 +560,14 @@ describe('M8 CLI output', () => {
   });
 
   it('adds the planning topic to zamu instructions', () => {
-    expect(CLI_INSTRUCTION_TOPICS).toEqual(['overview', 'creating', 'working', 'finishing', 'planning']);
+    expect(CLI_INSTRUCTION_TOPICS).toEqual([
+      'overview',
+      'creating',
+      'working',
+      'finishing',
+      'planning',
+      'checking',
+    ]);
     expect(
       cliOutput('instructions', { topic: 'planning', text: 'Set the plan link first.' }).data.topic,
     ).toBe('planning');
