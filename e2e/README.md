@@ -51,7 +51,10 @@ Set the project name, the ports and the image tag when another checkout runs the
   keyboard, the sidebar count follows `/home/counts`, and `zamu dashboard --json` still matches the API.
 - `m10.spec.ts`: an agent creates a milestone's tasks from one file after a dry run, and a bad file creates
   none; search by a word of a description; the checklist and the hints after `zamu tasks update`;
-  `zamu show --brief`; `zamu tasks list --drift` and the Status out of date group on Mine and Everyone.
+  `zamu show --brief`; `zamu tasks list --drift` and the Status out of date group on Mine and Everyone;
+  `zamu projects create --link --agents` from a fresh clone, with its refusals; the nightly job of
+  `docs/backlog-md.md`, run as written there against a bare remote; `zamu tasks list --ready-to-check` and the
+  "How to check" note.
 - `labels.spec.ts`, `due-dates.spec.ts`, `blockers.spec.ts` and `subtasks.spec.ts`: the four task fields.
   Labels created from the picker, the label filter, and rename and delete in Settings > Labels; due dates in
   the list and the picker, the Due date filter, and overdue tasks on Home; blockers with the loop refusal;

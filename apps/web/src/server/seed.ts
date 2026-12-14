@@ -713,6 +713,8 @@ interface RequestSeedTask {
   branch?: string;
   criteria?: string[];
   checkAgain?: { inDays: number; reason: string };
+  /** A work note that says how to do the check, for whoever does it on the day. */
+  howToCheck?: string;
 }
 
 const REQUEST_TASKS = {
@@ -791,6 +793,20 @@ const REQUEST_TASKS = {
     priority: 'medium',
     assignee: 'admin',
     checkAgain: { inDays: -1, reason: 'Finance said they would answer by yesterday' },
+    howToCheck: [
+      '## How to check',
+      '',
+      "Compare our total with the one in finance's answer:",
+      '',
+      '```sh',
+      'pnpm payouts:report --month last --totals',
+      '```',
+      '',
+      '- Good: the two totals are the same to the cent. Move the task to In review.',
+      '- Bad: they differ. Put both totals in a comment to finance.',
+      '- Limits: read only. The report changes nothing, and nobody corrects a payout from here.',
+      '- No answer yet: move the day by two days and say who you asked.',
+    ].join('\n'),
   },
 } satisfies Record<string, RequestSeedTask>;
 
@@ -813,7 +829,8 @@ const ARCHIVED_BY_JOB_DAYS = 20;
  * - Archived: a Done task by the admin, a Canceled one by the agent, and a Done task closed 20
  *   days ago by the nightly job (written directly, like the job does, so other projects are left
  *   alone).
- * - Check again: one task waiting (in six days), one ready (yesterday) in the admin's Home.
+ * - Check again: one task waiting (in six days), one ready (yesterday) in the admin's Home, with a
+ *   "How to check" note for the sweep in `zamu instructions checking`.
  */
 async function seedRequests(
   ctx: CoreContext,
@@ -858,6 +875,9 @@ async function seedRequests(
         : {}),
     });
     ids[name] = { id: created.id, key: created.key };
+    if (spec.howToCheck) {
+      await createComment(ctx, admin, { key: created.key, kind: 'note', body: spec.howToCheck });
+    }
   }
   await updateTask(ctx, agent, { key: ids.refundCap.key, checkCriteria: [1] });
 
