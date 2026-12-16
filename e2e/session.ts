@@ -127,13 +127,19 @@ export async function openNewProject(page: Page, item: 'New project' | 'New from
   await page.getByRole('menu', { name: 'New project' }).getByRole('menuitem', { name: item }).click();
 }
 
+/**
+ * Console errors that come from the runner, not the app. Chromium drops requests in flight with
+ * ERR_NETWORK_CHANGED when Docker adds or removes a network, which the specs do when they start Forgejo.
+ */
+const runnerNoise = [/net::ERR_NETWORK_CHANGED/];
+
 /** Collects page errors and console errors, so a spec can assert there were none. */
 export function collectPageErrors(page: Page, errors: string[], ignore: RegExp[] = []): void {
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
   page.on('console', (message) => {
     if (message.type() !== 'error') return;
     const text = message.text();
-    if (!ignore.some((pattern) => pattern.test(text))) errors.push(`console: ${text}`);
+    if (![...runnerNoise, ...ignore].some((pattern) => pattern.test(text))) errors.push(`console: ${text}`);
   });
 }
 
