@@ -10,6 +10,7 @@ import {
   REPOSITORY_POLL,
   REPOSITORY_SYNC,
   TASKS_ARCHIVE_DUE,
+  USAGE_PRUNE,
 } from './jobs';
 import { type TestContext, testContext } from './testing/fixtures';
 import { FakeRequestHost, fakeRequestFactory, requestInfo } from './testing/requests';
@@ -48,7 +49,7 @@ describe('M7 job handlers', () => {
     await expect(runJob(ctx, REPOSITORY_SYNC, {})).rejects.toThrow();
   });
 
-  it('has a handler for every M7 and M9 job', () => {
+  it('has a handler for every M7, M9 and M11 job', () => {
     for (const name of [
       REPOSITORY_EVENT,
       REPOSITORY_SYNC,
@@ -56,6 +57,7 @@ describe('M7 job handlers', () => {
       TASKS_ARCHIVE_DUE,
       NOTIFICATIONS_DATES,
       NOTIFICATIONS_PRUNE,
+      USAGE_PRUNE,
     ] as const) {
       expect(typeof jobHandlers[name]).toBe('function');
     }

@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Usage analytics, off by default. With `USAGE_ANALYTICS=on` the server records each API call and server
+  function: who called, which procedure, the status, the problem code of a refusal and the duration. Events
+  stay in the server's own Postgres for 180 days and never hold titles, comments, search text or URLs. See
+  [docs/usage.md](docs/usage.md).
+- `GET /usage/events` exports the events in pages, and `GET /usage/summary` puts a window into one report.
+  Owners and admins can read them, and so can agents that act for one, with a key for the whole workspace.
+- `GET /usage/lifecycle` reports how long tasks stay in each status: every interval with who moved the task, the
+  review wait, how often it was sent back and whether it is stuck. It is computed from the history Zamu already
+  keeps, so it works with usage analytics off.
+- `POST /usage/events` and `POST /usage/cli` take usage events from a browser and from a command line client.
+  Nothing in Zamu sends them yet.
+- While the server records usage, every `/api/v1` answer carries `x-zamu-usage: on`. `GET /me` returns
+  `usageAnalytics`.
+
 ## 0.16.0
 
 Fewer detours for agents at the command line. `zamu` searches tasks by text, creates a whole plan from one

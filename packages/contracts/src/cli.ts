@@ -33,6 +33,7 @@ import {
   WorkspaceRef,
 } from './entities';
 import {
+  CalendarDate,
   MilestoneId,
   ProjectKey,
   ProjectKeyInput,
@@ -44,6 +45,7 @@ import {
 } from './primitives';
 import { Problem } from './problem';
 import { CreateTasksBatchResult } from './tasks-batch';
+import { TaskLifecyclePage, UsageKind, UsageSummary } from './usage';
 
 // Versioned `zamu ... --json` output. Every result is { "schema": "zamu.v1.<name>", "data": ... }.
 // Adding optional fields keeps v1. Removing or renaming fields, or changing a type, needs zamu.v2.
@@ -548,6 +550,20 @@ export const cliDataSchemas = {
     url: z.url(),
     opened: CliOpenTarget,
   }),
+  /**
+   * zamu usage events [--since] [--until] [--kind] (M11): events per kind and UTC day, days without
+   * events left out. --ndjson prints the events themselves (UsageEvent), one per line, instead.
+   */
+  'usage.events': z.object({
+    since: Timestamp.nullable(),
+    until: Timestamp.nullable(),
+    items: z.array(z.object({ day: CalendarDate, kind: UsageKind, count: z.number().int().nonnegative() })),
+    total: z.number().int().nonnegative(),
+  }),
+  /** zamu usage lifecycle [--project] [--milestone] [--since] (M11). */
+  'usage.lifecycle': TaskLifecyclePage,
+  /** zamu usage summary [--since] (M11). */
+  'usage.summary': UsageSummary,
   /** Any command that fails while --json is set (printed to stdout, exit code still non-zero). */
   error: Problem,
 } as const;

@@ -34,6 +34,8 @@ x-app: &app
     PASSWORD_LOGIN: ${PASSWORD_LOGIN:-}
     # Who may create a workspace: everyone (the default) or owners. See docs/self-hosting.md.
     WORKSPACE_CREATION: ${WORKSPACE_CREATION:-}
+    # on: record which screens, API calls and commands are used, in this database. Empty means off.
+    USAGE_ANALYTICS: ${USAGE_ANALYTICS:-}
     # Client IP headers set by your reverse proxy, in order. See docs/self-hosting.md.
     TRUSTED_IP_HEADERS: ${TRUSTED_IP_HEADERS:-}
     # IANA time zone that decides when cycles end (midnight on their end date). Empty means UTC.

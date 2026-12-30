@@ -85,6 +85,9 @@ export const PROBLEM_CODES = [
   'WAVE_LOCKED',
   /** Passing a gate while a task of the wave is neither Done nor Canceled (409). The body lists `openKeys`. */
   'GATE_TASKS_OPEN',
+  // M11: usage analytics.
+  /** Reading usage events or the summary on a server that does not record usage (409). */
+  'USAGE_OFF',
 ] as const;
 export const ProblemCode = z.enum(PROBLEM_CODES);
 export type ProblemCode = z.infer<typeof ProblemCode>;
@@ -122,6 +125,7 @@ export const PROBLEM_STATUS: Record<ProblemCode, number> = {
   REQUEST_NOT_FOUND: 404,
   WAVE_LOCKED: 409,
   GATE_TASKS_OPEN: 409,
+  USAGE_OFF: 409,
 };
 
 export const PROBLEM_TITLES: Record<ProblemCode, string> = {
@@ -157,6 +161,7 @@ export const PROBLEM_TITLES: Record<ProblemCode, string> = {
   REQUEST_NOT_FOUND: 'Request not found',
   WAVE_LOCKED: 'Wave is locked',
   GATE_TASKS_OPEN: 'Wave has open tasks',
+  USAGE_OFF: 'Usage analytics is off',
 };
 
 /** The codes of the Backlog.md mirror rules, for clients that treat them alike. */

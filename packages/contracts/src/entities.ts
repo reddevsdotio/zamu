@@ -1590,6 +1590,11 @@ export const Me = z.object({
    * DEFAULT_NOTIFICATION_SETTINGS.
    */
   notifications: NotificationSettings.optional(),
+  /**
+   * M11: whether this server records usage (USAGE_ANALYTICS=on). Optional in the type for the same
+   * reason; servers from 0.17.0 always send it, and a missing one reads as false.
+   */
+  usageAnalytics: z.boolean().optional(),
 });
 export type Me = z.output<typeof Me>;
 

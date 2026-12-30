@@ -20,10 +20,12 @@ import {
   REPOSITORY_POLL,
   REPOSITORY_SYNC,
   TASKS_ARCHIVE_DUE,
+  USAGE_PRUNE,
 } from './jobs';
 import { pruneNotifications, sendDateNotifications } from './notifications';
 import { handleRepositoryEvent } from './pull-requests';
 import { pollRepositories, syncRepository } from './repository';
+import { pruneUsageEvents } from './usage';
 
 /**
  * What handlers get from the worker: the database and the clock (APP_TIME_ZONE as `timeZone`).
@@ -57,6 +59,7 @@ export const jobHandlers: { [N in JobName]: JobHandler<N> } = {
     sendDateNotifications(ctx, payload.now ? { now: new Date(payload.now) } : {}),
   [NOTIFICATIONS_PRUNE]: (ctx, payload) =>
     pruneNotifications(ctx, payload.now ? { now: new Date(payload.now) } : {}),
+  [USAGE_PRUNE]: (ctx, payload) => pruneUsageEvents(ctx, payload.now ? { now: new Date(payload.now) } : {}),
 };
 
 /** Parses `data` for `name` and runs its handler. Throws on an invalid payload, which fails the job. */

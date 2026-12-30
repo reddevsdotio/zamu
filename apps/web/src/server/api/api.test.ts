@@ -179,12 +179,16 @@ describe('OpenAPI document', () => {
       '/api/v1/tasks/{key}/pull-requests',
       '/api/v1/tasks/{key}/pull-requests/{number}',
       '/api/v1/tasks/{key}/timeline',
+      '/api/v1/usage/cli',
+      '/api/v1/usage/events',
+      '/api/v1/usage/lifecycle',
+      '/api/v1/usage/summary',
       '/api/v1/waves/{id}',
       '/api/v1/waves/{id}/gate',
     ]);
     // Every operation has an id, a summary and a tag; ids are unique.
     const operations = Object.values(result.body.paths).flatMap((item) => Object.values(item as object));
-    expect(operations).toHaveLength(60);
+    expect(operations).toHaveLength(65);
     const ids = operations.map((op: { operationId: string }) => op.operationId);
     expect(new Set(ids).size).toBe(ids.length);
     for (const op of operations) {
@@ -221,7 +225,7 @@ describe('OpenAPI document', () => {
       result.body.paths['/api/v1/tasks/{key}'].patch.responses['409'].content['application/json'].schema,
     ).toEqual(problemRef);
     // Shared components keep the document small: Task is not inlined in every error response.
-    expect(JSON.stringify(result.body).length).toBeLessThan(250_000);
+    expect(JSON.stringify(result.body).length).toBeLessThan(300_000);
     expect(result.body.components.securitySchemes.apiKey).toMatchObject({ type: 'http', scheme: 'bearer' });
     // Error responses use the shared Problem body.
     const getTask = result.body.paths['/api/v1/tasks/{key}'].get;

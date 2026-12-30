@@ -1,0 +1,344 @@
+// Usage analytics over the API (USAGE_ANALYTICS=on, set in stack.ts). An agent's calls with an API key show up
+// in `GET /api/v1/usage/events` with their procedure, status and duration, from a script and from `zamu`; a
+// refused one carries its problem code; and no event holds a title or a search text. The owner's key for the
+// whole workspace reads the export, while a member's key and the agent's key for one project get 403. A task
+// the agent moves through two statuses comes back from `GET /api/v1/usage/lifecycle` with its intervals.
+//
+// Only the people and the keys come from the web app; everything else is plain HTTP. The server writes events
+// every 2 seconds, so the checks poll the export. The other specs' calls are in the same export: these look
+// only at events about this spec's project since it was created.
+import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { createCli } from './cli';
+import { addAgent, api, settle, signInAsAdmin, w, workspaceHomeURL } from './session';
+import { baseURL } from './stack';
+
+const project = { name: 'Card disputes', key: 'DSP' };
+/** DSP-1 to DSP-3. */
+const tasks = {
+  read: { key: 'DSP-1', title: 'Import the chargeback letters' },
+  refused: { key: 'DSP-2', title: 'Answer the scheme within ten days' },
+  moved: { key: 'DSP-3', title: 'Refund the duplicate terminal charge' },
+} as const;
+const agentName = 'dispute-agent';
+/** A member of the workspace who is neither owner nor admin. */
+const nia = { name: 'Nia Novak', email: 'nia@example.com', password: 'nia-password-1234' };
+/** What the scripted calls say about themselves in x-zamu-machine and x-zamu-branch. */
+const source = { 'x-zamu-machine': 'e2e-runner', 'x-zamu-branch': 'feat/disputes' };
+const searchText = 'heliotrope';
+
+/** The parts of an event (GET /api/v1/usage/events) the spec reads. */
+interface UsageEvent {
+  kind: string;
+  name: string;
+  actorId: string | null;
+  onBehalfOfId: string | null;
+  client: string;
+  clientVersion: string | null;
+  project: string | null;
+  task: string | null;
+  status: number | null;
+  code: string | null;
+  durationMs: number | null;
+  machine: string | null;
+  branch: string | null;
+  props: { transport?: string; method?: string | null };
+}
+interface Lifecycle {
+  items: {
+    key: string;
+    status: string;
+    outcome: string;
+    intervals: {
+      status: string;
+      from: string;
+      to: string | null;
+      by: string;
+      usage?: { apiCalls: number; refusals: Record<string, number>; machines: string[]; branches: string[] };
+    }[];
+    msByStatus: Record<string, number>;
+    reviewWaitMs: number | null;
+    sentBack: number;
+    stuck: boolean;
+  }[];
+}
+interface Me {
+  user: { id: string; responsible: { id: string } | null };
+  usageAnalytics: boolean;
+}
+
+test.describe.configure({ mode: 'serial' });
+
+let context: BrowserContext;
+let page: Page;
+let memberContext: BrowserContext | undefined;
+const cli = createCli();
+/** The project's creation time by the server's clock, where this spec's window starts. */
+let since = '';
+const keys = { owner: '', member: '', agent: '' };
+
+/** A request with an API key and no cookies, the way a script sends it. */
+function send(
+  method: 'GET' | 'PATCH',
+  path: string,
+  { key, body, headers = {} }: { key?: string; body?: unknown; headers?: Record<string, string> },
+): Promise<Response> {
+  return fetch(`${baseURL}/api/v1${path}`, {
+    method,
+    headers: {
+      ...(key ? { authorization: `Bearer ${key}` } : {}),
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...headers,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+
+/** The JSON answer of a request that worked. */
+async function read<T>(path: string, key: string): Promise<T> {
+  const response = await send('GET', path, { key });
+  const text = await response.text();
+  expect(response.status, `GET ${path}: ${text}`).toBe(200);
+  return JSON.parse(text) as T;
+}
+
+/** The API calls about this spec's project so far, every page of the export. */
+async function exported(): Promise<UsageEvent[]> {
+  const found: UsageEvent[] = [];
+  let cursor: string | null = null;
+  do {
+    const query = new URLSearchParams({ kind: 'api', since, limit: '1000', ...(cursor ? { cursor } : {}) });
+    const answer: { items: UsageEvent[]; nextCursor: string | null } = await read(
+      `/usage/events?${query}`,
+      keys.owner,
+    );
+    found.push(...answer.items);
+    cursor = answer.nextCursor;
+  } while (cursor);
+  return found.filter((event) => event.project === project.key);
+}
+
+/** Waits until the export holds an event that matches, and returns it. */
+async function recorded(what: string, matches: (event: UsageEvent) => boolean): Promise<UsageEvent> {
+  let event: UsageEvent | undefined;
+  await expect
+    .poll(
+      async () => {
+        event = (await exported()).find(matches);
+        return event !== undefined;
+      },
+      { message: `${what} reaches the export`, timeout: 15_000 },
+    )
+    .toBe(true);
+  return event as UsageEvent;
+}
+
+/** Creates a key for the whole workspace in Settings > Your API keys, as the person signed in on `target`. */
+async function createOwnKey(target: Page, name: string): Promise<string> {
+  await target.goto(w('/settings/my-keys'));
+  await settle(target);
+  await target.getByRole('button', { name: 'New key' }).first().click();
+  const dialog = target.getByRole('dialog', { name: 'New key' });
+  await dialog.getByLabel('Name').fill(name);
+  await dialog.getByRole('button', { name: 'Create key' }).click();
+  const reveal = target.getByRole('alertdialog');
+  await expect(reveal).toContainText('Scope: whole workspace');
+  await reveal.getByRole('button', { name: 'Copy API key' }).click();
+  const key = await target.evaluate(() => navigator.clipboard.readText());
+  expect(key).toMatch(/^zamu_live_\S{20,}$/);
+  await reveal.getByRole('button', { name: 'I copied the key' }).click();
+  return key;
+}
+
+/** Invites Nia as a member and joins as her in a context of its own. */
+async function joinAsMember(browser: Browser): Promise<Page> {
+  await page.goto(w('/settings/members'));
+  await settle(page);
+  await page.getByRole('button', { name: 'Invite person' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Invite person' });
+  await dialog.getByLabel('Email').fill(nia.email);
+  await dialog.getByRole('button', { name: 'Create invitation link' }).click();
+  const shown = page.getByRole('dialog', { name: 'Invitation link' });
+  const link = shown.locator('code, pre').filter({ hasText: '/invite/' }).first();
+  await expect(link).toBeVisible();
+  const href = (await link.textContent())?.trim() ?? '';
+
+  memberContext = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+  const guest = await memberContext.newPage();
+  await guest.goto(href);
+  await settle(guest);
+  await guest.getByLabel('Your name').fill(nia.name);
+  await guest.getByLabel('Password').fill(nia.password);
+  await guest.getByRole('button', { name: 'Join workspace' }).click();
+  await expect(guest).toHaveURL(workspaceHomeURL(), { timeout: 15_000 });
+  return guest;
+}
+
+test.beforeAll(async ({ browser }) => {
+  context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+  page = await context.newPage();
+});
+
+// biome-ignore lint/correctness/noEmptyPattern: Playwright requires an object pattern as the first argument.
+test.afterEach(async ({}, testInfo) => {
+  if (testInfo.status !== testInfo.expectedStatus && page) {
+    await testInfo.attach('page at failure', { body: await page.screenshot(), contentType: 'image/png' });
+  }
+});
+
+test.afterAll(async () => {
+  await memberContext?.close();
+  await context?.close();
+  cli.dispose();
+});
+
+test('an owner, a member and an agent get their keys; the server says it records usage', async ({
+  browser,
+}) => {
+  await signInAsAdmin(page);
+  const created = await api<{ createdAt: string }>(page.request, 'POST', '/projects', project);
+  since = new Date(created.createdAt).toISOString();
+  await api(page.request, 'POST', '/tasks', { project: project.key, title: tasks.read.title });
+  await api(page.request, 'POST', '/tasks', {
+    project: project.key,
+    title: tasks.refused.title,
+    criteria: ['The scheme confirms the answer'],
+  });
+  await api(page.request, 'POST', '/tasks', { project: project.key, title: tasks.moved.title });
+
+  keys.agent = await addAgent(page, agentName, [project.key]);
+  keys.owner = await createOwnKey(page, 'usage-export');
+  keys.member = await createOwnKey(await joinAsMember(browser), 'nia-script');
+
+  const answer = await send('GET', '/me', { key: keys.agent });
+  expect(answer.headers.get('x-zamu-usage')).toBe('on');
+  expect(((await answer.json()) as Me).usageAnalytics).toBe(true);
+});
+
+test('a REST call with an API key becomes an event with its procedure, status and duration', async () => {
+  const me = await read<Me>('/me', keys.agent);
+  const answer = await send('GET', `/tasks/${tasks.read.key}`, { key: keys.agent, headers: source });
+  expect(answer.status).toBe(200);
+
+  const event = await recorded(
+    'the read',
+    ({ name, task, client }) => name === 'tasks.get' && task === tasks.read.key && client === 'other',
+  );
+  expect(event).toMatchObject({
+    kind: 'api',
+    actorId: me.user.id,
+    onBehalfOfId: me.user.responsible?.id,
+    clientVersion: null,
+    status: 200,
+    code: null,
+    machine: 'e2e-runner',
+    branch: 'feat/disputes',
+    props: { transport: 'rest', method: 'GET' },
+  });
+  expect(event.durationMs).toBeGreaterThanOrEqual(0);
+  expect(event.durationMs).toBeLessThan(30_000);
+});
+
+test('a call by zamu is told apart by its client and version', async () => {
+  const shown = cli.run(['tasks', 'show', tasks.read.key], { ZAMU_URL: baseURL, ZAMU_KEY: keys.agent });
+  expect(shown.code, shown.stdout + shown.stderr).toBe(0);
+  const event = await recorded(
+    'the call by zamu',
+    ({ name, task, client }) => name === 'tasks.get' && task === tasks.read.key && client === 'cli',
+  );
+  expect(event.clientVersion).toMatch(/^\d+\.\d+\.\d+/);
+  expect(event.status).toBe(200);
+});
+
+test('a refused call carries its problem code, in the export and in the summary', async () => {
+  const refused = await send('PATCH', `/tasks/${tasks.refused.key}`, {
+    key: keys.agent,
+    body: { status: 'in_review' },
+  });
+  expect(refused.status).toBe(409);
+  expect(((await refused.json()) as { code: string }).code).toBe('OPEN_ITEMS');
+
+  const event = await recorded(
+    'the refusal',
+    ({ name, task }) => name === 'tasks.update' && task === tasks.refused.key,
+  );
+  expect(event).toMatchObject({
+    status: 409,
+    code: 'OPEN_ITEMS',
+    props: { transport: 'rest', method: 'PATCH' },
+  });
+
+  const summary = await read<{ procedures: { refusals: { code: string; procedure: string }[] } }>(
+    `/usage/summary?since=${since}`,
+    keys.owner,
+  );
+  expect(summary.procedures.refusals).toContainEqual(
+    expect.objectContaining({ code: 'OPEN_ITEMS', procedure: 'tasks.update' }),
+  );
+});
+
+test('no event holds a title or what was searched for', async () => {
+  const search = await send('GET', `/tasks?project=${project.key}&text=${searchText}`, {
+    key: keys.agent,
+    headers: source,
+  });
+  expect(search.status).toBe(200);
+  await recorded('the search', ({ name, machine }) => name === 'tasks.list' && machine === 'e2e-runner');
+
+  const everything = JSON.stringify(await exported());
+  for (const text of [searchText, project.name, ...Object.values(tasks).map((task) => task.title)]) {
+    expect(everything).not.toContain(text);
+  }
+});
+
+test("a member's key and a key for one project can't read usage", async () => {
+  for (const key of [keys.member, keys.agent]) {
+    for (const path of ['/usage/events', '/usage/summary', '/usage/lifecycle']) {
+      const refused = await send('GET', path, { key });
+      expect(refused.status, path).toBe(403);
+      expect(((await refused.json()) as { code: string }).code).toBe('FORBIDDEN');
+    }
+  }
+  expect((await send('GET', '/usage/events', {})).status).toBe(401);
+});
+
+test('the life cycle of a task moved through two statuses has its intervals', async () => {
+  for (const status of ['in_progress', 'in_review']) {
+    const moved = await send('PATCH', `/tasks/${tasks.moved.key}`, {
+      key: keys.agent,
+      body: { status },
+      headers: source,
+    });
+    expect(moved.status, status).toBe(200);
+    // A call while the task is in that status: the In progress interval counts it.
+    await send('GET', `/tasks/${tasks.moved.key}`, { key: keys.agent, headers: source });
+  }
+  await recorded('the read', ({ name, task }) => name === 'tasks.get' && task === tasks.moved.key);
+
+  const { items } = await read<Lifecycle>(`/usage/lifecycle?project=${project.key}`, keys.owner);
+  expect(items.map((item) => item.key)).toEqual(Object.values(tasks).map((task) => task.key));
+  const life = items.find((item) => item.key === tasks.moved.key);
+  expect(life).toMatchObject({
+    status: 'in_review',
+    outcome: 'open',
+    reviewWaitMs: null,
+    sentBack: 0,
+    stuck: false,
+    intervals: [
+      { status: 'todo', by: 'person' },
+      { status: 'in_progress', by: 'agent' },
+      { status: 'in_review', by: 'agent', to: null },
+    ],
+  });
+  const [todo, inProgress, inReview] = life?.intervals ?? [];
+  // Each interval starts where the one before it ends, and only finished ones count.
+  expect(inProgress?.from).toBe(todo?.to);
+  expect(inReview?.from).toBe(inProgress?.to);
+  expect(life?.msByStatus).toEqual({
+    todo: Date.parse(todo?.to ?? '') - Date.parse(todo?.from ?? ''),
+    in_progress: Date.parse(inProgress?.to ?? '') - Date.parse(inProgress?.from ?? ''),
+  });
+  // What the agent did while the task was In progress.
+  expect(inProgress?.usage).toMatchObject({ machines: ['e2e-runner'], branches: ['feat/disputes'] });
+  expect(inProgress?.usage?.apiCalls).toBeGreaterThanOrEqual(1);
+  expect(inReview?.usage).toBeUndefined();
+});

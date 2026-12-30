@@ -14,7 +14,7 @@ database alone.
 
 The specs share one server and admin account. Whichever runs first sets the server up and the others sign
 in, so each spec also runs alone. The stack sets `APP_ENCRYPTION_KEY` and the git settings the Backlog.md
-specs need (`stack.ts`).
+specs need, and `USAGE_ANALYTICS=on` for the usage spec (`stack.ts`).
 
 Locally the suite runs Chromium's headless shell. Against a stack that is not on localhost (`E2E_BASE_URL`
 on another Docker host) it runs full Chromium, which needs more system libraries.
@@ -88,6 +88,11 @@ Set the project name, the ports and the image tag when another checkout runs the
   warning and starts it anyway. Pass waits for the wave's tasks and the agent passes W1; a gate failed from
   the web app shows the stop line; Alt+↓ and Alt+↑ move a task between waves. It also covers the milestone
   list's status line and the page in the dark theme.
+- `usage.spec.ts`: usage analytics over the API. A call with an API key, from a script and from `zamu`, reaches
+  `GET /usage/events` with its procedure, status and duration; a refused one carries `OPEN_ITEMS`, there and in
+  the summary; no event holds a title or a search text; a member's key and a key for one project get 403; and
+  `GET /usage/lifecycle` has the intervals of a task moved to In progress and In review. The server writes events
+  every 2 seconds, so the spec polls the export. The browser is used only to create the people and their keys.
 - `workspaces.spec.ts`: a second workspace with the same project key, created from the switcher; switching
   with the switcher and the palette, two tabs on two workspaces, an invitation that opens its workspace,
   leaving, the no-workspace page, changing the address with old links still working, deleting, the CLI

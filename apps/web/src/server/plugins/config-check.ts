@@ -5,8 +5,11 @@
 // vite.config.ts (nitro `plugins`).
 // The check runs while this module loads (top-level await): Nitro calls plugins without awaiting them, and
 // the OIDC_WORKSPACE check reads the database, so awaiting here is what keeps the server from listening first.
+// The plugin itself runs at the other end: when the server shuts down (SIGTERM, SIGINT), after the last
+// request, it writes the usage events still in memory (M11).
 import { definePlugin } from 'nitro';
 import { checkServerConfigWithDatabase } from '../config';
+import { closeServerContext } from '../context';
 
 await checkServerConfigWithDatabase({
   env: process.env,
@@ -16,4 +19,6 @@ await checkServerConfigWithDatabase({
   nodeEnv: process.env.NODE_ENV,
 });
 
-export default definePlugin(() => {});
+export default definePlugin((nitroApp) => {
+  nitroApp.hooks.hook('close', closeServerContext);
+});

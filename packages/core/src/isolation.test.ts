@@ -7,7 +7,7 @@
 import { randomBytes } from 'node:crypto';
 import { schema } from '@zamu/db';
 import { signWebhook } from '@zamu/git-providers';
-import { eq, inArray, or } from 'drizzle-orm';
+import { and, eq, inArray, or } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listTaskActivity } from './activity';
 import { createApiKey, issueApiKey, listApiKeys, revokeApiKey } from './api-keys';
@@ -29,6 +29,7 @@ import {
 import { getHome, getHomeCounts } from './home';
 import { cancelInvitation, createInvitation, listInvitations } from './invitations';
 import { createLabel, deleteLabel, listLabels, updateLabel } from './labels';
+import { taskLifecycle } from './lifecycle';
 import { getMe } from './me';
 import { createAgent, getMember, listMembers, removeMember } from './members';
 import { resolveMentions } from './mentions';
@@ -80,7 +81,10 @@ import {
   type World,
 } from './testing/fixtures';
 import { FakeRequestHost, fakeRequestFactory, requestInfo } from './testing/requests';
+import { createUsageEventRow } from './testing/usage';
 import { listTaskTimeline } from './timeline';
+import { createUsageRecorder, listUsageEvents, recordBrowserEvents, recordCliReports } from './usage';
+import { usageSummary } from './usage-summary';
 import {
   createWave,
   deleteWave,
@@ -205,6 +209,7 @@ describe('workspace isolation', () => {
         .where(inArray(schema.taskPullRequest.taskId, taskIds)),
       wave: await ctx.db.select().from(schema.wave).where(eq(schema.wave.workspaceId, ws)),
       gateResult: await ctx.db.select().from(schema.gateResult).where(eq(schema.gateResult.workspaceId, ws)),
+      usageEvent: await ctx.db.select().from(schema.usageEvent).where(eq(schema.usageEvent.workspaceId, ws)),
     };
     return Object.fromEntries(
       Object.entries(rows).map(([table, list]) => [table, sorted(list as Record<string, unknown>[])]),
@@ -325,6 +330,16 @@ describe('workspace isolation', () => {
     await putTasksInWave(ctx, globex.ownerActor, { milestone: milestone.id, wave: wave.id, keys: [one.key] });
     await recordGateResult(ctx, globex.agentActor, { id: wave.id, state: 'failed', note: `${MARK} note` });
 
+    // M11: an event about Globex's PAY-1, a key Acme has too.
+    const usageEvent = await createUsageEventRow(ctx.db, {
+      workspaceId: globex.workspaceId,
+      actorId: globex.agent.id,
+      onBehalfOfId: globex.member.id,
+      projectKey: 'PAY',
+      taskKey: 'PAY-1',
+      branch: `${MARK}-branch`,
+    });
+
     Object.assign(ids, {
       label: label.id,
       milestone: milestone.id,
@@ -340,6 +355,7 @@ describe('workspace isolation', () => {
       four: four.id,
       wave: wave.id,
       lockedWave: lockedWave.id,
+      usageEvent: usageEvent.id,
     });
     for (const id of [
       ...Object.values(ids),
@@ -684,6 +700,104 @@ describe('workspace isolation', () => {
     const task = await getTask(ctx, patA, { key: tasks[0]?.key as string });
     expect(task.blockedBy?.map((blocker) => blocker?.title)).toEqual(['Acme one']);
     expectNoLeak(task);
+  });
+
+  it('usage events: recorded in and read from Acme only, though both have a PAY-1', async () => {
+    const usage = createUsageRecorder(ctx.db, { enabled: true });
+    const usageCtx = { ...ctx, usage };
+    const at = new Date().toISOString();
+    await recordBrowserEvents(
+      usageCtx,
+      patA,
+      { events: [{ kind: 'ui', name: 'quickcreate.open', at, project: 'PAY', task: 'PAY-1' }] },
+      { routes: new Set() },
+    );
+    await recordCliReports(usageCtx, acme.agentActor, {
+      reports: [
+        {
+          command: 'tasks show',
+          task: 'PAY-1',
+          exitCode: 0,
+          durationMs: 12,
+          attempts: 1,
+          queued: false,
+          timedOut: false,
+          at,
+          version: '0.17.0',
+        },
+      ],
+    });
+    await usage.stop();
+    const page = await listUsageEvents(usageCtx, acme.ownerActor);
+    expect(page.items.map((event) => [event.name, event.task])).toEqual([
+      ['quickcreate.open', 'PAY-1'],
+      ['tasks show', 'PAY-1'],
+    ]);
+    expectNoLeak(page);
+    // Pat is an admin in Globex and a member in Acme: the role counts per workspace.
+    await expectRefused(listUsageEvents(usageCtx, patA));
+    const theirs = await listUsageEvents(usageCtx, patG);
+    expect(theirs.items.map((event) => event.id)).toEqual([ids.usageEvent]);
+  });
+
+  it('life cycle and summary: Acme tasks, events and projects only', async () => {
+    const usage = createUsageRecorder(ctx.db, { enabled: true });
+    const usageCtx = { ...ctx, usage };
+    const window = { since: '2026-01-01T00:00:00Z' };
+    // Acme's PAY-1 goes In progress; Globex's event about its own PAY-1 lies in that interval.
+    await updateTask(ctx, acme.agentActor, { key: 'PAY-1', status: 'in_progress' });
+    await createUsageEventRow(ctx.db, {
+      workspaceId: acme.workspaceId,
+      actorId: acme.agent.id,
+      projectKey: 'PAY',
+      taskKey: 'PAY-1',
+      branch: 'feat/acme',
+      occurredAt: new Date(Date.now() + 60_000),
+    });
+    const globexEvent = and(
+      eq(schema.usageEvent.workspaceId, globex.workspaceId),
+      eq(schema.usageEvent.id, ids.usageEvent as string),
+    );
+    const [before] = await ctx.db.select().from(schema.usageEvent).where(globexEvent);
+    await ctx.db
+      .update(schema.usageEvent)
+      .set({ occurredAt: new Date(Date.now() + 60_000) })
+      .where(globexEvent);
+
+    const later = { ...usageCtx, now: () => new Date(Date.now() + 120_000) };
+    const life = await taskLifecycle(later, acme.ownerActor, window);
+    const keys = (await listTasks(ctx, acme.ownerActor, { archived: 'include', limit: 200 })).items.map(
+      (task) => task.key,
+    );
+    expect(life.items.map((task) => task.key).sort()).toEqual(keys.sort());
+    expect(life.items.find((task) => task.key === 'PAY-1')?.intervals.at(-1)).toMatchObject({
+      status: 'in_progress',
+      usage: { apiCalls: 1, branches: ['feat/acme'] },
+    });
+    expectNoLeak(life);
+    // A cursor made of a Globex task leads to Acme tasks only.
+    const cursor = Buffer.from(ids.one as string).toString('base64url');
+    expectNoLeak(await taskLifecycle(later, acme.ownerActor, { ...window, cursor }));
+    for (const milestone of [ids.milestone as string, `${MARK} ms`]) {
+      const error = await taskLifecycle(later, acme.ownerActor, { milestone }).catch((e: unknown) => e);
+      expect(isCoreError(error)).toBe(true);
+    }
+
+    const summary = await usageSummary(later, acme.ownerActor, window, { routes: new Set() });
+    expect(summary.projects.map((project) => project.key)).toEqual(['PAY']);
+    expect(summary.procedures.byCalls).toEqual([{ name: 'tasks.get', calls: 1, medianMs: 0, p95Ms: 0 }]);
+    expectNoLeak(summary);
+    // Pat reads them in Globex, where they are an admin, and not in Acme.
+    await expectRefused(taskLifecycle(later, patA, window));
+    await expectRefused(usageSummary(later, patA, window, { routes: new Set() }));
+    const theirs = await taskLifecycle(later, patG, window);
+    // Four tasks, none of them Acme's.
+    expect(theirs.items.map((task) => task.key)).toEqual(['PAY-1', 'PAY-2', 'PAY-3', 'PAY-4']);
+    expect((await usageSummary(later, patG, window, { routes: new Set() })).procedures.byCalls).toHaveLength(
+      1,
+    );
+
+    await ctx.db.update(schema.usageEvent).set({ occurredAt: before?.occurredAt }).where(globexEvent);
   });
 
   it('left every Globex row as it was', async () => {

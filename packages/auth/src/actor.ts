@@ -44,6 +44,11 @@ export type ActorResult =
       code: ActorFailureCode;
       /** A sentence for the person or agent; callers may replace the UNAUTHORIZED one with their own. */
       message: string;
+      /**
+       * WORKSPACE_MISMATCH only: who the key is, in the key's own workspace. The request stays
+       * refused; usage analytics records the refusal there (M11).
+       */
+      actor?: Actor;
     };
 
 const UNAUTHORIZED: ActorResult = {
@@ -62,11 +67,12 @@ function notAMember(slug: string | null): ActorResult {
   };
 }
 
-function mismatch(keySlug: string, headerSlug: string): ActorResult {
+function mismatch(keySlug: string, headerSlug: string, actor: Actor): ActorResult {
   return {
     ok: false,
     code: 'WORKSPACE_MISMATCH',
     message: `This API key belongs to the workspace "${keySlug}", not "${headerSlug}". Use a key from "${headerSlug}", or drop the x-zamu-workspace header.`,
+    actor,
   };
 }
 
@@ -153,15 +159,6 @@ async function resolveKey(
   const membership = await loadMembership(db, user.id, metadata.workspaceId);
   if (!membership) return UNAUTHORIZED;
 
-  // A key acts in its own workspace only. The header may name it (by any of its slugs); naming
-  // another one is a mistake worth a loud refusal, not a silent switch.
-  if (headerSlug) {
-    const named = await findWorkspaceBySlug(db, headerSlug);
-    if (named?.id !== membership.organizationId) {
-      return mismatch(await workspaceSlug(db, membership.organizationId), headerSlug);
-    }
-  }
-
   const actor: Actor = {
     userId: user.id,
     kind: user.kind,
@@ -171,6 +168,15 @@ async function resolveKey(
     onBehalfOfId: behalf,
     apiKeyId: verified.key.id,
   };
+
+  // A key acts in its own workspace only. The header may name it (by any of its slugs); naming
+  // another one is a mistake worth a loud refusal, not a silent switch.
+  if (headerSlug) {
+    const named = await findWorkspaceBySlug(db, headerSlug);
+    if (named?.id !== membership.organizationId) {
+      return mismatch(await workspaceSlug(db, membership.organizationId), headerSlug, actor);
+    }
+  }
   return { ok: true, actor };
 }
 

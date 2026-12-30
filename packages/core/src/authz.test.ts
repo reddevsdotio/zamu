@@ -118,6 +118,17 @@ describe('can', () => {
     );
   });
 
+  it('M11: takes browser events from sessions and command reports from any API key', () => {
+    const key = { projects: [p1], access: 'read' as const };
+    expect(can(person('member'), 'usage.track')).toBe(true);
+    expect(can(person('member', key), 'usage.track')).toBe(false);
+    expect(can(agent(key), 'usage.track')).toBe(false);
+    expect(() => authorize(person('member', key), 'usage.track')).toThrow('signed in to the web app');
+    expect(can(person('member', key), 'usage.report')).toBe(true);
+    expect(can(agent(key), 'usage.report')).toBe(true);
+    expect(can(person('owner'), 'usage.report')).toBe(false);
+  });
+
   it('covers M2 planning and comment writes with task.write and feature switches with project.update', () => {
     const scoped = agent({ projects: [p1], access: 'write' });
     expect(can(scoped, 'task.write', project(p1))).toBe(true);

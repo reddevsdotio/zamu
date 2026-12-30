@@ -10,6 +10,7 @@ The other sections are optional:
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | [Workspaces](#workspaces)                                        | You want to limit who may create a workspace.                                |
 | [Time zone and cycle ends](#time-zone-and-cycle-ends)            | The server should count days in a zone other than UTC.                       |
+| [Usage analytics](#usage-analytics)                              | You want to know how people and agents use the server.                       |
 | [Ports](#ports)                                                  | You put the server behind HTTPS or a reverse proxy.                          |
 | [Single sign-on (OIDC)](#single-sign-on-oidc)                    | People should sign in through an OpenID Connect provider.                    |
 | [Git connections and Backlog.md](#git-connections-and-backlogmd) | Projects link pull requests or read Backlog.md task files from a repository. |
@@ -60,10 +61,11 @@ set. The others have defaults:
 | `GIT_ALLOW_PRIVATE_HOSTS` | no       | `false`                 | `true` lets git connections reach hosts on private networks.                                                                          |
 | `GIT_HTTP_HOSTS`          | no       | none                    | Comma-separated git hosts reached over plain HTTP. For test containers only.                                                          |
 | `WORKSPACE_CREATION`      | no       | `everyone`              | Who may create a workspace, `everyone` or `owners`.                                                                                   |
+| `USAGE_ANALYTICS`         | no       | `off`                   | `on` records each API call in the server's own database for 180 days: who, what and how it ended, never what people write.            |
 
-Three of these have a section of their own: [Time zone and cycle ends](#time-zone-and-cycle-ends) for
-`APP_TIME_ZONE`, [APP_ENCRYPTION_KEY](#app_encryption_key) and [Workspaces](#workspaces) for
-`WORKSPACE_CREATION`.
+Four of these have a section of their own: [Time zone and cycle ends](#time-zone-and-cycle-ends) for
+`APP_TIME_ZONE`, [APP_ENCRYPTION_KEY](#app_encryption_key), [Workspaces](#workspaces) for
+`WORKSPACE_CREATION` and [Usage analytics](#usage-analytics) for `USAGE_ANALYTICS`.
 
 A **git connection** is an access token for a git host that an admin saves in the app. A **mirror** is a
 project that follows the task files a repository keeps in a Backlog.md folder. Both are optional. See
@@ -128,6 +130,7 @@ problem, the secret included, and `docker compose logs web` shows it. Examples o
 - an `OIDC_TRUST_EMAIL` other than `true` or `false`
 - an `OIDC_WORKSPACE` that names no workspace
 - a `WORKSPACE_CREATION` other than `everyone` or `owners`
+- a `USAGE_ANALYTICS` other than `on` or `off`
 - an invalid `TRUSTED_IP_HEADERS`
 
 ## First run
@@ -317,11 +320,12 @@ Any other value stops the server at start with a message.
 The server counts days in the time zone that `APP_TIME_ZONE` names. The default is `UTC`. Both `web` and
 `worker` count "today" in that zone.
 
-The zone decides four things:
+The zone decides five things:
 - the midnight at which a cycle ends
 - days left and overdue milestones in the web app
 - the nightly archive, which runs at 02:30 in that zone and counts a project's archive days in it
 - the day a check-again date becomes "today"
+- the nightly deletion of old usage events, at 03:30 in that zone
 
 A cycle runs until the end of its end date and then ends by itself. The worker checks every hour, on the
 hour, and ends each cycle whose end date is before today. With `APP_TIME_ZONE=Europe/Brussels`, a cycle
@@ -333,6 +337,25 @@ The zone is one setting for the whole server. A team spread over several zones s
 zone's midnight.
 
 An invalid name stops both services at start. `docker compose logs web worker` names it.
+
+## Usage analytics
+
+`USAGE_ANALYTICS=on` makes the web server record each API call (0.17.0): who called, what they called, how it
+ended and how long it took. It is off by default. The events stay in your Postgres and never hold what people
+write. Owners, admins and their agents read them through the API.
+
+| Value               | What the server does                                                                   |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| `off` (the default) | Records nothing. Reading usage events answers `409 USAGE_OFF`.                         |
+| `on`                | Records usage for every workspace, and sends `x-zamu-usage: on` with every API answer. |
+- Any other value stops the web server at start with a message.
+- `docker-compose.yml` passes the variable to all three Zamu containers, but only `web` reads it. On
+  Kubernetes, add it to the chart's `extraEnv`.
+- The worker deletes events older than 180 days every night at 03:30 in `APP_TIME_ZONE`. It does so with the
+  switch off too, so events from before you turned it off still go.
+- Members see no notice of it, so tell them when you turn it on.
+
+[usage.md](usage.md) lists what an event holds, what is never recorded and how to export the events.
 
 ## Ports
 
@@ -752,7 +775,13 @@ helm install zamu reddevs/zamu --namespace zamu --values values.yaml
 
 The variables in [Configure](#configure) and [Single sign-on (OIDC)](#single-sign-on-oidc) have values of
 their own, such as `timeZone`, `workspaceCreation` and `oidc.issuer`. The chart's README maps each value to
-its variable.
+its variable. A variable without a value of its own goes in `extraEnv`:
+
+```yaml
+extraEnv:
+  - name: USAGE_ANALYTICS
+    value: "on"
+```
 
 ### Migrations and secrets
 

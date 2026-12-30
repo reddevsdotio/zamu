@@ -91,6 +91,16 @@ import {
 } from './inputs';
 import { PROBLEM_STATUS, ProblemData } from './problem';
 import { CreateTasksBatchInput, CreateTasksBatchResult } from './tasks-batch';
+import {
+  GetTaskLifecycleInput,
+  GetUsageSummaryInput,
+  ListUsageEventsInput,
+  RecordCliReportsInput,
+  RecordUsageEventsInput,
+  TaskLifecyclePage,
+  UsageEventPage,
+  UsageSummary,
+} from './usage';
 
 /** Every path in the contract starts with this prefix. Mount the OpenAPI handler without a prefix. */
 export const API_PREFIX = '/api/v1';
@@ -166,6 +176,9 @@ export const apiErrors = {
   WAVE_LOCKED: { status: PROBLEM_STATUS.WAVE_LOCKED, data: ProblemData },
   /** Passing a gate while tasks of the wave are open (409, openKeys). */
   GATE_TASKS_OPEN: { status: PROBLEM_STATUS.GATE_TASKS_OPEN, data: ProblemData },
+  // M11
+  /** Reading usage events or the summary while the server does not record usage (409). */
+  USAGE_OFF: { status: PROBLEM_STATUS.USAGE_OFF, data: ProblemData },
 };
 
 const base = oc.errors(apiErrors);
@@ -180,7 +193,7 @@ export const contract = base.prefix(API_PREFIX).router({
         summary: 'Get the caller',
         description:
           'The signed-in user or API key owner, their workspace, role, theme, key scope and ' +
-          'notification switches (all on for agents).',
+          'notification switches (all on for agents). usageAnalytics says whether the server records usage.',
       })
       .output(Me),
     update: base
@@ -959,6 +972,79 @@ export const contract = base.prefix(API_PREFIX).router({
         description: 'People and agents, with the responsible human of each agent.',
       })
       .output(MemberList),
+  },
+  usage: {
+    listEvents: base
+      .route({
+        method: 'GET',
+        path: '/usage/events',
+        tags: ['usage'],
+        summary: 'Export usage events',
+        description:
+          "The workspace's usage events, oldest first: page views, interface events, API calls and " +
+          'CLI commands. kind (view, ui, api, cli) takes one value or several; since is included and ' +
+          'until is not. cursor and limit (1 to 1,000, default 100) page through them. For owners and ' +
+          'admins with a session or a key for all projects, and agents with a key for all projects ' +
+          'that act for one. 409 USAGE_OFF when the server does not record usage.',
+      })
+      .input(ListUsageEventsInput)
+      .output(UsageEventPage),
+    recordEvents: base
+      .route({
+        method: 'POST',
+        path: '/usage/events',
+        successStatus: 204,
+        tags: ['usage'],
+        summary: 'Record browser events',
+        description:
+          'The web app sends 1 to 50 page views and interface events here. People signed in with a ' +
+          'session only. Refuses names and values outside the fixed list. Stores nothing when the ' +
+          'server does not record usage.',
+      })
+      .input(RecordUsageEventsInput)
+      .output(z.void()),
+    recordCli: base
+      .route({
+        method: 'POST',
+        path: '/usage/cli',
+        successStatus: 204,
+        tags: ['usage'],
+        summary: 'Record CLI commands',
+        description:
+          'The zamu CLI sends 1 to 100 command reports here: command path, flag names without values, ' +
+          'exit code and duration. API keys only. Stores nothing when the server does not record usage.',
+      })
+      .input(RecordCliReportsInput)
+      .output(z.void()),
+    lifecycle: base
+      .route({
+        method: 'GET',
+        path: '/usage/lifecycle',
+        tags: ['usage'],
+        summary: 'Report how long tasks stay in each status',
+        description:
+          'Per task: each status interval with who made the move, the time per status, the review ' +
+          'wait, how often it was sent back and whether it is stuck. Computed from history, so it ' +
+          'answers whether or not the server records usage. project takes a key, milestone a name or ' +
+          'an id; the window is the last 90 days unless since says otherwise. limit is 1 to 200. ' +
+          'For the same readers as GET /usage/events.',
+      })
+      .input(GetTaskLifecycleInput)
+      .output(TaskLifecyclePage),
+    summary: base
+      .route({
+        method: 'GET',
+        path: '/usage/summary',
+        tags: ['usage'],
+        summary: 'Summarise usage',
+        description:
+          'One report over a window (the last 30 days by default): screens, interface events, ' +
+          'procedures, refusals, CLI commands, repeated reads, and the time per status of each ' +
+          'project. For the same readers as GET /usage/events. 409 USAGE_OFF when the server does ' +
+          'not record usage.',
+      })
+      .input(GetUsageSummaryInput)
+      .output(UsageSummary),
   },
 });
 

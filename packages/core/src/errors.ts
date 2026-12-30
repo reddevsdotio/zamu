@@ -29,6 +29,7 @@ export type CoreErrorCode = Extract<
   | 'SLUG_TAKEN'
   | 'SLUG_RESERVED'
   | 'LAST_OWNER'
+  | 'USAGE_OFF'
 >;
 
 export abstract class CoreError extends Error {
@@ -200,6 +201,17 @@ export class GateTasksOpen extends Conflict {
   }
 }
 
+// M11: usage analytics.
+
+/** Reading usage events or the summary while the server does not record usage (409). */
+export class UsageOff extends CoreError {
+  readonly code = 'USAGE_OFF' as const;
+
+  constructor(message = 'This server does not record usage. Set USAGE_ANALYTICS=on to start.') {
+    super(message);
+  }
+}
+
 /** The mirrored-problem extensions of an error, or undefined for other errors. */
 export function mirroredExtensions(error: unknown): MirroredProblemExtensions | undefined {
   return error instanceof MirroredError ? error.extensions : undefined;
@@ -259,4 +271,9 @@ function pgError(error: unknown): { code?: string; constraint?: string } | null 
 export function isUniqueViolation(error: unknown, constraint?: string): boolean {
   const pg = pgError(error);
   return pg?.code === '23505' && (constraint === undefined || pg.constraint === constraint);
+}
+
+/** True for a foreign key violation: the row names a row that is gone. */
+export function isForeignKeyViolation(error: unknown): boolean {
+  return pgError(error)?.code === '23503';
 }
