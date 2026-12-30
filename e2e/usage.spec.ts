@@ -4,11 +4,15 @@
 // whole workspace reads the export, while a member's key and the agent's key for one project get 403. A task
 // the agent moves through two statuses comes back from `GET /api/v1/usage/lifecycle` with its intervals.
 //
-// Only the people and the keys come from the web app; everything else is plain HTTP. The server writes events
-// every 2 seconds, so the checks poll the export. The other specs' calls are in the same export: these look
-// only at events about this spec's project since it was created.
+// The CLI part: `zamu` stores a report of each command and sends it with the next one. Three commands (one that
+// works, a refused one, an unknown one) reach the export with their exit codes and without a flag's value, and
+// `zamu usage` reads them back with the key of an agent that acts for the owner.
+//
+// Only the people and the keys come from the web app; everything else is plain HTTP or `zamu`. The server
+// writes events every 2 seconds, so the checks poll the export. The other specs' calls are in the same export:
+// these look only at events about this spec's project, or from its own machine name, since it was created.
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
-import { createCli } from './cli';
+import { type CliResult, createCli, parseJson } from './cli';
 import { addAgent, api, settle, signInAsAdmin, w, workspaceHomeURL } from './session';
 import { baseURL } from './stack';
 
@@ -25,9 +29,14 @@ const nia = { name: 'Nia Novak', email: 'nia@example.com', password: 'nia-passwo
 /** What the scripted calls say about themselves in x-zamu-machine and x-zamu-branch. */
 const source = { 'x-zamu-machine': 'e2e-runner', 'x-zamu-branch': 'feat/disputes' };
 const searchText = 'heliotrope';
+/** An agent of the owner with a key for the whole workspace, so it may read usage. */
+const readerName = 'usage-reader';
+/** ZAMU_MACHINE of the commands whose reports the spec looks for. */
+const reportMachine = 'e2e-reports';
 
 /** The parts of an event (GET /api/v1/usage/events) the spec reads. */
 interface UsageEvent {
+  id: string;
   kind: string;
   name: string;
   actorId: string | null;
@@ -41,7 +50,15 @@ interface UsageEvent {
   durationMs: number | null;
   machine: string | null;
   branch: string | null;
-  props: { transport?: string; method?: string | null };
+  props: {
+    transport?: string;
+    method?: string | null;
+    flags?: string[];
+    unknown?: string | null;
+    attempts?: number;
+    queued?: boolean;
+    timedOut?: boolean;
+  };
 }
 interface Lifecycle {
   items: {
@@ -72,6 +89,10 @@ let context: BrowserContext;
 let page: Page;
 let memberContext: BrowserContext | undefined;
 const cli = createCli();
+/** A folder of its own, so its report file holds only the commands of the report test. */
+const reportingCli = createCli();
+const readingCli = createCli();
+const memberCli = createCli();
 /** The project's creation time by the server's clock, where this spec's window starts. */
 let since = '';
 const keys = { owner: '', member: '', agent: '' };
@@ -101,12 +122,12 @@ async function read<T>(path: string, key: string): Promise<T> {
   return JSON.parse(text) as T;
 }
 
-/** The API calls about this spec's project so far, every page of the export. */
-async function exported(): Promise<UsageEvent[]> {
+/** The events of one kind since the project was created, every page of the export. */
+async function exportedKind(kind: 'api' | 'cli'): Promise<UsageEvent[]> {
   const found: UsageEvent[] = [];
   let cursor: string | null = null;
   do {
-    const query = new URLSearchParams({ kind: 'api', since, limit: '1000', ...(cursor ? { cursor } : {}) });
+    const query = new URLSearchParams({ kind, since, limit: '1000', ...(cursor ? { cursor } : {}) });
     const answer: { items: UsageEvent[]; nextCursor: string | null } = await read(
       `/usage/events?${query}`,
       keys.owner,
@@ -114,7 +135,17 @@ async function exported(): Promise<UsageEvent[]> {
     found.push(...answer.items);
     cursor = answer.nextCursor;
   } while (cursor);
-  return found.filter((event) => event.project === project.key);
+  return found;
+}
+
+/** The API calls about this spec's project so far. */
+async function exported(): Promise<UsageEvent[]> {
+  return (await exportedKind('api')).filter((event) => event.project === project.key);
+}
+
+/** The reports of the commands `reportingCli` ran, oldest first. */
+async function reported(): Promise<UsageEvent[]> {
+  return (await exportedKind('cli')).filter((event) => event.machine === reportMachine);
 }
 
 /** Waits until the export holds an event that matches, and returns it. */
@@ -188,7 +219,7 @@ test.afterEach(async ({}, testInfo) => {
 test.afterAll(async () => {
   await memberContext?.close();
   await context?.close();
-  cli.dispose();
+  for (const one of [cli, reportingCli, readingCli, memberCli]) one.dispose();
 });
 
 test('an owner, a member and an agent get their keys; the server says it records usage', async ({
@@ -341,4 +372,105 @@ test('the life cycle of a task moved through two statuses has its intervals', as
   expect(inProgress?.usage).toMatchObject({ machines: ['e2e-runner'], branches: ['feat/disputes'] });
   expect(inProgress?.usage?.apiCalls).toBeGreaterThanOrEqual(1);
   expect(inReview?.usage).toBeUndefined();
+});
+
+test('the reports of zamu commands reach the export, without the value of a flag', async () => {
+  const typed = { description: 'Cobalt reply to the scheme', argument: 'Vermilion letter', search: 'ochre' };
+  const run = (args: string[]): CliResult =>
+    reportingCli.run(args, { ZAMU_URL: baseURL, ZAMU_KEY: keys.agent, ZAMU_MACHINE: reportMachine });
+
+  const shown = run(['tasks', 'show', tasks.read.key, '--section', 'criteria']);
+  expect(shown.code, shown.stdout + shown.stderr).toBe(0);
+  const refused = run([
+    ...['tasks', 'update', tasks.refused.key, '--status', 'in_review'],
+    ...['--description', typed.description],
+  ]);
+  expect(refused.code, refused.stdout + refused.stderr).toBe(1);
+  expect(run(['tasks', 'frobnicate', typed.argument]).code).toBe(1);
+  // The next command that reaches the server sends what is stored. Its own report waits for the one after it.
+  const listed = run(['tasks', 'list', '--project', project.key, '--search', typed.search]);
+  expect(listed.code, listed.stdout + listed.stderr).toBe(0);
+
+  await expect
+    .poll(async () => (await reported()).map((event) => event.name), {
+      message: 'the three reports reach the export',
+      timeout: 15_000,
+    })
+    .toEqual(['tasks show', 'tasks update', 'tasks']);
+  const events = await reported();
+  const me = await read<Me>('/me', keys.agent);
+  const props = { unknown: null, attempts: 1, queued: false, timedOut: false };
+  expect(events).toMatchObject([
+    { task: tasks.read.key, status: 0, code: null, props: { ...props, flags: ['--section'] } },
+    {
+      task: tasks.refused.key,
+      status: 1,
+      code: 'OPEN_ITEMS',
+      props: { ...props, flags: ['--status', '--description'] },
+    },
+    // It sent no request.
+    {
+      task: null,
+      status: 1,
+      code: 'UNKNOWN_COMMAND',
+      props: { ...props, flags: [], unknown: 'frobnicate', attempts: 0 },
+    },
+  ]);
+  for (const event of events) {
+    expect(event).toMatchObject({
+      kind: 'cli',
+      client: 'cli',
+      actorId: me.user.id,
+      onBehalfOfId: me.user.responsible?.id,
+    });
+    expect(event.clientVersion).toMatch(/^\d+\.\d+\.\d+/);
+    expect(event.durationMs).toBeGreaterThan(0);
+    expect(event.durationMs).toBeLessThan(30_000);
+  }
+
+  const everything = JSON.stringify([...(await exported()), ...(await exportedKind('cli'))]);
+  for (const text of [...Object.values(typed), 'in_review', project.name]) {
+    expect(everything).not.toContain(text);
+  }
+});
+
+test("zamu usage prints for an admin's agent and exits 4 for a member's key", async () => {
+  const reader = { ZAMU_URL: baseURL, ZAMU_KEY: await addAgent(page, readerName, 'all') };
+  const run = (args: string[]): CliResult => {
+    const result = readingCli.run(['usage', ...args], reader);
+    expect(result.code, args.join(' ') + result.stdout + result.stderr).toBe(0);
+    return result;
+  };
+  const window = ['--kind', 'cli', '--since', since];
+  const ids = (await reported()).map((event) => event.id);
+
+  const counted = parseJson<{ items: { kind: string; count: number }[]; total: number }>(
+    run(['events', ...window, '--json']),
+    'zamu.v1.usage.events',
+  );
+  expect(counted.total).toBeGreaterThanOrEqual(ids.length);
+  expect(counted.items.every((item) => item.kind === 'cli')).toBe(true);
+
+  // The output the archive recipe in docs/usage.md stores: one event per line.
+  const lines = run(['events', ...window, '--ndjson'])
+    .stdout.trimEnd()
+    .split('\n');
+  expect(lines.map((line) => (JSON.parse(line) as UsageEvent).id)).toEqual(expect.arrayContaining(ids));
+
+  const lifecycle = parseJson<Lifecycle>(
+    run(['lifecycle', '--project', project.key, '--json']),
+    'zamu.v1.usage.lifecycle',
+  );
+  expect(lifecycle.items.map((item) => item.key)).toEqual(Object.values(tasks).map((task) => task.key));
+
+  const summary = run(['summary', '--since', since]).stdout;
+  expect(summary).toContain('zamu commands');
+  expect(summary).toContain('frobnicate');
+
+  for (const command of ['events', 'lifecycle', 'summary']) {
+    const refused = memberCli.run(['usage', command], { ZAMU_URL: baseURL, ZAMU_KEY: keys.member });
+    expect(refused.code, command).toBe(4);
+    expect(refused.stdout, command).toBe('');
+    expect(refused.stderr, command).toContain('Owners, admins and agents that act for one can read usage');
+  }
 });
