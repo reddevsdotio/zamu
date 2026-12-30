@@ -4,10 +4,11 @@
 // PAY, and its own claude-dev agent, so links, keys and lists can be checked for isolation. With
 // `pullRequests`, PAY links a repository and gets requests in every state, archived tasks and
 // check-again days. With `waves`, PAY gets milestones planned in waves with gates in every state. With
-// `drift`, PAY gets a task for each way a status falls behind the work.
+// `drift`, PAY gets a task for each way a status falls behind the work. With `usage`, the finished wave tasks
+// get a history of status moves, and the workspace a month of usage events.
 // Everything goes through @zamu/auth and @zamu/core, like real use, except a few direct writes noted
 // where they happen (backdated tasks, the repository link's check state, one archive by the nightly
-// job, the times of gate results). Re-running is safe: existing workspaces, projects and agents are kept,
+// job, the times of gate results, the usage history and its events). Re-running is safe: existing workspaces, projects and agents are kept,
 // and new keys are issued each time.
 import {
   AcceptInvitationError,
@@ -21,6 +22,7 @@ import {
   DEFAULT_ARCHIVE_AFTER_DAYS,
   type Priority,
   type TaskStatus,
+  type UsageUiEventName,
 } from '@zamu/contracts';
 import {
   type Actor,
@@ -58,6 +60,7 @@ import {
   updateProject,
   updateTask,
 } from '@zamu/core';
+import { schema } from '@zamu/db';
 import type { z } from 'zod';
 import { seedBacklogProject } from './seed-backlog';
 
@@ -115,6 +118,14 @@ export interface SeedOptions {
    * stay. Default: the value of `inbox`, so the dev seed has them.
    */
   drift?: boolean;
+  /**
+   * M11, with waves, when PAY is new: something to read in `zamu usage summary` and `zamu usage lifecycle`.
+   * The Done tasks of the wave milestones get a history (some sat In progress for days, some were sent back
+   * from In review), and usage_event a month of page views, interface events, API calls and `zamu` commands
+   * by the admin, Tomás and the agents. The rows are there with USAGE_ANALYTICS off too; reading them needs
+   * it on. Default: the value of `inbox`, so the dev seed has them.
+   */
+  usage?: boolean;
   adminName?: string;
   adminEmail?: string;
   adminPassword?: string;
@@ -182,6 +193,7 @@ export const SEED_DEFAULTS = {
   waves: false,
   inbox: false,
   drift: false,
+  usage: false,
 } satisfies Required<SeedOptions>;
 
 /** How long ago the seed's stalled agent task was last updated: past the 24-hour agent threshold. */
@@ -364,7 +376,12 @@ async function agentActor(ctx: CoreContext, key: string): Promise<Actor> {
 }
 
 export async function seedDevData(ctx: CoreContext, options: SeedOptions = {}): Promise<SeedResult> {
-  const opts = { ...SEED_DEFAULTS, ...options, drift: options.drift ?? options.inbox ?? SEED_DEFAULTS.drift };
+  const opts = {
+    ...SEED_DEFAULTS,
+    ...options,
+    drift: options.drift ?? options.inbox ?? SEED_DEFAULTS.drift,
+    usage: options.usage ?? options.inbox ?? SEED_DEFAULTS.usage,
+  };
   const bootstrapped = await isFirstRun(ctx.db);
   if (bootstrapped) {
     await bootstrapAdmin(ctx, {
@@ -418,6 +435,9 @@ export async function seedDevData(ctx: CoreContext, options: SeedOptions = {}): 
     const pay = createdProjects.find((p) => p.key === 'PAY');
     if (pay) pay.tasks += added;
   }
+
+  // After every other write to PAY, whose tasks it reads.
+  if (opts.usage && opts.waves && created.has('PAY')) await seedUsage(ctx, admin, agent, member);
 
   if (opts.backlog) {
     const backlog = await seedBacklogProject(ctx, admin);
@@ -1806,4 +1826,509 @@ async function seedDrift(ctx: CoreContext, admin: Actor, agent: Actor): Promise<
     }
   }
   return DRIFT_TASKS.length;
+}
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+/** Days of usage the seed writes: what the summary covers by default. */
+const USAGE_DAYS = 30;
+/** The first `zamu` that reports its commands. */
+const USAGE_VERSION = '0.17.0';
+const AGENT_MACHINE = 'claude-dev-laptop';
+
+/**
+ * How the Done wave tasks lived, in hours: Todo, then each stretch In progress with the review after it. The
+ * tasks take these in turn. More than one stretch means that the review sent the task back.
+ */
+const TASK_LIVES: { todo: number; rounds: [work: number, review: number][] }[] = [
+  { todo: 30, rounds: [[5, 3]] },
+  { todo: 96, rounds: [[9, 20]] },
+  { todo: 8, rounds: [[2, 1]] },
+  {
+    todo: 52,
+    rounds: [
+      [7, 6],
+      [3, 2],
+    ],
+  },
+  { todo: 210, rounds: [[14, 5]] },
+  { todo: 20, rounds: [[3, 2]] },
+  // Sat In progress for almost three days, then waited a day and a half.
+  { todo: 75, rounds: [[68, 36]] },
+  { todo: 44, rounds: [[6, 4]] },
+  { todo: 16, rounds: [[4, 9]] },
+  {
+    todo: 300,
+    rounds: [
+      [11, 8],
+      [6, 3],
+      [2, 1],
+    ],
+  },
+  { todo: 60, rounds: [[8, 2]] },
+];
+
+/** A page a person opens, what loading it calls, and what they use on it. */
+interface SeedVisit {
+  route: string;
+  /** The page is about the project, or about one of its tasks. */
+  about?: 'project' | 'task';
+  /** Visits a day, or one visit every so many days. */
+  times?: number;
+  everyDays?: number;
+  loadMs: number;
+  visibleSeconds: number;
+  calls: string[];
+  /** One of these per visit, in turn. */
+  uses: [name: UsageUiEventName, value: string | null][];
+}
+
+const SEED_VISITS: SeedVisit[] = [
+  {
+    route: '/w/$workspace/',
+    times: 3,
+    loadMs: 380,
+    visibleSeconds: 70,
+    calls: ['home.get', 'home.counts', 'inbox.count'],
+    uses: [
+      ['shortcut', 'G H'],
+      ['home.group.toggle', 'drift'],
+      ['task.open', 'peek'],
+      ['home.tab', 'everyone'],
+      ['shortcut', 'Space'],
+    ],
+  },
+  {
+    route: '/w/$workspace/p/$projectKey/',
+    about: 'project',
+    times: 4,
+    loadMs: 520,
+    visibleSeconds: 160,
+    calls: ['tasks.list', 'milestones.list', 'cycles.list', 'labels.list'],
+    uses: [
+      ['shortcut', 'J'],
+      ['task.open', 'page'],
+      ['tasks.filter', 'assignee'],
+      ['tasks.view', 'board'],
+      ['tasks.search', null],
+      ['palette.open', 'shortcut'],
+      ['palette.run', 'navigate.task'],
+    ],
+  },
+  {
+    route: '/w/$workspace/p/$projectKey/$taskKey',
+    about: 'task',
+    times: 6,
+    loadMs: 340,
+    visibleSeconds: 210,
+    calls: ['tasks.get', 'tasks.timeline', 'tasks.update'],
+    uses: [
+      ['task.status.way', 'menu'],
+      ['task.section', 'plan'],
+      ['shortcut', 'S'],
+      ['task.timeline', 'notes'],
+      ['task.header', 'next'],
+    ],
+  },
+  {
+    route: '/w/$workspace/inbox',
+    times: 2,
+    loadMs: 290,
+    visibleSeconds: 45,
+    calls: ['inbox.list', 'inbox.read'],
+    uses: [
+      ['inbox.action', 'open'],
+      ['shortcut', 'G I'],
+      ['inbox.filter', 'all'],
+    ],
+  },
+  {
+    // The slow screen: every wave with its tasks.
+    route: '/w/$workspace/p/$projectKey/milestones/$milestoneId',
+    about: 'project',
+    times: 1,
+    loadMs: 2_600,
+    visibleSeconds: 240,
+    calls: ['milestones.get', 'milestones.plan', 'tasks.list'],
+    uses: [['milestone.wave.toggle', 'open']],
+  },
+  {
+    route: '/w/$workspace/p/$projectKey/cycles/',
+    about: 'project',
+    everyDays: 4,
+    loadMs: 410,
+    visibleSeconds: 35,
+    calls: ['cycles.list'],
+    uses: [['sidebar.link', 'cycles']],
+  },
+  {
+    route: '/w/$workspace/settings/members',
+    everyDays: 9,
+    loadMs: 450,
+    visibleSeconds: 50,
+    calls: ['members.list', 'fn.listInvitations'],
+    uses: [['members.tab', 'agents']],
+  },
+];
+
+/** A `zamu` command of the seed and the API calls it makes. */
+interface SeedCommand {
+  command: string;
+  flags?: string[];
+  calls: [procedure: string, method: 'GET' | 'POST' | 'PATCH'][];
+}
+
+const SHOW: SeedCommand = {
+  command: 'tasks show',
+  flags: ['--json'],
+  calls: [
+    ['tasks.get', 'GET'],
+    ['tasks.timeline', 'GET'],
+  ],
+};
+const FINISH: SeedCommand = {
+  command: 'tasks update',
+  flags: ['--status', '--final-summary'],
+  calls: [['tasks.update', 'PATCH']],
+};
+/** What the agent runs on a task between taking it and handing it over. */
+const WORK_COMMANDS: SeedCommand[] = [
+  SHOW,
+  { command: 'tasks update', flags: ['--status', '--plan'], calls: [['tasks.update', 'PATCH']] },
+  { command: 'notes add', calls: [['comments.create', 'POST']] },
+  { command: 'tasks update', flags: ['--check-ac'], calls: [['tasks.update', 'PATCH']] },
+];
+
+/** Runs of `zamu` that say something on their own, `daysAgo` back. `on` is a key of the tasks seedUsage finds. */
+interface SeedOddity {
+  daysAgo: number[];
+  by: 'agent' | 'reviewBot';
+  run: SeedCommand;
+  on?: 'locked' | 'open';
+  /** Runs, a few minutes apart. Default 1. */
+  times?: number;
+  outcome?: SeedOutcome;
+}
+interface SeedOutcome {
+  exitCode: number;
+  code: string | null;
+  /** HTTP status of the call it made. None when it never reached the server. */
+  status?: number;
+  unknown?: string;
+  attempts?: number;
+  queued?: boolean;
+  timedOut?: boolean;
+}
+
+const SEED_ODDITIES: SeedOddity[] = [
+  {
+    daysAgo: [2, 6, 13],
+    by: 'agent',
+    on: 'locked',
+    run: { command: 'tasks update', flags: ['--status'], calls: [['tasks.update', 'PATCH']] },
+    outcome: { exitCode: 1, code: 'WAVE_LOCKED', status: 409 },
+  },
+  // The same task, read again and again within half an hour.
+  { daysAgo: [3], by: 'reviewBot', on: 'open', run: SHOW, times: 7 },
+  {
+    daysAgo: [1, 4, 8, 15, 22],
+    by: 'agent',
+    run: { command: 'tasks', calls: [] },
+    outcome: { exitCode: 1, code: 'UNKNOWN_COMMAND', unknown: 'comment', attempts: 0 },
+  },
+  {
+    daysAgo: [5, 11],
+    by: 'reviewBot',
+    run: { command: 'tasks update', flags: ['--status'], calls: [] },
+    outcome: { exitCode: 1, code: 'UNKNOWN_FLAG', unknown: 'assign', attempts: 0 },
+  },
+  {
+    daysAgo: [10],
+    by: 'agent',
+    on: 'open',
+    run: { command: 'notes add', calls: [] },
+    outcome: { exitCode: 7, code: null, attempts: 4, queued: true, timedOut: true },
+  },
+];
+
+type SeedUsageEvent = typeof schema.usageEvent.$inferInsert;
+type SeedActivity = typeof schema.activity.$inferInsert;
+
+/** A stretch of agent work on a task, for the commands the agent ran in it. */
+interface SeedStint {
+  key: string;
+  branch: string;
+  from: number;
+  to: number;
+}
+
+/**
+ * M11 demo data for a new PAY (see SeedOptions.usage). Direct writes: only core's recorder and this seed write
+ * to usage_event, and the seed can't use the recorder, which is off without USAGE_ANALYTICS=on. Every name and
+ * value comes from the app's own lists (seed.test.ts checks that), so the events hold no content. The numbers
+ * vary with a generator that starts from a fixed seed: two runs write the same month, counted back from now.
+ */
+async function seedUsage(
+  ctx: CoreContext,
+  admin: Actor,
+  agent: Actor,
+  member: SeedResult['member'],
+): Promise<void> {
+  const now = Date.now();
+  const { workspaceId } = admin;
+  const rows = await ctx.db.execute<{
+    id: string;
+    projectId: string;
+    key: string;
+    status: TaskStatus;
+    title: string;
+    milestone: string;
+    byAgent: boolean;
+    passedAt: Date | string | null;
+  }>(
+    `select t.id, t.project_id as "projectId", p.key || '-' || t.number as key, t.status, t.title,
+       m.name as milestone, coalesce(t.assignee_id = '${agent.userId}', false) as "byAgent",
+       (select max(g.created_at) from gate_result g where g.wave_id = t.wave_id and g.state = 'passed') as "passedAt"
+     from task t join project p on p.id = t.project_id join milestone m on m.id = t.milestone_id
+     where p.workspace_id = '${workspaceId}' and p.key = 'PAY' and t.wave_id is not null order by t.number`,
+    'objects',
+  );
+  const keyOf = (title: string) => {
+    const row = rows.find((task) => task.title === title);
+    if (!row) throw new Error(`The seed task "${title}" was not found`);
+    return row.key;
+  };
+  const branchOf = (milestone: string) =>
+    WAVE_MILESTONES.find((spec) => spec.name === milestone)?.branch ?? 'main';
+
+  // History of the Done tasks: each closed shortly before its gate passed, at most 13 days ago, so the nightly
+  // job (14 days) doesn't archive them. The current status stays, and so does the task's updated_at.
+  const stints: SeedStint[] = [];
+  const moves: SeedActivity[] = [];
+  const times: string[] = [];
+  for (const [index, task] of rows.filter((row) => row.status === 'done').entries()) {
+    const life = TASK_LIVES[index % TASK_LIVES.length] as (typeof TASK_LIVES)[number];
+    const gateAt = task.passedAt ? new Date(task.passedAt).getTime() : now - (index % 12) * DAY_MS;
+    const closedAt = Math.max(gateAt - (1 + (index % 7)) * HOUR_MS, now - 13 * DAY_MS + index * 60_000);
+    const worked = life.rounds.reduce((sum, [work, review]) => sum + work + review, 0);
+    let at = closedAt - worked * HOUR_MS;
+    const createdAt = Math.max(at - life.todo * HOUR_MS, now - (USAGE_DAYS - 1) * DAY_MS);
+    let from: TaskStatus = 'todo';
+    const move = (to: TaskStatus, by: Actor) => {
+      const isAgent = by === agent;
+      moves.push({
+        workspaceId,
+        projectId: task.projectId,
+        taskId: task.id,
+        actorId: by.userId,
+        onBehalfOfId: by.onBehalfOfId,
+        type: 'task.updated',
+        changes: [{ field: 'status', from, to }],
+        ...(isAgent ? { machine: AGENT_MACHINE, branch: branchOf(task.milestone) } : {}),
+        createdAt: new Date(at),
+      });
+      from = to;
+    };
+    const worker = task.byAgent ? agent : admin;
+    for (const [round, [work, review]] of life.rounds.entries()) {
+      move('in_progress', round === 0 ? worker : admin);
+      if (task.byAgent) {
+        stints.push({ key: task.key, branch: branchOf(task.milestone), from: at, to: at + work * HOUR_MS });
+      }
+      at += work * HOUR_MS;
+      move('in_review', worker);
+      at += review * HOUR_MS;
+    }
+    move('done', admin);
+    times.push(
+      `('${task.id}'::uuid, '${new Date(createdAt).toISOString()}'::timestamptz, '${new Date(closedAt).toISOString()}'::timestamptz)`,
+    );
+  }
+  const lives = `(values ${times.join(', ')}) as life(id, created_at, closed_at)`;
+  await ctx.db.execute(
+    `update task t set created_at = life.created_at, closed_at = life.closed_at from ${lives} where t.id = life.id`,
+  );
+  // The tasks were created as Done. Their first history line now leaves the status out, which reads as Todo.
+  await ctx.db.execute(
+    `update activity a set created_at = life.created_at, changes = coalesce((select jsonb_agg(c)
+       from jsonb_array_elements(a.changes) c where c ->> 'field' <> 'status'), '[]'::jsonb)
+     from ${lives} where a.task_id = life.id`,
+  );
+  await ctx.db.insert(schema.activity).values(moves);
+
+  // Events.
+  const events: SeedUsageEvent[] = [];
+  let state = 20_261_230;
+  /** 0.7 to 1.6 times `value`: the spread of a load time or a duration. */
+  const vary = (value: number) => {
+    state = (state * 48_271) % 2_147_483_647;
+    return Math.round(value * (0.7 + (0.9 * state) / 2_147_483_647));
+  };
+  const add = (time: number, event: Omit<SeedUsageEvent, 'workspaceId' | 'occurredAt'>) => {
+    if (time > now || time < now - USAGE_DAYS * DAY_MS) return;
+    events.push({ workspaceId, occurredAt: new Date(time), ...event });
+  };
+
+  // People: the admin in a browser, Tomás in Zamu for desktop and about half as often.
+  const taskKeys = rows.map((row) => row.key);
+  const people = [
+    { id: admin.userId, client: { client: 'browser' as const, clientVersion: null }, share: 1 },
+    ...(member
+      ? [{ id: member.id, client: { client: 'desktop' as const, clientVersion: USAGE_VERSION }, share: 2 }]
+      : []),
+  ];
+  let visits = 0;
+  for (let day = 0; day < USAGE_DAYS; day++) {
+    for (const [n, person] of people.entries()) {
+      let at = now - day * DAY_MS - (9 - n) * HOUR_MS;
+      if ([0, 6].includes(new Date(at).getUTCDay())) continue;
+      const who = { actorId: person.id, onBehalfOfId: null, ...person.client };
+      // Rendering the first page: the server's own calls carry no page, and no client but the browser.
+      for (const name of ['me.get', 'projects.list']) {
+        add(at, {
+          ...who,
+          client: 'browser',
+          clientVersion: null,
+          kind: 'api',
+          name,
+          status: 200,
+          durationMs: vary(9),
+          props: { transport: 'ssr', method: null },
+        });
+      }
+      for (const visit of SEED_VISITS) {
+        if (visit.everyDays && day % visit.everyDays !== 1) continue;
+        for (let time = 0; time < Math.ceil((visit.times ?? 1) / person.share); time++) {
+          visits++;
+          const keys = {
+            projectKey: visit.about ? 'PAY' : null,
+            taskKey: visit.about === 'task' ? (taskKeys[(visits * 7) % taskKeys.length] ?? null) : null,
+          };
+          const loadMs = vary(visit.loadMs);
+          const visibleMs = vary(visit.visibleSeconds * 1_000);
+          add(at, {
+            ...who,
+            ...keys,
+            kind: 'view',
+            name: visit.route,
+            durationMs: loadMs,
+            props: { visibleMs },
+          });
+          for (const name of visit.calls) {
+            const isFn = name.startsWith('fn.');
+            add(at + loadMs / 2, {
+              ...who,
+              // A server function says neither its page nor the desktop app.
+              ...(isFn
+                ? { client: 'browser' as const, clientVersion: null }
+                : { ...keys, route: visit.route }),
+              kind: 'api',
+              name,
+              status: 200,
+              durationMs: vary(name === 'milestones.plan' ? 900 : 14),
+              props: isFn ? { transport: 'fn', method: null } : { transport: 'rpc', method: 'POST' },
+            });
+          }
+          const [name, value] = visit.uses[visits % visit.uses.length] as SeedVisit['uses'][number];
+          add(at + visibleMs / 2, {
+            ...who,
+            ...keys,
+            kind: 'ui',
+            name,
+            route: visit.route,
+            props: { value },
+          });
+          at += visibleMs + 4 * 60_000;
+        }
+      }
+    }
+  }
+
+  // Agents: each command is a report from `zamu` and the API calls behind it.
+  const { agent: reviewBot } = await ensureAgent(ctx, admin, REVIEW_BOT, member?.id);
+  const run = (
+    time: number,
+    by: Actor,
+    { command, flags = [], calls }: SeedCommand,
+    { taskKey = null, branch = null }: { taskKey?: string | null; branch?: string | null } = {},
+    outcome: SeedOutcome = { exitCode: 0, code: null, status: 200 },
+  ) => {
+    const who = {
+      actorId: by.userId,
+      onBehalfOfId: by.onBehalfOfId,
+      client: 'cli' as const,
+      clientVersion: USAGE_VERSION,
+      machine: AGENT_MACHINE,
+      branch,
+      taskKey,
+    };
+    const { unknown = null, attempts = 1, queued = false, timedOut = false } = outcome;
+    const durationMs = timedOut ? 30_000 : vary(attempts === 0 ? 60 : 320);
+    for (const [name, method] of calls) {
+      add(time - durationMs / 2, {
+        ...who,
+        kind: 'api',
+        name,
+        projectKey: taskKey ? 'PAY' : null,
+        status: outcome.status,
+        code: outcome.code,
+        durationMs: vary(16),
+        props: { transport: 'rest', method },
+      });
+    }
+    add(time, {
+      ...who,
+      kind: 'cli',
+      name: command,
+      status: outcome.exitCode,
+      code: outcome.code,
+      durationMs,
+      props: { flags, unknown, attempts, queued, timedOut },
+    });
+  };
+  for (const [index, { key, branch, from, to }] of stints.entries()) {
+    const on = { taskKey: key, branch };
+    for (const [step, command] of WORK_COMMANDS.entries()) {
+      run(from + ((to - from) * step) / WORK_COMMANDS.length + 60_000, agent, command, on);
+    }
+    // Every fifth handover is refused first: a criterion was still open.
+    if (index % 5 === 0) {
+      run(to - 3 * 60_000, agent, FINISH, on, { exitCode: 1, code: 'OPEN_ITEMS', status: 409 });
+    }
+    run(to - 60_000, agent, FINISH, on);
+    run(to + 20 * 60_000, reviewBot, SHOW, { taskKey: key });
+  }
+  for (let day = 0; day < USAGE_DAYS; day++) {
+    for (const hours of [1, 4, 7]) {
+      const at = now - day * DAY_MS - hours * HOUR_MS;
+      run(at, agent, { command: 'inbox', flags: ['--json'], calls: [['inbox.list', 'GET']] });
+      run(at + 5_000, agent, {
+        command: 'tasks list',
+        flags: ['--mine', '--status', '--json'],
+        calls: [['tasks.list', 'GET']],
+      });
+    }
+  }
+  const oddTasks = {
+    locked: keyOf('End-to-end spec for a scheduled payout run'),
+    open: keyOf('Payout history export as CSV'),
+  };
+  for (const { daysAgo, by, run: command, on, times: repeats = 1, outcome } of SEED_ODDITIES) {
+    for (const day of daysAgo) {
+      for (let time = 0; time < repeats; time++) {
+        run(
+          now - day * DAY_MS - 2 * HOUR_MS + time * 4 * 60_000,
+          by === 'agent' ? agent : reviewBot,
+          command,
+          { taskKey: on ? oddTasks[on] : null },
+          outcome,
+        );
+      }
+    }
+  }
+
+  events.sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
+  for (let from = 0; from < events.length; from += 500) {
+    await ctx.db.insert(schema.usageEvent).values(events.slice(from, from + 500));
+  }
 }
