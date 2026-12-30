@@ -86,7 +86,7 @@ function width(text: string): number {
   return [...text.replace(ANSI, '')].length;
 }
 
-function truncate(text: string, max: number): string {
+export function truncate(text: string, max: number): string {
   const chars = [...text];
   if (chars.length <= max) return text;
   return max <= 1 ? chars.slice(0, max).join('') : `${chars.slice(0, max - 1).join('')}…`;
@@ -207,6 +207,22 @@ export function elapsed(from: string, to: string): string {
   const hours = Math.floor(minutes / 60);
   if (hours < 48) return `${hours}h`;
   return `${Math.floor(hours / 24)}d`;
+}
+
+/**
+ * A length of time in its two largest units (M11): "3d 4h", "4h 12m", "12m", "45s". A unit that is
+ * zero is left out.
+ */
+export function duration(ms: number): string {
+  const seconds = Math.max(Math.floor(ms / 1000), 0);
+  const [days, hours, minutes] = [
+    Math.floor(seconds / 86_400),
+    Math.floor(seconds / 3600) % 24,
+    Math.floor(seconds / 60) % 60,
+  ];
+  if (days) return hours ? `${days}d ${hours}h` : `${days}d`;
+  if (hours) return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
+  return minutes ? `${minutes}m` : `${seconds}s`;
 }
 
 /** Label/value lines with aligned values. */

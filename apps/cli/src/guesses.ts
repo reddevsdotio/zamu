@@ -2,6 +2,7 @@
 // in main.ts). The rest get an answer from the map below when Commander finds no name close enough, or
 // would find the wrong one: the flag or the command that does the job.
 import { Command } from 'commander';
+import { RecordedCommand } from './invocation';
 
 /**
  * Unknown commands, by their path without `zamu`, and what to run instead. Printed as
@@ -112,24 +113,16 @@ const commander = Command.prototype as unknown as {
 };
 
 /** A Command that answers known wrong guesses. Subcommands made with .command() are of this class too. */
-export class ZamuCommand extends Command {
+export class ZamuCommand extends RecordedCommand {
   override createCommand(name?: string): Command {
     return new ZamuCommand(name);
-  }
-
-  /** "tasks update": this command and its parents, without the program. */
-  #path(): string {
-    const names: string[] = [];
-    for (let command: Command | null = this; command?.parent; command = command.parent) {
-      names.unshift(command.name());
-    }
-    return names.join(' ');
   }
 
   /** Called by Commander with the flag as typed, so `--titel=x` is looked up as `--titel`. */
   unknownOption(typed: string): never {
     const flag = typed.startsWith('--') ? (typed.split('=')[0] as string) : typed;
-    const guess = FLAG_GUESSES[this.#path()]?.[flag];
+    this.invocation.unknown = flag.replace(/^-+/, '');
+    const guess = FLAG_GUESSES[this.path()]?.[flag];
     if (guess === undefined) return commander.unknownOption.call(this, flag);
     return this.error(`error: unknown option '${flag}'\n(Did you mean ${guess}?)`, {
       code: 'commander.unknownOption',
@@ -139,7 +132,8 @@ export class ZamuCommand extends Command {
   /** Called by Commander; the unknown name is the first argument. */
   unknownCommand(): never {
     const name = this.args[0] ?? '';
-    const guess = COMMAND_GUESSES[`${this.#path()} ${name}`.trim()];
+    this.invocation.unknown = name;
+    const guess = COMMAND_GUESSES[`${this.path()} ${name}`.trim()];
     if (guess === undefined) return commander.unknownCommand.call(this);
     return this.error(`error: unknown command '${name}'\n(Did you mean ${guess}?)`, {
       code: 'commander.unknownCommand',

@@ -40,6 +40,9 @@ Basics:
   zamu projects create KEY "Name" --link --agents
                                                 a project for this clone, with its repository and the
                                                 zamu block in AGENTS.md (a key for the whole workspace)
+  zamu usage summary, zamu usage events, zamu usage lifecycle
+                                                how the workspace uses Zamu, and how long tasks stay in
+                                                each status (owners, admins and agents that act for one)
   Add --json to any command for versioned output (zamu.v1.*).
 
 Credentials: ZAMU_KEY (with ZAMU_URL), or the logins zamu login stores, one per workspace. In a clone

@@ -5,6 +5,7 @@ import {
   CLI_EXIT_BACKLOG_BEHIND,
   CLI_EXIT_QUEUED,
   CLI_RESULT_NAMES,
+  CliUsageFile,
   cliOutput,
   cliOutputSchemas,
   cliSchemaId,
@@ -27,6 +28,7 @@ import {
   taskListPageFixture,
   timelineFixture,
 } from './testing/fixtures';
+import { CliCommandReport } from './usage';
 
 describe('CLI output', () => {
   it('names schemas zamu.v1.<name>', () => {
@@ -264,6 +266,38 @@ describe('CLI output', () => {
     expect(cliOutput('backlog.export', checked).data).toEqual(checked);
     expect(() => cliOutput('backlog.export', { ...checked, counts: { write: -1, remove: 0 } })).toThrow();
     expect([CLI_EXIT_QUEUED, CLI_EXIT_BACKLOG_BEHIND]).toEqual([7, 8]);
+  });
+
+  it('reads the file of command reports, each a report the server takes plus an id (M11)', () => {
+    const report = {
+      command: 'tasks update',
+      flags: ['--status', '--json'],
+      unknown: null,
+      task: 'PAY-142',
+      exitCode: 1,
+      code: 'OPEN_ITEMS',
+      durationMs: 412,
+      attempts: 1,
+      queued: false,
+      timedOut: false,
+      at: '2026-12-30T12:31:24.000Z',
+      version: '0.17.0',
+      machine: 'build-1',
+      branch: 'feat/payouts',
+    };
+    const login = { url: 'https://projects.example.com', keyId: '0123456789abcdef', on: true };
+    const file = { version: 1, logins: [{ ...login, reports: [{ ...report, id: '0a1b2c3d4e5f' }] }] };
+    // Reading it changes nothing, so a file can be read and written back as often as needed.
+    expect(CliUsageFile.parse(file)).toEqual(file);
+    const { id, ...sent } = CliUsageFile.parse(file).logins[0]?.reports[0] ?? {};
+    expect(id).toBe('0a1b2c3d4e5f');
+    expect(CliCommandReport.parse(sent)).toEqual(report);
+    const withFlag = (flag: string) => ({
+      version: 1,
+      logins: [{ ...login, reports: [{ ...report, id: '0a1b2c3d4e5f', flags: [flag] }] }],
+    });
+    expect(CliUsageFile.safeParse(withFlag('--title=Secret plan')).success).toBe(false);
+    expect(CliUsageFile.safeParse({ ...file, version: 2 }).success).toBe(false);
   });
 
   it('prints a TASK_MIRRORED error with its extensions', () => {

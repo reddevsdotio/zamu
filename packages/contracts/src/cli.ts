@@ -45,7 +45,7 @@ import {
 } from './primitives';
 import { Problem } from './problem';
 import { CreateTasksBatchResult } from './tasks-batch';
-import { TaskLifecyclePage, UsageKind, UsageSummary } from './usage';
+import { CliCommandReport, TaskLifecyclePage, UsageKind, UsageSummary } from './usage';
 
 // Versioned `zamu ... --json` output. Every result is { "schema": "zamu.v1.<name>", "data": ... }.
 // Adding optional fields keeps v1. Removing or renaming fields, or changing a type, needs zamu.v2.
@@ -275,6 +275,38 @@ export const CliQueueFile = z.object({
   entries: z.array(CliQueueEntry),
 });
 export type CliQueueFile = z.output<typeof CliQueueFile>;
+
+// ---------------------------------------------------------------------------
+// M11: the command reports the CLI keeps until its next command sends them
+// ---------------------------------------------------------------------------
+
+/** Where the command reports wait, next to the offline queue. Exists only for servers that record usage. */
+export const CLI_USAGE_FILE_NAME = 'usage.json';
+
+/** Most reports the file holds, all logins together. The oldest make room for new ones. */
+export const MAX_CLI_STORED_REPORTS = 200;
+
+/** One report waiting to be sent. The id tells it from the others in the file; it is not sent. */
+export const CliStoredReport = CliCommandReport.extend({ id: z.string().min(8).max(64) });
+export type CliStoredReport = z.output<typeof CliStoredReport>;
+
+/** The reports of one login: a server and a key, named by its fingerprint and never by the key itself. */
+export const CliUsageLogin = z.object({
+  url: z.url(),
+  keyId: z.string().min(8).max(64),
+  /** The server's last answer said it records usage. */
+  on: z.boolean(),
+  /** Oldest first. */
+  reports: z.array(CliStoredReport),
+});
+export type CliUsageLogin = z.output<typeof CliUsageLogin>;
+
+/** $XDG_STATE_HOME/zamu/usage.json, written atomically under a lock file like the queue. */
+export const CliUsageFile = z.object({
+  version: z.literal(1),
+  logins: z.array(CliUsageLogin),
+});
+export type CliUsageFile = z.output<typeof CliUsageFile>;
 
 // ---------------------------------------------------------------------------
 // M9: zamu open and the desktop app

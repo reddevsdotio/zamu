@@ -1,6 +1,6 @@
 // Command tree and the run loop. main() never exits the process: it returns the exit code, so tests
 // can run any command in-process with a fake CliIo and the API handler as fetch.
-import { CLI_EXIT_QUEUED } from '@zamu/contracts';
+import { CLI_EXIT_QUEUED, USAGE_UNKNOWN_COMMAND, USAGE_UNKNOWN_FLAG } from '@zamu/contracts';
 import { type Command, CommanderError, Option } from 'commander';
 import { agents } from './commands/agents';
 import { login, logout, whoami, workspaces } from './commands/auth';
@@ -29,14 +29,17 @@ import {
   showTask,
   updateTask,
 } from './commands/tasks';
+import { usageEvents, usageLifecycle, usageSummary } from './commands/usage';
 import { addWave, putTasksInWave, recordGate, removeWave, updateWave } from './commands/waves';
 import { collectNumbers, collectTexts, waiveCollector } from './commands/work';
-import { type CommandContext, createContext, reportError } from './context';
+import { type CommandContext, createContext, keyFingerprint, reportError } from './context';
 import { EXIT, toCliError, usageError } from './errors';
 import { aliasFlags, ZamuCommand } from './guesses';
 import type { CliIo } from './io';
 import { describeFailure } from './mirrored';
 import { QueuedWrite, reportQueued, withOfflineQueue } from './queue';
+import type { ReportLogin } from './usage-reports';
+import { loginFromFiles } from './workspace';
 
 // The build replaces __ZAMU_CLI_VERSION__ with the release version (tsdown.config.ts); from source it is unset.
 declare const __ZAMU_CLI_VERSION__: string | undefined;
@@ -58,6 +61,9 @@ const TASK_PROJECT_HELP =
   "project to look a Backlog.md id up in (default: ZAMU_PROJECT, .zamu.json or this clone's linked project)";
 const MILESTONE_ARG_HELP = 'milestone id, or its name (case-insensitive) with --project';
 const MILESTONE_PROJECT_HELP = "project to find the milestone name in (default: this clone's)";
+const SINCE_HELP =
+  'a day count such as 30d, a date (its start in UTC) or a time such as 2026-12-01T09:00:00Z';
+const UNTIL_HELP = 'end of the window, not included: a date (its start in UTC) or a time';
 const WAVE_ARG_HELP = 'wave number (3 or W3) or name (case-insensitive)';
 
 /** True when --json appears before a `--` separator. */
@@ -66,9 +72,9 @@ function wantsJson(argv: readonly string[]): boolean {
   return (end === -1 ? argv : argv.slice(0, end)).includes('--json');
 }
 
-export function buildProgram(context: CommandContext): Command {
+export function buildProgram(context: CommandContext): ZamuCommand {
   const { io } = context;
-  const program: Command = new ZamuCommand('zamu');
+  const program = new ZamuCommand('zamu');
 
   // Settings set here are copied to every subcommand created afterwards.
   program
@@ -884,7 +890,117 @@ the write waits in the offline queue), 8 the Backlog.md copy is behind (only zam
       .option('--force', 'write even when the exported folders have uncommitted changes'),
   ).action((options) => backlogExport(context, options));
 
+  const usage = program
+    .command('usage')
+    .description(
+      'how the workspace uses Zamu: recorded events, time per status and a summary; for owners, admins ' +
+        'and agents that act for one, with an API key for all projects',
+    );
+  leaf(
+    usage
+      .command('events')
+      .description(
+        'count the recorded events per UTC day and kind, or export them with --ndjson. Both read every ' +
+          'event of the window, 1,000 per request, so a long window can take a while',
+      )
+      .option('--since <when>', `start of the window: ${SINCE_HELP} (default: the oldest event)`)
+      .option('--until <when>', `${UNTIL_HELP} (default: now)`)
+      .option(
+        '--month <YYYY-MM>',
+        'exactly this calendar month in UTC, instead of --since and --until. zamu can report a command ' +
+          'up to 7 days late, so a month is final from the 8th of the next one',
+      )
+      .option(
+        '--kind <kind>',
+        'view (pages), ui (parts of a page), api (API calls), cli (zamu commands); repeatable or ' +
+          'comma-separated (default: all)',
+        collectList,
+      )
+      .option(
+        '--ndjson',
+        'print each event as one line of JSON, oldest first; exit code 0 means every event was printed',
+      ),
+  ).action((options) => usageEvents(context, options));
+
+  leaf(
+    usage
+      .command('lifecycle')
+      .description(
+        'show how long each task stayed in each status, how long its reviews waited, how often it was ' +
+          'sent back and whether it is stuck; works with usage analytics off too',
+      )
+      .option('--project <KEY>', 'only this project, e.g. PAY (default: every project)')
+      .option('--milestone <name>', 'only tasks of this milestone, by name or id')
+      .option(
+        '--since <when>',
+        `tasks that are open or changed status since then: ${SINCE_HELP} (default: 90d)`,
+      )
+      .option('--until <when>', `${UNTIL_HELP} (default: now)`),
+  ).action((options) => usageLifecycle(context, options));
+
+  leaf(
+    usage
+      .command('summary')
+      .description(
+        'print one report: screens, interface events, API calls, refusals, zamu commands, repeated ' +
+          'reads, and the time per status of each project. A table stops at 10 rows; --json does not',
+      )
+      .option('--since <when>', `start of the window: ${SINCE_HELP} (default: 30d)`)
+      .option('--until <when>', `${UNTIL_HELP} (default: now)`),
+  ).action((options) => usageSummary(context, options));
+
   return program;
+}
+
+/** How a command ended: its exit code, and what the usage report says about it. */
+interface Ending {
+  exitCode: number;
+  /** The problem code; null when the command worked or its write was queued. */
+  code: string | null;
+  queued?: boolean;
+}
+
+/** Codes of Commander's errors that the usage report tells apart. The rest are BAD_REQUEST, as with --json. */
+const UNKNOWN_NAME_CODES: Record<string, string> = {
+  'commander.unknownCommand': USAGE_UNKNOWN_COMMAND,
+  'commander.unknownOption': USAGE_UNKNOWN_FLAG,
+};
+
+async function run(program: ZamuCommand, context: CommandContext, argv: readonly string[]): Promise<Ending> {
+  try {
+    await program.parseAsync([...argv], { from: 'user' });
+    return { exitCode: context.exitCode ?? EXIT.ok, code: null };
+  } catch (error) {
+    context.usage.failed();
+    if (error instanceof CommanderError) {
+      // Commander doesn't treat --help as one of the command's options.
+      if (error.code === 'commander.helpDisplayed') program.invocation.flags.push('--help');
+      // --help and --version end here with exit code 0.
+      if (error.exitCode === 0) return { exitCode: EXIT.ok, code: null };
+      // Commander already printed the message (unless --json); with --json print the envelope.
+      const failure = usageError(error.message.replace(/^error: /, ''));
+      if (context.json) reportError(context, failure);
+      return { exitCode: EXIT.usage, code: UNKNOWN_NAME_CODES[error.code] ?? failure.problem.code };
+    }
+    if (error instanceof QueuedWrite) {
+      reportQueued(context, error);
+      return { exitCode: CLI_EXIT_QUEUED, code: null, queued: true };
+    }
+    const failure = toCliError(error, context.url);
+    await describeFailure(context, failure);
+    reportError(context, failure);
+    return { exitCode: failure.exitCode, code: failure.problem.code };
+  }
+}
+
+/** The login the usage report of this command belongs to. Asks no server. */
+async function reportLogin(program: ZamuCommand, context: CommandContext): Promise<ReportLogin | null> {
+  // zamu login works with the key it was given, which no pick would find when it wasn't stored.
+  if (program.invocation.command?.path() === 'login') return context.usage.firstLogin();
+  // --workspace is only on the context once a command's action runs.
+  const flag = program.opts<{ workspace?: string }>().workspace;
+  const login = context.login ?? (await loginFromFiles(context.io, flag));
+  return login && { url: login.url, keyId: keyFingerprint(login.key) };
 }
 
 /** Runs one zamu invocation and returns its exit code. `argv` excludes node and the script path. */
@@ -892,24 +1008,14 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
   // Every server call of the command replays the offline queue first and may queue (M6).
   const context = withOfflineQueue(createContext(io, wantsJson(argv)));
   const program = buildProgram(context);
-  try {
-    await program.parseAsync([...argv], { from: 'user' });
-    return context.exitCode ?? EXIT.ok;
-  } catch (error) {
-    if (error instanceof CommanderError) {
-      // --help and --version end here with exit code 0.
-      if (error.exitCode === 0) return EXIT.ok;
-      // Commander already printed the message (unless --json); with --json print the envelope.
-      if (context.json) reportError(context, usageError(error.message.replace(/^error: /, '')));
-      return EXIT.usage;
-    }
-    if (error instanceof QueuedWrite) {
-      reportQueued(context, error);
-      return CLI_EXIT_QUEUED;
-    }
-    const failure = toCliError(error, context.url);
-    await describeFailure(context, failure);
-    reportError(context, failure);
-    return failure.exitCode;
-  }
+  const { exitCode, code, queued = false } = await run(program, context, argv);
+  await context.usage.finish({
+    invocation: program.invocation,
+    exitCode,
+    code,
+    queued,
+    source: context.source,
+    login: () => reportLogin(program, context),
+  });
+  return exitCode;
 }
