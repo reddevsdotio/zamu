@@ -13,8 +13,15 @@
 - `GET /usage/lifecycle` reports how long tasks stay in each status: every interval with who moved the task, the
   review wait, how often it was sent back and whether it is stuck. It is computed from the history Zamu already
   keeps, so it works with usage analytics off.
-- `POST /usage/events` and `POST /usage/cli` take usage events from a browser and from a command line client.
-  Nothing in Zamu sends them yet.
+- `zamu usage events`, `zamu usage lifecycle` and `zamu usage summary` print the same from the command line.
+  `zamu usage events --month 2026-12 --ndjson` exports one calendar month, one event per line. A script in
+  [docs/usage.md](docs/usage.md#keep-events-longer-than-180-days) uses it to store each month in a bucket.
+- `zamu` reports each command it runs to a server that records usage: the command, its flag names without
+  values, the exit code, the error code and the run time. Commands that don't exist and other usage errors are
+  in there too. The report goes out with the next command, and a server that records nothing gets none. See
+  [docs/usage.md](docs/usage.md#reports-of-zamu-commands).
+- `POST /usage/events` and `POST /usage/cli` take usage events from a browser and from `zamu`. The web app
+  doesn't send any yet.
 - While the server records usage, every `/api/v1` answer carries `x-zamu-usage: on`. `GET /me` returns
   `usageAnalytics`.
 

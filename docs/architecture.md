@@ -204,7 +204,7 @@ The schema is in `packages/db/src/schema/usage.ts`: one table, `usage_event`, wi
 
 | Data                              | Where                                                                           |
 | --------------------------------- | ------------------------------------------------------------------------------- |
-| What happened                     | `kind` (`view`, `ui`, `api` or `cli`) and `name`: for `api`, the procedure      |
+| What happened                     | `kind` (`view`, `ui`, `api` or `cli`) and `name`: the procedure or the command  |
 | Who did it                        | `actor_id` and `on_behalf_of_id`, set to null when the account goes             |
 | How it ended                      | `status`, `code` and `duration_ms`                                              |
 | Where it came from                | `client`, `client_version`, `route`, `machine` and `branch`                     |
@@ -510,6 +510,12 @@ is stored as null, and an event whose name or `props` don't fit is dropped.
 The recorder writes its buffer in one insert every 2 seconds or every 100 events, one insert at a time, so it
 holds at most one database connection. A failed insert is logged and its events are lost. Past 10,000 waiting
 events it drops new ones. When the server shuts down, the Nitro plugin `config-check.ts` writes what is left.
+
+A `zamu` command that fails before it reaches the server is known only to the CLI, so the CLI reports each
+command itself. `apps/cli/src/invocation.ts` notes the command and the flag names while Commander parses them.
+`usage-reports.ts` stores one report per command in `$XDG_STATE_HOME/zamu/usage.json`, under a lock file, for a
+server whose last answer carried `x-zamu-usage: on`. The next command sends the reports to `POST /usage/cli`
+next to its own requests, and `recordCliReports` in core hands them to the recorder.
 
 Reads go through `assertUsageReader` in `authz.ts` and filter by `actor.workspaceId`. The `usage.prune` job is
 the one query that covers every workspace. The worker runs it with the switch on or off.

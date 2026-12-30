@@ -307,6 +307,23 @@ zamu accepts some names agents often guess, such as `zamu task view` for `zamu t
 `(Did you mean zamu comments add KEY "text"?)`. The
 [CLI reference](../apps/cli/README.md#other-names) has the list.
 
+### Which commands agents run
+
+When the server records usage (`USAGE_ANALYTICS=on`), `zamu` 0.17.0 and later reports each command to it: the
+command, its flag names without values, the exit code and the run time, never what the agent wrote. The report
+waits on the machine and goes out with the next command. There is nothing to set up, and reporting changes no
+output and no exit code. See [Reports of `zamu` commands](usage.md#reports-of-zamu-commands).
+
+An agent that acts for an owner or admin, with a key for the whole workspace, can read what was recorded:
+
+```sh
+zamu usage summary                          # the last 30 days: calls, refusals, commands, time per status
+zamu usage events --since 7d --kind cli     # events per day; --ndjson prints the events themselves
+zamu usage lifecycle --project PAY          # per task: time in each status, review wait, sent back, stuck
+```
+
+A member's key, or a key for selected projects, gets exit code 4. `zamu usage lifecycle` also works on a server that records nothing.
+
 ## Exit codes
 
 Tell the agent about the exit codes so it can react without parsing text:

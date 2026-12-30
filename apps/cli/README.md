@@ -217,6 +217,7 @@ Each group of commands has a section:
 | [Projects](#projects)                                                                      | `zamu projects`                                                           |
 | [Backlog.md mirrors](#backlogmd-mirrors)                                                   | `zamu backlog status`, `refresh`                                          |
 | [Backlog.md export](#backlogmd-export)                                                     | `zamu backlog export`                                                     |
+| [Usage](#usage)                                                                            | `zamu usage events`, `lifecycle`, `summary`                               |
 | [Offline queue](#offline-queue)                                                            | `zamu queue`                                                              |
 
 These rules hold for every command:
@@ -1147,9 +1148,48 @@ Refusals and warnings:
 - The Backlog.md CLI lists nothing without a `config.yml` whose `task_prefix` matches the exported ids. zamu
   warns on stderr when the file is missing or the prefix differs.
 
+### Usage
+
+`zamu usage` shows how the workspace uses Zamu and how long its tasks stay in each status. It is for owners and
+admins, and for agents that act for one, with an API key for all projects. Any other key exits 4.
+
+```sh
+zamu usage events                                 # events per UTC day and kind
+zamu usage events --since 30d --kind api,cli
+zamu usage events --month 2026-12 --ndjson        # every event of that month, one per line
+zamu usage lifecycle --project PAY --milestone "Payouts v2"
+zamu usage summary --since 2026-12-01
+```
+
+- `--since` takes a day count (`30d`), a date (its start in UTC) or a time. `--until` takes a date or a time.
+  Without `--since`, `events` reads everything the server has, `lifecycle` 90 days and `summary` 30 days.
+- `--month YYYY-MM` is that calendar month in UTC. It can't go with `--since` or `--until`.
+- `--ndjson` prints the events as the API returns them, oldest first. Exit code 0 means that none is missing. It
+  can't go with `--json`.
+- `lifecycle` prints one row per task: the status, the time in it so far, the time in each status, the review
+  wait, how often the task was sent back and whether it is stuck. It covers every project without `--project`.
+- `summary` prints tables of at most 10 rows. `--json` has all of them.
+- `events` and `summary` exit 1 (`USAGE_OFF`) on a server that doesn't record usage. `lifecycle` works there.
+
+[Usage analytics](https://github.com/reddevsdotio/zamu/blob/main/docs/usage.md) in Zamu's docs says what the
+server records, and has a script that stores each month in a bucket.
+
+#### Command reports
+
+zamu reports the commands it runs to a server that records usage, and to no other. A report holds the command,
+its flag names without values, the task key, the exit code, the error code, the run time, the version, the
+machine and the branch. It never holds what you typed after a flag, a title or a search text.
+- Reports wait in `$XDG_STATE_HOME/zamu/usage.json` (`~/.local/state/zamu/usage.json`), at most 200. The next
+  command that reaches the server sends them.
+- A command waits at most 300 ms for them after its own work. Reporting prints nothing and never changes the
+  output or the exit code.
+- zamu deletes them when the server stops recording usage, at `zamu logout`, and when `zamu login` replaces the
+  key.
+
 ### Offline queue
 
-Every request has 5 seconds to connect and answer, and `zamu tasks create --from` has 30. When the server
+Every request has 5 seconds to connect and answer, `zamu tasks create --from` has 30, and `zamu backlog export`
+and `zamu usage` have 2 minutes. When the server
 doesn't answer (it is down, restarting or unreachable), some writes on a task that already exists wait in a
 queue instead of failing.
 
@@ -1288,6 +1328,9 @@ Every command takes `--json` and prints one versioned result:
 | `zamu backlog status`      | `zamu.v1.backlog.status`    |
 | `zamu backlog refresh`     | `zamu.v1.backlog.refresh`   |
 | `zamu backlog export`      | `zamu.v1.backlog.export`    |
+| `zamu usage events`        | `zamu.v1.usage.events`      |
+| `zamu usage lifecycle`     | `zamu.v1.usage.lifecycle`   |
+| `zamu usage summary`       | `zamu.v1.usage.summary`     |
 | `zamu notes add`           | `zamu.v1.notes.add`         |
 | `zamu instructions`        | `zamu.v1.instructions`      |
 | `zamu labels list`         | `zamu.v1.labels.list`       |
@@ -1376,6 +1419,9 @@ The other schemas:
   `groupId` are one group in the web Inbox. `unread` counts every unread notification, whatever the page.
 - `zamu.v1.inbox.read` is `{ "marked": 2, "ids": ["...", "..."] }`, the notifications that changed.
 - `zamu.v1.open` is `{ "url": "zamu://zamu.example.com/w/acme/p/PAY/PAY-142", "opened": "app" }`.
+- `zamu.v1.usage.events` holds the counts: `since`, `until`, `total` and `items`, each
+  `{ "day": "2026-12-14", "kind": "api", "count": 1204 }`. `--ndjson` prints the events themselves, without a
+  schema name.
 - `zamu tasks update` with `--append-notes` alone prints `zamu.v1.notes.add`, the note. With other flags it
   prints `zamu.v1.tasks.update`.
 
