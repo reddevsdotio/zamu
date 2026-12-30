@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.17.0
+
+Usage analytics. With `USAGE_ANALYTICS=on` a server records which screens, shortcuts, API calls and `zamu`
+commands are used, and reports how long tasks stay in each status. It is off by default. The events stay in
+your Postgres and never hold what people write.
 
 ### Added
 
