@@ -82,6 +82,9 @@ describe('CLI output', () => {
       'inbox',
       'inbox.read',
       'open',
+      'usage.events',
+      'usage.lifecycle',
+      'usage.summary',
       'error',
     ]);
   });

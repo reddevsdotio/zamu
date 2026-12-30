@@ -24,6 +24,7 @@ import {
   taskItem,
   taskLabel,
   taskPullRequest,
+  usageEvent,
   user,
   WORKSPACE_SLUG_MAX_LENGTH,
   wave,
@@ -105,6 +106,7 @@ describe('schema on a throwaway database', () => {
       'task_item',
       'task_label',
       'task_pull_request',
+      'usage_event',
       'user',
       'verification',
       'wave',
@@ -1824,6 +1826,108 @@ describe('M9 schema', () => {
       {
         indexname: 'notification_taskId_idx',
         indexdef: 'CREATE INDEX "notification_taskId_idx" ON public.notification USING btree (task_id)',
+      },
+    ]);
+  });
+});
+
+describe('M11 schema', () => {
+  let database: TestDatabase;
+  let db: Db;
+
+  beforeAll(async () => {
+    database = await createTestDatabase();
+    db = database.db;
+  });
+
+  afterAll(async () => {
+    await database?.drop();
+  });
+
+  const event = (workspaceId: string, values: Partial<typeof usageEvent.$inferInsert> = {}) =>
+    db
+      .insert(usageEvent)
+      .values({
+        workspaceId,
+        kind: 'api',
+        name: 'tasks.get',
+        client: 'cli',
+        occurredAt: new Date('2026-12-30T12:00:00Z'),
+        ...values,
+      })
+      .returning();
+
+  it('holds exactly the agreed columns: names, keys, codes and numbers, nothing a person wrote', async () => {
+    const result = await db.execute<{ column_name: string; is_nullable: string }>(sql`
+      select column_name, is_nullable from information_schema.columns
+      where table_schema = 'public' and table_name = 'usage_event' order by ordinal_position`);
+    expect(result.rows.map((row) => row.column_name)).toEqual([
+      'id',
+      'workspace_id',
+      'kind',
+      'name',
+      'occurred_at',
+      'actor_id',
+      'on_behalf_of_id',
+      'client',
+      'client_version',
+      'route',
+      'project_key',
+      'task_key',
+      'status',
+      'code',
+      'duration_ms',
+      'machine',
+      'branch',
+      'props',
+    ]);
+    expect(result.rows.find((row) => row.column_name === 'workspace_id')?.is_nullable).toBe('NO');
+  });
+
+  it('checks the kind and the client, and needs a workspace', async () => {
+    const { workspace } = await seed(db);
+    const [row] = await event(workspace.id);
+    expect(row).toMatchObject({ kind: 'api', props: {}, actorId: null, taskKey: null });
+    expect(await pgErrorCode(event(workspace.id, { kind: 'click' as never }))).toBe('23514');
+    expect(await pgErrorCode(event(workspace.id, { client: 'curl' as never }))).toBe('23514');
+    expect(await pgErrorCode(event(null as never))).toBe('23502');
+    expect(await pgErrorCode(event(crypto.randomUUID()))).toBe('23503');
+  });
+
+  it('drops events with their workspace and keeps them without the actor', async () => {
+    const { workspace } = await seed(db);
+    const [leaver] = await db
+      .insert(user)
+      .values({ name: 'Lea', email: `lea-${crypto.randomUUID()}@example.com` })
+      .returning();
+    if (!leaver) throw new Error('seed failed');
+    await event(workspace.id, { actorId: leaver.id, onBehalfOfId: leaver.id });
+    await db.delete(user).where(eq(user.id, leaver.id));
+    const left = await db.select().from(usageEvent).where(eq(usageEvent.workspaceId, workspace.id));
+    expect(left).toEqual([expect.objectContaining({ actorId: null, onBehalfOfId: null })]);
+    await db.delete(project).where(eq(project.workspaceId, workspace.id));
+    await db.delete(organization).where(eq(organization.id, workspace.id));
+    expect(await db.select().from(usageEvent).where(eq(usageEvent.workspaceId, workspace.id))).toEqual([]);
+  });
+
+  it('indexes the export, the summary, the life cycle counts and the prune', async () => {
+    const result = await db.execute<{ indexname: string; indexdef: string }>(sql`
+      select indexname, split_part(indexdef, 'USING ', 2) as indexdef from pg_indexes
+      where schemaname = 'public' and tablename = 'usage_event' and indexname <> 'usage_event_pkey'
+      order by indexname`);
+    expect(result.rows).toEqual([
+      { indexname: 'usage_event_occurredAt_idx', indexdef: 'btree (occurred_at)' },
+      {
+        indexname: 'usage_event_workspaceId_kind_name_occurredAt_idx',
+        indexdef: 'btree (workspace_id, kind, name, occurred_at)',
+      },
+      {
+        indexname: 'usage_event_workspaceId_occurredAt_id_idx',
+        indexdef: 'btree (workspace_id, occurred_at, id)',
+      },
+      {
+        indexname: 'usage_event_workspaceId_taskKey_occurredAt_idx',
+        indexdef: 'btree (workspace_id, task_key, occurred_at)',
       },
     ]);
   });

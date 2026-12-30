@@ -25,8 +25,14 @@
 //   and branch the CLI sent, which core writes on activity rows and comments.
 // M9: everyone reads their own Inbox (workspace.read); marking notifications read or unread needs a
 //   key with write access. Notification switches are preferences: profile.update.
+// M11: browser usage events come from people with a session, command reports from any API key.
+//   Reading usage is for owners and admins, and for agents that act for one, never through a key
+//   limited to some projects: assertUsageReader, which looks the responsible person up.
 import type { Actor as RequestActor, WorkspaceRole } from '@zamu/auth';
 import type { EntrySource } from '@zamu/contracts';
+import { schema } from '@zamu/db';
+import { and, eq } from 'drizzle-orm';
+import type { DbContext } from './context';
 import { Forbidden } from './errors';
 
 export type { WorkspaceRole };
@@ -87,7 +93,11 @@ export type Action =
   /** M6: change what new tasks of a project start with (default done items). Owners and admins. */
   | 'project.defaults'
   /** M9: mark the caller's own notifications read or unread. Keys need write access. */
-  | 'inbox.mark';
+  | 'inbox.mark'
+  /** M11: send the web app's usage events. People signed in with a session. */
+  | 'usage.track'
+  /** M11: send the CLI's command reports. Any API key. */
+  | 'usage.report';
 
 export function isAdmin(actor: Actor): boolean {
   return actor.role === 'owner' || actor.role === 'admin';
@@ -188,6 +198,10 @@ export function can(actor: Actor, action: Action, resource?: Resource): boolean 
     }
     case 'inbox.mark':
       return keyCanWrite(actor);
+    case 'usage.track':
+      return actor.kind === 'person' && isSession(actor);
+    case 'usage.report':
+      return !isSession(actor);
   }
 }
 
@@ -210,6 +224,8 @@ const MESSAGES: Record<Action, string> = {
   'backlog.read': 'Your API key does not cover this project',
   'project.defaults': 'Only owners and admins can change the task defaults of a project',
   'inbox.mark': 'Marking notifications needs a key with write access',
+  'usage.track': 'Browser usage events come only from people signed in to the web app',
+  'usage.report': 'Command reports come only from the zamu CLI, with an API key',
 };
 
 /** Throws Forbidden unless `actor` may perform `action` on `resource`. */
@@ -222,9 +238,38 @@ export function authorize(actor: Actor, action: Action, resource?: Resource): vo
     actor.scope?.access === 'read' &&
     action !== 'project.read' &&
     action !== 'backlog.read' &&
-    action !== 'profile.update'
+    action !== 'profile.update' &&
+    action !== 'usage.track'
   ) {
     message = 'This API key is read-only';
   }
   throw new Forbidden(message);
+}
+
+/**
+ * Throws Forbidden unless `actor` may read the workspace's usage: an owner or admin with a session
+ * or a key for all projects, or an agent with a key for all projects whose responsible person is an
+ * owner or admin of the workspace now. An agent's own role does not count.
+ */
+export async function assertUsageReader({ db }: DbContext, actor: Actor): Promise<void> {
+  if (actor.scope && actor.scope.projects !== 'all') {
+    throw new Forbidden('Reading usage needs an API key for all projects');
+  }
+  if (actor.kind === 'person') {
+    if (isAdmin(actor)) return;
+  } else if (actor.onBehalfOfId) {
+    const [row] = await db
+      .select({ role: schema.member.role })
+      .from(schema.member)
+      .where(
+        and(
+          eq(schema.member.organizationId, actor.workspaceId),
+          eq(schema.member.userId, actor.onBehalfOfId),
+        ),
+      )
+      .limit(1);
+    // Better Auth stores several roles comma-separated.
+    if (row?.role.split(',').some((role) => ['owner', 'admin'].includes(role.trim()))) return;
+  }
+  throw new Forbidden('Only owners, admins and agents that act for one can read usage');
 }

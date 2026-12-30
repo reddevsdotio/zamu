@@ -14,7 +14,7 @@ function procedures(router: unknown, path: string[] = []): [string, AnyContractP
 const all = procedures(contract);
 
 describe('contract', () => {
-  it('exposes exactly the M1 to M10 routes under /api/v1', () => {
+  it('exposes exactly the M1 to M11 routes under /api/v1', () => {
     const routes = Object.fromEntries(
       all.map(([name, procedure]) => {
         const { method, path } = procedure['~orpc'].route;
@@ -82,6 +82,11 @@ describe('contract', () => {
       'inbox.unread': 'POST /api/v1/inbox/unread',
       'inbox.readAll': 'POST /api/v1/inbox/read-all',
       'members.list': 'GET /api/v1/members',
+      'usage.listEvents': 'GET /api/v1/usage/events',
+      'usage.recordEvents': 'POST /api/v1/usage/events',
+      'usage.recordCli': 'POST /api/v1/usage/cli',
+      'usage.lifecycle': 'GET /api/v1/usage/lifecycle',
+      'usage.summary': 'GET /api/v1/usage/summary',
     });
     expect(API_PREFIX).toBe('/api/v1');
   });
@@ -116,6 +121,7 @@ describe('contract', () => {
         'REQUEST_NOT_FOUND',
         'WAVE_LOCKED',
         'GATE_TASKS_OPEN',
+        'USAGE_OFF',
       ]),
     );
   });
@@ -132,7 +138,7 @@ describe('contract', () => {
     }
   });
 
-  it('returns 201 from creates, 202 from refreshes and syncs, 204 from deletes and unlinks, else 200', () => {
+  it('returns 201 from creates, 202 from refreshes and syncs, 204 from deletes, unlinks and usage reports, else 200', () => {
     const created = all
       .filter(([, procedure]) => procedure['~orpc'].route.successStatus === 201)
       .map(([name]) => name);
@@ -154,6 +160,8 @@ describe('contract', () => {
       'milestones.delete',
       'projects.delete',
       'pullRequests.unlink',
+      'usage.recordCli',
+      'usage.recordEvents',
       'waves.delete',
     ]);
     const accepted = all

@@ -4,5 +4,6 @@ export * from './auth';
 export * from './backlog';
 export * from './notifications';
 export * from './pull-requests';
+export * from './usage';
 export * from './waves';
 export * from './workspaces';

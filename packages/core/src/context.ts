@@ -5,6 +5,7 @@ import type { WorkspaceCreationPolicy } from '@zamu/contracts';
 import type { Db } from '@zamu/db';
 import type { createProvider, GitProvider, LookupFn } from '@zamu/git-providers';
 import type { JobQueue } from './jobs';
+import type { UsageRecorder } from './usage';
 
 export interface DbContext {
   db: Db;
@@ -47,7 +48,13 @@ export interface WorkspaceContext extends DbContext {
   workspaceCreation?: WorkspaceCreationPolicy;
 }
 
-export interface CoreContext extends AuthContext, LinkContext, GitContext, WorkspaceContext {
+/** Services that record or read usage (M11), and me.get, which says whether the server records it. */
+export interface UsageContext extends DbContext {
+  /** Missing or not enabled: the server does not record usage (USAGE_ANALYTICS off). */
+  usage?: UsageRecorder;
+}
+
+export interface CoreContext extends AuthContext, LinkContext, GitContext, WorkspaceContext, UsageContext {
   /** Producer for background jobs. Optional: services that enqueue nothing work without it. */
   jobs?: JobQueue;
 }
