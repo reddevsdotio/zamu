@@ -1,10 +1,10 @@
-// The route patterns usage analytics knows: the pages of the generated route tree, without layouts,
-// redirects and the routes nobody signed in stays on. The route files themselves say which only redirect.
+// The route patterns usage analytics knows: the pages of a workspace in the generated route tree, without
+// layouts and redirects. The route files themselves say which only redirect.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { UsageRoute } from '@zamu/contracts';
 import { describe, expect, it } from 'vitest';
-import { PAGE_ROUTES, pageRoutesOf, signedInRoutes } from './usage-routes';
+import { PAGE_ROUTES, pageRoutesOf, workspaceRoutes } from './usage-routes';
 
 /** The route file of an id, as the generated tree imports it: /_app/w/$workspace/inbox. */
 function sourceOf(id: string): string {
@@ -19,7 +19,6 @@ function sourceOf(id: string): string {
 describe('PAGE_ROUTES', () => {
   it('holds the pages, in the form the router reports', () => {
     for (const route of [
-      '/welcome',
       '/w/$workspace/',
       '/w/$workspace/inbox',
       '/w/$workspace/settings/members',
@@ -34,8 +33,9 @@ describe('PAGE_ROUTES', () => {
     for (const route of PAGE_ROUTES) expect(UsageRoute.safeParse(route).success, route).toBe(true);
   });
 
-  it('leaves out layouts, signed-out pages, the component page and the API', () => {
+  it('leaves out layouts, pages outside a workspace, the component page and the API', () => {
     for (const route of [
+      '/welcome',
       '/w/$workspace',
       '/w/$workspace/settings',
       '/w/$workspace/p/$projectKey/settings',
@@ -53,8 +53,8 @@ describe('PAGE_ROUTES', () => {
   });
 
   it('leaves out exactly the routes that only redirect', () => {
-    const routes = signedInRoutes();
-    expect(routes.length).toBeGreaterThan(30);
+    const routes = workspaceRoutes();
+    expect(routes.length).toBeGreaterThan(20);
     const paths = new Set(routes.map(({ fullPath }) => fullPath));
     const redirects = routes
       .filter(({ fullPath }) => !paths.has(`${fullPath}/`))

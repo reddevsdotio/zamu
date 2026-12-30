@@ -2,6 +2,7 @@ import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import { useEffect, useMemo } from 'react';
 import { meQuery, projectsQuery } from '~/features/projects/queries';
 import { AppShell } from '~/features/shell/AppShell';
+import { UsageCapture } from '~/features/usage';
 import { openWorkspace, rememberOpenedWorkspace } from '~/lib/open-workspace';
 import { workspaceApi } from '~/lib/orpc';
 import { WorkspaceProvider } from '~/lib/workspace';
@@ -11,7 +12,8 @@ import { asWorkspaceSlug, withWorkspaceSlug } from '~/lib/workspace-paths';
 // The slug decides everything below: its /api/v1 client sends it as x-zamu-workspace, its query keys
 // start with ['w', slug], and server functions get it as data. An old slug redirects to the current one
 // with the rest of the URL kept; a workspace the person is not in sends them to `/`, which lands in one
-// of theirs. Entering a workspace (not a preload) remembers it as the one used last.
+// of theirs. Entering a workspace (not a preload) remembers it as the one used last. M11: usage of these
+// pages is captured here while the server records it.
 
 export const Route = createFileRoute('/_app/w/$workspace')({
   // Not serialized for hydration (unlike beforeLoad's context): each side builds its own client.
@@ -49,6 +51,7 @@ function WorkspaceLayout() {
   }, [id, name, slug, role]);
   return (
     <WorkspaceProvider workspace={current}>
+      <UsageCapture />
       {/* A new workspace starts from a clean shell: no peek, selection or dialog carries over. */}
       <AppShell key={id} user={{ id: session.user.id, name: session.user.name }}>
         <Outlet />

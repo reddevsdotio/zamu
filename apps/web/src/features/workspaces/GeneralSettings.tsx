@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { isAdminRole } from '~/features/settings/format';
 import { meQuery } from '~/features/settings/queries';
 import { errorMessage } from '~/features/settings/result';
+import { forgetWorkspace } from '~/features/usage/track';
 import { useApi, useWorkspace } from '~/lib/workspace';
 import { withWorkspaceSlug } from '~/lib/workspace-paths';
 import { Banner, Button, PageHeader, Skeleton } from '~/ui';
@@ -118,6 +119,7 @@ export function GeneralSettings() {
         confirmLabel="Leave workspace"
         onConfirm={async () => {
           await leaveWorkspace(current.slug);
+          forgetWorkspace(current.slug);
           announceWorkspace(`You left ${workspace.name}.`);
           leaveToLanding();
         }}
@@ -133,6 +135,7 @@ export function GeneralSettings() {
         contentsError={contents.isError ? errorMessage(contents.error) : null}
         onDelete={async (confirmSlug) => {
           await deleteWorkspace(current.slug, confirmSlug);
+          forgetWorkspace(current.slug);
           announceWorkspace(`Deleted ${workspace.name}.`);
           leaveToLanding();
         }}
