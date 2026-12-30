@@ -260,6 +260,8 @@ test('milestone: create, assign in the task view, turns Active when its task sta
     .getByRole('menuitemradio', { name: 'In progress' })
     .click();
   await expect(status).toContainText('In progress');
+  // The button shows the new status before the server has it, and leaving the page drops the request.
+  await expect.poll(async () => (await taskOf('CHK-2')).status).toBe('in_progress');
 
   await page.goto(w(`/p/${checkout.key}/milestones`));
   await settle(page);
