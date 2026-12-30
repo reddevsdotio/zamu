@@ -8,6 +8,11 @@
   function: who called, which procedure, the status, the problem code of a refusal and the duration. Events
   stay in the server's own Postgres for 180 days and never hold titles, comments, search text or URLs. See
   [docs/usage.md](docs/usage.md).
+- The web app records each page view, in the browser and in Zamu for desktop: which screen, how long it took to
+  load and how long it was visible. API calls from the web app name the screen that made them.
+- It also records which parts of a screen people use: shortcuts, palette commands, tabs, filters by field, menus
+  and dialogs. [docs/usage.md](docs/usage.md#interface-events) lists every event and value.
+- While the server records usage, the foot of every settings page says so and links to what is recorded.
 - `GET /usage/events` exports the events in pages, and `GET /usage/summary` puts a window into one report.
   Owners and admins can read them, and so can agents that act for one, with a key for the whole workspace.
 - `GET /usage/lifecycle` reports how long tasks stay in each status: every interval with who moved the task, the
@@ -20,8 +25,7 @@
   values, the exit code, the error code and the run time. Commands that don't exist and other usage errors are
   in there too. The report goes out with the next command, and a server that records nothing gets none. See
   [docs/usage.md](docs/usage.md#reports-of-zamu-commands).
-- `POST /usage/events` and `POST /usage/cli` take usage events from a browser and from `zamu`. The web app
-  doesn't send any yet.
+- `POST /usage/events` and `POST /usage/cli` take usage events from the web app and from `zamu`.
 - While the server records usage, every `/api/v1` answer carries `x-zamu-usage: on`. `GET /me` returns
   `usageAnalytics`.
 

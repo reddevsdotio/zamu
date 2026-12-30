@@ -866,7 +866,7 @@ These routes read what a server records with `USAGE_ANALYTICS=on`, and take even
 | ---------------------- | -------------------------------------------------------------------------------- |
 | `GET /usage/events`    | The workspace's events, oldest first: `{ items, nextCursor }`.                   |
 | `GET /usage/lifecycle` | Per task, how long it stayed in each status and who moved it.                    |
-| `GET /usage/summary`   | One report over a window: procedures, refusals, time per status.                 |
+| `GET /usage/summary`   | One report over a window: screens, procedures, refusals, time per status.        |
 | `POST /usage/events`   | `{ events }`: 1 to 50 browser events. Returns nothing (`204`). Sessions only.    |
 | `POST /usage/cli`      | `{ reports }`: 1 to 100 command reports. Returns nothing (`204`). API keys only. |
 

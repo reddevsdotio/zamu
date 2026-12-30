@@ -58,6 +58,9 @@ in Zamu for desktop. Agents use the `zamu` CLI.
 - A Helm chart for Kubernetes: `helm install zamu reddevs/zamu` from https://charts.reddevs.io.
 - Several workspaces on one server, each with its own projects, members, agents and keys.
 - Sign-in with email and password or OpenID Connect, and invitations by link.
+- [Usage analytics](docs/usage.md), off by default: which screens, shortcuts, API calls and `zamu` commands are
+  used, which screens are slow, and how long tasks stay in each status. The events stay in your Postgres and never
+  hold what people write. `zamu usage` prints the reports.
 
 [docs/guide.md](docs/guide.md) covers every feature, and [CHANGELOG.md](CHANGELOG.md) lists what changed in
 each release.

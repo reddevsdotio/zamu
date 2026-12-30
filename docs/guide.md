@@ -873,3 +873,6 @@ page for [people without a workspace](#without-a-workspace).
 Appearance holds your theme, and it is yours in every workspace. Notifications holds a switch for each kind
 of [notification](#notification-settings), also yours in every workspace. Your API keys lists your keys for
 the workspace you are in.
+
+On a server that records how it is used, the foot of every settings page says so and links to
+[what is recorded](usage.md#what-is-recorded).

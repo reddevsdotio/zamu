@@ -138,13 +138,14 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   The jobs `notifications.dates` (07:00) and `notifications.prune` (03:00, rows past 90 days) run in
   `APP_TIME_ZONE`. Every Inbox query filters by recipient as well as `actor.workspaceId`.
 - Usage events (`usage_event`, only with `USAGE_ANALYTICS=on`) are written only through the recorder in
-  `packages/core/src/usage.ts`. It buffers them and writes in the background, so recording never fails or
-  slows a request. `apps/web/src/server/api/base.ts` and `runForRequest` hand it every API call and server
-  function, new ones included. An event never holds content: only names from fixed lists, keys, ids, numbers,
-  codes, and the machine and branch the CLI sent. Every query on the table filters by `actor.workspaceId`,
-  except the prune. The job `usage.prune` (03:30 in `APP_TIME_ZONE`, rows past 180 days) runs with the switch
-  off too. The rule that turns a task's history into status intervals lives once, in
-  `packages/core/src/lifecycle.ts`; the usage summary reads it from there.
+  `packages/core/src/usage.ts` (the dev seed is the one exception). It buffers them and writes in the
+  background, so recording never fails or slows a request. `apps/web/src/server/api/base.ts` and
+  `runForRequest` hand it every API call and server function, new ones included. An event never holds content:
+  only names from fixed lists, keys, ids, numbers, codes, and the machine and branch the CLI sent. Leave out a
+  value that might be content. Every query on the table filters by `actor.workspaceId`, except the prune. The
+  job `usage.prune` (03:30 in `APP_TIME_ZONE`, rows past 180 days) runs with the switch off too. The rule that
+  turns a task's history into status intervals lives once, in `packages/core/src/lifecycle.ts`; the usage
+  summary reads it from there.
 - The CLI reports each command it runs to a server that sends `x-zamu-usage: on` (`usage-reports.ts` and
   `invocation.ts` in `apps/cli/src`). New commands and flags are covered without extra work. A report never
   holds a flag's value or an argument, except a task key: name that argument `<TASK-KEY>`, as the report reads
@@ -186,6 +187,12 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   hand-set sizes such as `text-[13px]`.
 - Use the React Aria state variants (`hover:`, `focus-visible:`, `pressed:`, `selected:`, `disabled:`).
 - Every screen works in light and dark. A `.light` or `.dark` class forces a theme for its subtree.
+- A new part of a screen gets a usage name in `USAGE_UI_EVENTS` (`packages/contracts/src/usage.ts`), unless an API
+  call or a page view already shows its use. New `Tabs` and `SegmentedControl` need a `usage` prop, and `Menu` and
+  `Dialog` take one. A new shortcut or palette command goes in the same list; `ui/usage-lists.test.ts` fails until
+  it does. Everything else calls `track(name, value)` from `~/features/usage/track`, before an action that
+  navigates, or the event lands on the next page. A value is never text a person typed or the name of something
+  they made. Page views need no work. Add the event to the tables in [docs/usage.md](docs/usage.md).
 - The app is keyboard-first. A new shortcut goes in `features/shell/shortcut-list.ts` and
   [docs/keyboard.md](docs/keyboard.md).
 - Render relative and local times only once `useNow()` from `features/tasks/clock.ts` returns a value.
