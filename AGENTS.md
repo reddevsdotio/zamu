@@ -145,6 +145,10 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   except the prune. The job `usage.prune` (03:30 in `APP_TIME_ZONE`, rows past 180 days) runs with the switch
   off too. The rule that turns a task's history into status intervals lives once, in
   `packages/core/src/lifecycle.ts`; the usage summary reads it from there.
+- The CLI reports each command it runs to a server that sends `x-zamu-usage: on` (`usage-reports.ts` and
+  `invocation.ts` in `apps/cli/src`). New commands and flags are covered without extra work. A report never
+  holds a flag's value or an argument, except a task key: name that argument `<TASK-KEY>`, as the report reads
+  the key from there. Reporting never prints, never fails a command and holds it up for at most 300 ms.
 - Backlog.md has one owner at a time. A mirrored project reads its files and refuses writes to what they
   own; a project owned by Zamu (imported, or switched in its settings) can be written back out as a copy with
   `zamu backlog export`. The server never writes to a repository.

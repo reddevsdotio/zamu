@@ -61,7 +61,7 @@ set. The others have defaults:
 | `GIT_ALLOW_PRIVATE_HOSTS` | no       | `false`                 | `true` lets git connections reach hosts on private networks.                                                                          |
 | `GIT_HTTP_HOSTS`          | no       | none                    | Comma-separated git hosts reached over plain HTTP. For test containers only.                                                          |
 | `WORKSPACE_CREATION`      | no       | `everyone`              | Who may create a workspace, `everyone` or `owners`.                                                                                   |
-| `USAGE_ANALYTICS`         | no       | `off`                   | `on` records each API call in the server's own database for 180 days: who, what and how it ended, never what people write.            |
+| `USAGE_ANALYTICS`         | no       | `off`                   | `on` records API calls and `zamu` commands in the server's own database for 180 days, never what people write.                        |
 
 Four of these have a section of their own: [Time zone and cycle ends](#time-zone-and-cycle-ends) for
 `APP_TIME_ZONE`, [APP_ENCRYPTION_KEY](#app_encryption_key), [Workspaces](#workspaces) for
@@ -340,9 +340,9 @@ An invalid name stops both services at start. `docker compose logs web worker` n
 
 ## Usage analytics
 
-`USAGE_ANALYTICS=on` makes the web server record each API call (0.17.0): who called, what they called, how it
-ended and how long it took. It is off by default. The events stay in your Postgres and never hold what people
-write. Owners, admins and their agents read them through the API.
+`USAGE_ANALYTICS=on` makes the web server record each API call and each `zamu` command (0.17.0): who ran it,
+what it was, how it ended and how long it took. It is off by default. The events stay in your Postgres and never
+hold what people write. Owners, admins and their agents read them with `zamu usage` or through the API.
 
 | Value               | What the server does                                                                   |
 | ------------------- | -------------------------------------------------------------------------------------- |
@@ -352,7 +352,9 @@ write. Owners, admins and their agents read them through the API.
 - `docker-compose.yml` passes the variable to all three Zamu containers, but only `web` reads it. On
   Kubernetes, add it to the chart's `extraEnv`.
 - The worker deletes events older than 180 days every night at 03:30 in `APP_TIME_ZONE`. It does so with the
-  switch off too, so events from before you turned it off still go.
+  switch off too, so events from before you turned it off still go. To keep them longer, run the
+  [monthly job](usage.md#keep-events-longer-than-180-days) that stores each month in a bucket.
+- `zamu` reports its commands from version 0.17.0, so upgrade it on the agents' machines.
 - Members see no notice of it, so tell them when you turn it on.
 
 [usage.md](usage.md) lists what an event holds, what is never recorded and how to export the events.

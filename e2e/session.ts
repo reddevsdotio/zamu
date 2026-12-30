@@ -144,14 +144,14 @@ export function collectPageErrors(page: Page, errors: string[], ignore: RegExp[]
 }
 
 /**
- * Adds an agent in Settings > Members with a read-write key for the given projects and returns the key, read
- * from the clipboard after "Copy API key". The context needs clipboard permissions. `prefix` is the key prefix
+ * Adds an agent in Settings > Members with a read-write key for the given projects, or for the whole workspace
+ * with 'all', and returns the key, read from the clipboard after "Copy API key". The context needs clipboard permissions. `prefix` is the key prefix
  * the server hands out and `membersPath` the Members page: the upgrade spec passes what an older release used.
  */
 export async function addAgent(
   page: Page,
   name: string,
-  projectKeys: string[],
+  projectKeys: string[] | 'all',
   {
     prefix = 'zamu_live_',
     membersPath = w('/settings/members'),
@@ -163,9 +163,13 @@ export async function addAgent(
   const dialog = page.getByRole('dialog', { name: 'Add agent' });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel('Name', { exact: true }).fill(name);
-  await dialog.getByRole('radio', { name: /Selected projects/ }).check({ force: true });
-  for (const key of projectKeys) {
-    await dialog.getByRole('checkbox', { name: new RegExp(`\\b${key}\\b`) }).check({ force: true });
+  if (projectKeys === 'all') {
+    await dialog.getByRole('radio', { name: /Whole workspace/ }).check({ force: true });
+  } else {
+    await dialog.getByRole('radio', { name: /Selected projects/ }).check({ force: true });
+    for (const key of projectKeys) {
+      await dialog.getByRole('checkbox', { name: new RegExp(`\\b${key}\\b`) }).check({ force: true });
+    }
   }
   await dialog.getByRole('radio', { name: /Read and write/ }).check({ force: true });
   await dialog.getByRole('button', { name: /Create agent/ }).click();

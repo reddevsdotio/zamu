@@ -140,7 +140,7 @@ updates.
 | [Agents](docs/agents.md)               | Adding agents, scoping keys, running `zamu`, the work record         |
 | [CLI reference](apps/cli/README.md)    | Every `zamu` command and option                                      |
 | [REST API](docs/api.md)                | Authentication, workspaces, errors and the routes                    |
-| [Usage analytics](docs/usage.md)       | Turning it on, what is recorded, the export, time per status         |
+| [Usage analytics](docs/usage.md)       | Turning it on, what is recorded, `zamu usage`, the monthly archive   |
 | [Repositories](docs/repositories.md)   | Linking a repository, webhooks, how pull requests move tasks         |
 | [Backlog.md](docs/backlog-md.md)       | Mirrors and imports, mappings, the switch to Zamu, the export        |
 | [Self-hosting](docs/self-hosting.md)   | Configuration, first run, Kubernetes, ports, backups and upgrades    |

@@ -22,7 +22,7 @@ import {
   type WorkspaceRef,
 } from '@zamu/contracts';
 import type { ApiClient } from './client';
-import { isNetworkFailure } from './client';
+import { isNetworkFailure, networkFailure } from './client';
 import {
   DEFAULT_URL,
   envKey,
@@ -407,6 +407,18 @@ export async function pickLogin(io: CliIo, options: PickOptions): Promise<PickRe
   // ZAMU_URL left several logins and the default is not among them.
   if (options.ambiguous === 'return') return { ambiguous: known };
   throw ambiguousError(known, `There are ${known.length} logins for ${url}.`);
+}
+
+/**
+ * The login a command would use, worked out from the stored files alone: for the report of a command that
+ * ended before it picked one (M11). Null when there is none, or when only the server could tell.
+ */
+export async function loginFromFiles(io: CliIo, flag: string | undefined): Promise<PickedLogin | null> {
+  const makeClient: ClientFactory = async () => {
+    throw networkFailure(new Error('not asked'));
+  };
+  const result = await pickLogin(io, { flag, makeClient }).catch(() => null);
+  return !result || 'ambiguous' in result || result.offline ? null : result;
 }
 
 /** True when a failure means the login may be the wrong one for this clone: 403 or 404. */

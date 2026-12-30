@@ -331,11 +331,14 @@ export function toCliError(error: unknown, url?: string): CliError {
       .filter((issue) => issue.message !== error.message)
       .map((issue) => (issue.path ? `${issue.path}: ${issue.message}` : issue.message));
     if (requestId) hints.push(`Request id: ${requestId}`);
-    // The server's 401 text speaks to HTTP clients; people at a terminal get the CLI's version.
+    // The server's 401 text speaks to HTTP clients; people at a terminal get the CLI's version. The one
+    // of USAGE_OFF says part of what the hint below says.
     const message =
       status === 401
         ? 'The server did not accept the API key. It may be revoked, expired or mistyped.'
-        : undefined;
+        : code === 'USAGE_OFF'
+          ? 'This server does not record usage.'
+          : undefined;
     if (status === 401) hints.unshift('Run zamu login --key <key> with a valid key, or fix ZAMU_KEY.');
     // 0.10: the request named a workspace (x-zamu-workspace) the key or its user can't use.
     if (code === 'WORKSPACE_MISMATCH') {
@@ -355,6 +358,13 @@ export function toCliError(error: unknown, url?: string): CliError {
     if (code === 'NOT_A_REQUEST') hints.unshift(...REQUEST_URL_HINTS);
     if (code === 'WAVE_LOCKED') hints.unshift(...waveLockedHints(waveLock, body.hint));
     if (code === 'GATE_TASKS_OPEN') hints.unshift(...gateTasksOpenHints(openKeys, error.message));
+    // M11: zamu usage events and summary on a server with usage analytics off.
+    if (code === 'USAGE_OFF') {
+      hints.unshift(
+        "To turn it on, set USAGE_ANALYTICS=on in the server's environment and start it again. " +
+          'zamu usage lifecycle works without it.',
+      );
+    }
     if (code === 'NOT_A_MEMBER') {
       hints.unshift('zamu workspaces lists your logins; ask an owner of that workspace for an invitation.');
     }

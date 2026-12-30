@@ -2,7 +2,8 @@
 // Problem bodies decoded into ORPCErrors that carry the contract's codes. Every request has 5 seconds
 // to connect and answer (M6): an agent's command never hangs on a server that is down or restarting,
 // and a write the offline queue accepts (queue.ts) is stored instead. The Backlog.md export (PM-32)
-// gets 2 minutes: it sends a whole project in one answer, which can take longer on a slow link. Creating
+// gets 2 minutes: it sends a whole project in one answer, which can take longer on a slow link. So do
+// the usage reads (M11). Creating
 // tasks from a file (M10) gets 30 seconds for up to 100 tasks. A login's requests name its workspace
 // in the x-zamu-workspace header (0.10), so a key used for another workspace fails loudly with
 // WORKSPACE_MISMATCH instead of reading the wrong data.
@@ -18,12 +19,14 @@ export type ApiClient = ContractRouterClient<Contract>;
 // unset. Declared here as in main.ts: importing the version from main.ts would make an import cycle.
 declare const __ZAMU_CLI_VERSION__: string | undefined;
 
-export const USER_AGENT = `zamu/${typeof __ZAMU_CLI_VERSION__ === 'string' ? __ZAMU_CLI_VERSION__ : '0.0.0-dev'}`;
+export const CLI_VERSION = typeof __ZAMU_CLI_VERSION__ === 'string' ? __ZAMU_CLI_VERSION__ : '0.0.0-dev';
+
+export const USER_AGENT = `zamu/${CLI_VERSION}`;
 
 /** How long one request may take, connecting and reading the answer included. */
 export const REQUEST_TIMEOUT_MS = 5_000;
 
-/** The limit for requests that send a whole project back (PM-32). None of them can be queued. */
+/** The limit for the reads in LONG_REQUEST_PATHS (PM-32). None of them can be queued. */
 export const LONG_REQUEST_TIMEOUT_MS = 120_000;
 
 /**
@@ -32,10 +35,16 @@ export const LONG_REQUEST_TIMEOUT_MS = 120_000;
  */
 export const BATCH_REQUEST_TIMEOUT_MS = 30_000;
 
-/** GET paths that get LONG_REQUEST_TIMEOUT_MS: the Backlog.md export. */
-const LONG_REQUEST_PATHS = [/\/api\/v1\/projects\/[^/]+\/backlog\/export$/];
+/**
+ * GET paths that get LONG_REQUEST_TIMEOUT_MS: the Backlog.md export, and the usage reads (M11). A page of
+ * the usage export holds 1,000 events, and the two reports go through the history of a whole workspace.
+ */
+const LONG_REQUEST_PATHS = [
+  /\/api\/v1\/projects\/[^/]+\/backlog\/export$/,
+  /\/api\/v1\/usage\/(events|lifecycle|summary)$/,
+];
 
-/** The limit for one request: longer for the export and a batch, REQUEST_TIMEOUT_MS for everything else. */
+/** The limit for one request: longer for the exports, the usage reports and a batch, REQUEST_TIMEOUT_MS for everything else. */
 export function requestTimeout(request: Request): number {
   const { pathname } = new URL(request.url);
   if (request.method === 'POST' && pathname.endsWith('/api/v1/tasks/batch')) return BATCH_REQUEST_TIMEOUT_MS;
@@ -43,6 +52,14 @@ export function requestTimeout(request: Request): number {
   return LONG_REQUEST_PATHS.some((path) => path.test(pathname))
     ? LONG_REQUEST_TIMEOUT_MS
     : REQUEST_TIMEOUT_MS;
+}
+
+/** Sees every request of a client: usage-reports.ts counts them and reads the usage header. */
+export interface RequestObserver {
+  sent?: (request: Request) => void;
+  answered: (response: Response) => void;
+  /** No answer came: the connection failed or the time ran out (see isNetworkFailure). */
+  failed?: (error: unknown) => void;
 }
 
 export interface ClientOptions {
@@ -54,6 +71,7 @@ export interface ClientOptions {
   fetch?: FetchLike;
   /** Limit per request in milliseconds, or a function of the request (default requestTimeout). */
   timeoutMs?: number | ((request: Request) => number);
+  observer?: RequestObserver;
 }
 
 /** "5 seconds", "2 minutes", "50 ms". */
@@ -137,17 +155,37 @@ export function withTimeout(
   };
 }
 
+/** Tells `observer` about each request `fetch` makes. The answer and the error pass through unchanged. */
+function observed(
+  fetch: (request: Request, init?: RequestInit) => Promise<Response>,
+  observer: RequestObserver,
+) {
+  return async (request: Request, init?: RequestInit): Promise<Response> => {
+    observer.sent?.(request);
+    try {
+      const response = await fetch(request, init);
+      observer.answered(response);
+      return response;
+    } catch (error) {
+      observer.failed?.(error);
+      throw error;
+    }
+  };
+}
+
 export function createApiClient({
   url,
   key,
   workspace,
   fetch,
   timeoutMs = requestTimeout,
+  observer,
 }: ClientOptions): ApiClient {
   // Without a fetch of its own the link calls the global fetch with its init (redirect: manual), as
   // before; a given fetch (the source headers, a test handler) gets the request alone, as before.
   const send = (request: Request, init?: RequestInit) =>
     fetch ? fetch(request) : globalThis.fetch(request, init);
+  const timed = withTimeout(send, timeoutMs);
   const link = new OpenAPILink(contract, {
     url,
     headers: {
@@ -157,7 +195,7 @@ export function createApiClient({
       ...(workspace ? { [WORKSPACE_HEADER]: workspace } : {}),
     },
     customErrorResponseBodyDecoder: (body) => decodeProblem(body),
-    fetch: withTimeout(send, timeoutMs),
+    fetch: observer ? observed(timed, observer) : timed,
   });
   return createORPCClient<ApiClient>(link);
 }
