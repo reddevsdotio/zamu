@@ -32,12 +32,19 @@ The answer names the user, the workspace the key acts in, the role there and the
   "workspace": { "id": "0197a3ee-8f02-7e11-b6c4-1a2b3c4d5e6f", "name": "Acme", "slug": "acme" },
   "role": "member",
   "auth": { "method": "api_key", "scope": { "projects": "all", "access": "write" } },
-  "notifications": { "mention": true, "assigned": true, "review": true, "agentFinished": true, "dates": true }
+  "notifications": {
+    "mention": true,
+    "assigned": true,
+    "review": true,
+    "agentFinished": true,
+    "dates": true
+  },
+  "usageAnalytics": false
 }
 ```
 
 `notifications` holds the caller's notification switches (0.13.0). Agents have none, so theirs read as all
-on. See [Inbox](#inbox-0130).
+on. See [Inbox](#inbox-0130). `usageAnalytics` says whether the server records [usage](#usage-0170) (0.17.0).
 
 The same key lists the tasks of the project `PAY`:
 
@@ -849,3 +856,73 @@ Access:
 The switches in `PATCH /me` are `mention`, `assigned`, `review`, `agentFinished` and `dates` (check again
 and due). Send only the ones to change, for example `{ "notifications": { "dates": false } }`. A kind that is
 off writes nothing; switching it back on brings nothing back.
+
+## Usage (0.17.0)
+
+These routes read what a server records with `USAGE_ANALYTICS=on`, and take events from clients.
+[usage.md](usage.md) explains the switch, what an event holds and how the life cycle is computed.
+
+| Method and path        | What it does                                                                     |
+| ---------------------- | -------------------------------------------------------------------------------- |
+| `GET /usage/events`    | The workspace's events, oldest first: `{ items, nextCursor }`.                   |
+| `GET /usage/lifecycle` | Per task, how long it stayed in each status and who moved it.                    |
+| `GET /usage/summary`   | One report over a window: procedures, refusals, time per status.                 |
+| `POST /usage/events`   | `{ events }`: 1 to 50 browser events. Returns nothing (`204`). Sessions only.    |
+| `POST /usage/cli`      | `{ reports }`: 1 to 100 command reports. Returns nothing (`204`). API keys only. |
+
+While the switch is on, every answer of `/api/v1` carries the header `x-zamu-usage: on`. Without the header, the
+server records nothing.
+
+The `GET` routes are for owners and admins, signed in or with a key for the whole workspace, and for agents with
+such a key whose responsible person is an owner or admin. Everyone else gets `403 FORBIDDEN`.
+
+### Read usage
+
+| Parameter        | Routes                | Values                                                                                         |
+| ---------------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| `since`, `until` | all three             | ISO times with an offset, such as `2026-12-01T00:00:00Z`. `since` is included, `until` is not. |
+| `kind`           | `events`              | `view`, `ui`, `api` or `cli`; repeat for any of several.                                       |
+| `project`        | `lifecycle`           | A project key.                                                                                 |
+| `milestone`      | `lifecycle`           | A milestone's name, ignoring case, or its id.                                                  |
+| `limit`          | `events`, `lifecycle` | Events: 1 to 1,000, default 100. Life cycle: 1 to 200 tasks, default 50.                       |
+| `cursor`         | `events`, `lifecycle` | The `nextCursor` of the page before, sent with the same filters.                               |
+
+Without `since`, `events` starts at the oldest event the server has, `lifecycle` 90 days before `until` and
+`summary` 30 days before it. `until` is now unless you send it.
+
+`GET /usage/lifecycle` returns `{ since, until, items, nextCursor }`, with the tasks in the order they
+entered Zamu. An item is:
+
+```text
+{ key, project, milestone, status, outcome, assigneeKind, imported,
+  intervals: [{ status, from, to, by, usage }],
+  msByStatus, reviewWaitMs, sentBack, stuck }
+```
+
+- `outcome` is `open`, `done` or `canceled`. `assigneeKind` is `person`, `agent` or null.
+- `to` is null for the status the task is in now. `by` is `person`, `agent`, `git`, `backlog` or `system`.
+- `usage` is `{ apiCalls, refusals, machines, branches }`. Only In progress intervals have it, and only while
+  the switch is on.
+
+`GET /usage/summary` returns `{ since, until, screens, interface, procedures, cli, repeatedReads, projects }`.
+[The summary](usage.md#the-summary) says what each part counts.
+
+### Send events
+
+`POST /usage/events` takes two kinds of event:
+- `{ kind: "view", name, at, visibleMs, durationMs?, project?, task? }`, where `name` is a route pattern of the
+  web app.
+- `{ kind: "ui", name, value?, at, route?, project?, task? }`, where `name` and `value` come from a fixed list.
+
+`POST /usage/cli` takes reports with `command`, `flags` (names without values), `unknown`, `task`, `exitCode`,
+`code`, `durationMs`, `attempts`, `queued`, `timedOut`, `at`, `version`, `machine` and `branch`.
+- `at` is the client's own time. When it lies in the future or more than 7 days back, the server stores its own
+  time instead.
+- The server drops a view of a page it doesn't have, without an error.
+- With the switch off, both routes check the request, store nothing and answer `204`.
+
+| Code          | Status | When                                                                                          |
+| ------------- | ------ | --------------------------------------------------------------------------------------------- |
+| `USAGE_OFF`   | 409    | `GET /usage/events` or `GET /usage/summary` on a server that doesn't record usage.            |
+| `FORBIDDEN`   | 403    | The caller may not read usage, or sends events with the wrong kind of sign-in.                |
+| `BAD_REQUEST` | 400    | A name, a value or a word outside the fixed lists and patterns. The whole request is refused. |

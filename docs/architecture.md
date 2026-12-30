@@ -77,7 +77,7 @@ and the `zamu.v1.*` shapes of the CLI's `--json` output. Everything else imports
 
 `packages/core` holds the services: workspaces, projects, tasks and their work record, comments and notes,
 milestones and their waves and gates, cycles, labels, Home, members, keys, git connections, Backlog.md,
-repository links and pull requests, the archive, and notifications.
+repository links and pull requests, the archive, notifications, and usage events with their reports.
 - Each service takes a context (database, clock, time zone, git settings, job queue), the actor and a parsed
   input.
 - `authz.ts` decides who may do what, and every service calls it first.
@@ -87,6 +87,8 @@ repository links and pull requests, the archive, and notifications.
 - `drift.ts` decides whether a task's status is out of date (see [Status drift](#status-drift)).
 - `notifications.ts` writes every notification, reads the Inbox and stores the switches (see
   [Notifications](#notifications)).
+- `usage.ts` records and exports usage events (see [Usage events](#usage-events)), and `lifecycle.ts` computes
+  how long tasks stay in each status (see [The task life cycle](#the-task-life-cycle)).
 
 `packages/db` holds the Drizzle schema, the SQL migrations that drizzle-kit generates, and a test helper.
 The helper creates a throwaway database and applies every migration to it.
@@ -196,6 +198,22 @@ The schema is in `packages/db/src/schema/notifications.ts`.
 Grouping has no column. "review-bot mentioned you 3 times" is a read-time rule in `listInbox`: rows for the
 same recipient, task, actor and kind within 30 minutes of the group's first share a `groupId`.
 
+### Where usage events live
+
+The schema is in `packages/db/src/schema/usage.ts`: one table, `usage_event`, with one row per event.
+
+| Data                              | Where                                                                           |
+| --------------------------------- | ------------------------------------------------------------------------------- |
+| What happened                     | `kind` (`view`, `ui`, `api` or `cli`) and `name`: for `api`, the procedure      |
+| Who did it                        | `actor_id` and `on_behalf_of_id`, set to null when the account goes             |
+| How it ended                      | `status`, `code` and `duration_ms`                                              |
+| Where it came from                | `client`, `client_version`, `route`, `machine` and `branch`                     |
+| The project and the task it names | `project_key` and `task_key`, as text from the request; no foreign keys         |
+| The rest                          | `props`, with fixed keys per kind (`usagePropsSchemas` in `packages/contracts`) |
+
+The keys are text so that recording needs no lookup, and a deleted task keeps its events. The time a task spent
+in a status is not stored: it is computed from `activity`.
+
 ## How data moves
 
 ### Workspaces
@@ -298,6 +316,7 @@ Core declares the jobs in `packages/core/src/jobs.ts`, and their handlers in `jo
 | `tasks.archive-due`   | daily, 02:30 in `APP_TIME_ZONE` | archives closed tasks past their project's days               |
 | `notifications.dates` | daily, 07:00 in `APP_TIME_ZONE` | writes the day's check-again and due notifications            |
 | `notifications.prune` | daily, 03:00 in `APP_TIME_ZONE` | deletes notifications older than 90 days                      |
+| `usage.prune`         | daily, 03:30 in `APP_TIME_ZONE` | deletes usage events older than 180 days                      |
 
 A refresh starts from setup, a push webhook, the hourly poll, Refresh now in the web app, or
 `zamu backlog refresh`.
@@ -463,6 +482,50 @@ flood every Inbox.
 `listInbox` and `inboxCount` filter by recipient and workspace, and by the projects of a scoped key. The mark
 functions filter the same way, so ids of someone else's notifications change nothing.
 
+### Usage events
+
+A server started with `USAGE_ANALYTICS=on` records every API call whose caller is known. `config.ts` reads the
+switch once, and `context.ts` puts a **recorder** in the core context. `createUsageRecorder` in
+`packages/core/src/usage.ts` builds it, and it is the only way into the table. With the switch off the recorder
+drops everything.
+
+An API call becomes an event in `apps/web/src/server/api/base.ts`, which runs three middlewares around each
+procedure:
+1. `recorded` is the outermost. It notes the start time, and when the call ends it reads the status, the
+   problem code and the caller the inner ones found. It then passes the call to `recordCall` in
+   `server/usage.ts`.
+2. `problems` maps errors to problem bodies, so `recorded` sees their final status and code.
+3. `authenticated` finds the actor and leaves it where `recorded` can read it. A key sent with another
+   workspace's slug is refused, but its own actor is known, so that refusal is recorded too.
+
+The browser, the CLI and the server's own calls during rendering all pass through these. Server functions
+don't: `runForRequest` in `features/settings/adapter.ts` passes them to the same `recordCall`, under the name
+each caller gives `runInWorkspace`. The two routes that take events are not recorded.
+
+`recordCall` keeps the parts of a request that can't be content: the project and task keys from the input,
+the version in the user agent, the machine and branch headers, and `x-zamu-route` when it is a route pattern
+of the generated route tree (`usage-routes.ts`). The recorder checks each value again. One that doesn't fit
+is stored as null, and an event whose name or `props` don't fit is dropped.
+
+The recorder writes its buffer in one insert every 2 seconds or every 100 events, one insert at a time, so it
+holds at most one database connection. A failed insert is logged and its events are lost. Past 10,000 waiting
+events it drops new ones. When the server shuts down, the Nitro plugin `config-check.ts` writes what is left.
+
+Reads go through `assertUsageReader` in `authz.ts` and filter by `actor.workspaceId`. The `usage.prune` job is
+the one query that covers every workspace. The worker runs it with the switch on or off.
+
+### The task life cycle
+
+`packages/core/src/lifecycle.ts` turns a task's `activity` rows into status intervals when a report asks for
+them. `intervalsSql` holds that rule once, in SQL, and `reviewedIntervalsSql` adds the review waits and the
+moves back. Two reports use them:
+- `taskLifecycle` serves `GET /usage/lifecycle`. It pages by task and returns the whole life of each. While
+  usage is recorded, it also counts the API calls of each In progress interval.
+- `usageSummary` in `usage-summary.ts` adds the time per status of each project to the counts from `usage_event`.
+
+Both run in one read-only transaction, so their queries see the same snapshot. [usage.md](usage.md) has the rules
+in words.
+
 ### Zamu for desktop
 
 The app has three kinds of page, each in its own Electron session:
@@ -602,6 +665,13 @@ The Inbox can't show a change that rolled back, and a change can't commit withou
 cost is a few inserts inside each write, done in one statement. Only the dated notifications come from a job,
 since nothing changes when a day arrives.
 
+### Usage events stay in Postgres and hold no content
+
+Usage analytics is off by default and has no external service: the events go into the database the server
+already has. An event stores route patterns, procedure names, keys and codes, so an export can't leak a
+task's text. The events are written after the call, outside its transaction. An event can be lost, and in
+exchange a slow or failing insert never touches the request.
+
 ### The wave lock binds agents only
 
 Like the finishing rule, the server refuses an agent that starts a task in a locked wave, and lets a person
@@ -632,6 +702,7 @@ compose starts web and worker only after it exits cleanly, so both start on the 
 
 - [API](api.md) for routes, authentication and error bodies.
 - [Agents](agents.md) for API keys and running `zamu` in an agent's environment.
+- [Usage analytics](usage.md) for what an event holds, who reads it and the life cycle rules.
 - [Backlog.md](backlog-md.md) for connections, mirrors, imports, webhooks, the switch and the export.
 - [Repositories](repositories.md) for repository links, pull requests and their webhooks.
 - [Zamu for desktop](desktop.md) for what the app does, and

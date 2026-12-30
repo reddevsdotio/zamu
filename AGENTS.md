@@ -137,6 +137,14 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   about their own change, agents get only `mention` and `assigned`, and Backlog.md refreshes write none.
   The jobs `notifications.dates` (07:00) and `notifications.prune` (03:00, rows past 90 days) run in
   `APP_TIME_ZONE`. Every Inbox query filters by recipient as well as `actor.workspaceId`.
+- Usage events (`usage_event`, only with `USAGE_ANALYTICS=on`) are written only through the recorder in
+  `packages/core/src/usage.ts`. It buffers them and writes in the background, so recording never fails or
+  slows a request. `apps/web/src/server/api/base.ts` and `runForRequest` hand it every API call and server
+  function, new ones included. An event never holds content: only names from fixed lists, keys, ids, numbers,
+  codes, and the machine and branch the CLI sent. Every query on the table filters by `actor.workspaceId`,
+  except the prune. The job `usage.prune` (03:30 in `APP_TIME_ZONE`, rows past 180 days) runs with the switch
+  off too. The rule that turns a task's history into status intervals lives once, in
+  `packages/core/src/lifecycle.ts`; the usage summary reads it from there.
 - Backlog.md has one owner at a time. A mirrored project reads its files and refuses writes to what they
   own; a project owned by Zamu (imported, or switched in its settings) can be written back out as a copy with
   `zamu backlog export`. The server never writes to a repository.
@@ -163,7 +171,8 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   header, and its query helpers, whose keys start with `['w', slug]`. Query builders take that set as an
   argument (`taskQuery(api, key)`); features import only types from `~/lib/orpc`.
 - Server functions take `{ workspace, input }`: validate with `inWorkspace(Schema)` and resolve the actor
-  with `runInWorkspace(data.workspace, …)` from `~/lib/server-fn`.
+  with `runInWorkspace('<name>', data, …)` from `~/lib/server-fn`. The name is the function's own without `Fn`;
+  usage events record the call as `fn.<name>`.
 - Test screens with `testWorkspace(fakeClient)` and `renderInWorkspace()` from `~/lib/testing` instead of
   mocking `~/lib/orpc`: they render under the Acme workspace with keys under `['w', 'acme']`.
 - Build screens from the kit in `apps/web/src/ui` and import it from `~/ui`. Run `pnpm dev` and open
