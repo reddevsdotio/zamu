@@ -236,17 +236,18 @@ export function useTaskSelection(
     [applyFocus, selectRange, toggle],
   );
 
+  const hasRows = () => keysRef.current.length > 0;
   useHotkeys(
     {
-      j: () => moveFocus(1),
-      k: () => moveFocus(-1),
-      ArrowDown: arrowKeys ? () => moveFocus(1) : null,
-      ArrowUp: arrowKeys ? () => moveFocus(-1) : null,
-      'Shift+ArrowDown': () => extend(1),
-      'Shift+ArrowUp': () => extend(-1),
-      x: () => toggle(),
+      j: { acts: hasRows, handler: () => moveFocus(1) },
+      k: { acts: hasRows, handler: () => moveFocus(-1) },
+      ArrowDown: arrowKeys ? { acts: hasRows, handler: () => moveFocus(1) } : null,
+      ArrowUp: arrowKeys ? { acts: hasRows, handler: () => moveFocus(-1) } : null,
+      'Shift+ArrowDown': { acts: hasRows, handler: () => extend(1) },
+      'Shift+ArrowUp': { acts: hasRows, handler: () => extend(-1) },
+      x: { acts: () => focusRef.current != null, handler: () => toggle() },
       // In a text field ⌘A selects its text.
-      'Mod+a': { handler: () => selectAll(), allowInInputs: false },
+      'Mod+a': { acts: hasRows, handler: () => selectAll(), allowInInputs: false },
       Escape: {
         handler: (event) => {
           if (escapeKey()) event.preventDefault();

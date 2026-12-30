@@ -26,6 +26,7 @@ import { closePeek, usePeek } from '~/features/peek/store';
 import { readTaskNavigation } from '~/features/views';
 import { renderInWorkspace, testWorkspace } from '~/lib/testing';
 import { UIProvider } from '~/ui';
+import { recordUsage } from '~/ui/usage.testing';
 import { HomeScreen, resetHomeShownAllForTests } from './HomeScreen';
 import { resetOpenGroupsForTests } from './open-groups';
 import { parseHomeSearch } from './search';
@@ -876,5 +877,51 @@ describe('Home', () => {
     await user.type(screen.getByRole('searchbox', { name: 'Search Home' }), 'offline');
     expect(screen.queryByText('Idempotency keys for payouts')).toBeNull();
     expect(row('WEB-193')).toBeInTheDocument();
+  });
+});
+
+describe('Home, usage events', () => {
+  it('records tabs, groups and the keys, opening a row from the keyboard once', async () => {
+    api.current = createFake({ reviews: 7 });
+    const user = userEvent.setup();
+    renderHome();
+    await screen.findByText('Idempotency keys for payouts');
+    const events = recordUsage();
+    await user.click(screen.getByRole('button', { name: 'Show 3 more' }));
+    await user.click(header(/^Mentions/));
+    await user.click(screen.getByRole('tab', { name: /Everyone/ }));
+    await screen.findByRole('heading', { level: 2, name: /^Needs review/ });
+    await user.click(screen.getByRole('tab', { name: /Mine/ }));
+    await screen.findByRole('heading', { level: 2, name: /^Needs your review/ });
+    await user.keyboard('j');
+    await waitFor(() => expect(row('PAY-120')).toHaveFocus());
+    await user.keyboard('{Enter}');
+    await screen.findByText('task page PAY-120');
+    expect(events).toEqual([
+      ['home.group.more', 'review'],
+      ['home.group.toggle', 'mentions'],
+      ['home.tab', 'everyone'],
+      ['home.tab', 'mine'],
+      ['shortcut', 'J'],
+      ['shortcut', '↵'],
+      ['task.open', 'page'],
+    ]);
+  });
+
+  it("records the search and the filter's field, never the text or the value", async () => {
+    const user = userEvent.setup();
+    renderHome('/w/acme?project=PAY');
+    await screen.findByText('Idempotency keys for payouts');
+    const events = recordUsage();
+    await user.type(screen.getByRole('searchbox', { name: 'Search Home' }), 'payouts');
+    await user.click(
+      within(screen.getByRole('toolbar', { name: 'Filters' })).getByRole('button', {
+        name: 'Remove the project filter',
+      }),
+    );
+    expect(events).toEqual([
+      ['tasks.search', null],
+      ['tasks.filter.clear', 'project'],
+    ]);
   });
 });

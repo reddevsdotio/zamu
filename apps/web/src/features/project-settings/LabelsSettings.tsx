@@ -467,6 +467,7 @@ function RowActions({
             <MoreGlyph />
           </Button>
           <Menu
+            usage="labels.menu"
             placement="bottom end"
             disabledKeys={locked ? ['rename', 'delete'] : []}
             onAction={(key) => {

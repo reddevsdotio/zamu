@@ -202,14 +202,14 @@ same recipient, task, actor and kind within 30 minutes of the group's first shar
 
 The schema is in `packages/db/src/schema/usage.ts`: one table, `usage_event`, with one row per event.
 
-| Data                              | Where                                                                           |
-| --------------------------------- | ------------------------------------------------------------------------------- |
-| What happened                     | `kind` (`view`, `ui`, `api` or `cli`) and `name`: the procedure or the command  |
-| Who did it                        | `actor_id` and `on_behalf_of_id`, set to null when the account goes             |
-| How it ended                      | `status`, `code` and `duration_ms`                                              |
-| Where it came from                | `client`, `client_version`, `route`, `machine` and `branch`                     |
-| The project and the task it names | `project_key` and `task_key`, as text from the request; no foreign keys         |
-| The rest                          | `props`, with fixed keys per kind (`usagePropsSchemas` in `packages/contracts`) |
+| Data                              | Where                                                                                              |
+| --------------------------------- | -------------------------------------------------------------------------------------------------- |
+| What happened                     | `kind` (`view`, `ui`, `api` or `cli`) and `name`: the page, its part, the procedure or the command |
+| Who did it                        | `actor_id` and `on_behalf_of_id`, set to null when the account goes                                |
+| How it ended                      | `status`, `code` and `duration_ms`                                                                 |
+| Where it came from                | `client`, `client_version`, `route`, `machine` and `branch`                                        |
+| The project and the task it names | `project_key` and `task_key`, as text from the request; no foreign keys                            |
+| The rest                          | `props`, with fixed keys per kind (`usagePropsSchemas` in `packages/contracts`)                    |
 
 The keys are text so that recording needs no lookup, and a deleted task keeps its events. The time a task spent
 in a status is not stored: it is computed from `activity`.
@@ -511,6 +511,25 @@ The recorder writes its buffer in one insert every 2 seconds or every 100 events
 holds at most one database connection. A failed insert is logged and its events are lost. Past 10,000 waiting
 events it drops new ones. When the server shuts down, the Nitro plugin `config-check.ts` writes what is left.
 
+Page views and interface events come from the browser. `apps/web/src/features/usage` collects them:
+- `<UsageCapture>` sits in the layout route of `/w/$workspace` and starts the tracker (`tracker.ts`) in an effect,
+  only when `GET /me` says that the server records usage. Until then there is no listener, no timer and no
+  request, and `track()` does nothing.
+- The tracker follows the router. Each new pathname closes one visit and opens the next. `page.ts` turns the
+  pathname into the full path of the deepest matched route, the form `usage-routes.ts` checks on the server. The
+  load time ends when the router is done, no query on screen still waits for its first answer, and two frames
+  have painted.
+- `track('tasks.view', 'board')` in `track.ts` records a part of a page. A name or a value that is not in the list
+  is a type error. The file has no React in it, so the kit, the palette's registry and `lib/orpc.ts` can import it.
+- In the kit, `Tabs`, `SegmentedControl`, `Menu` and `Dialog` take a `usage` prop with the event's name and record
+  themselves. `useHotkeys` records every shortcut that fires, and the palette's registry every command that runs.
+- `lib/orpc.ts` adds `x-zamu-route` and `x-zamu-client` to each API call while a tracker runs.
+
+The names and values are a closed list, `USAGE_UI_EVENTS` in `packages/contracts/src/usage.ts`, and the server
+refuses the rest. `apps/web/src/ui/usage-lists.test.ts` keeps it complete. It reads the source and fails on a
+shortcut or a palette command the list doesn't have, on a `Tabs` or `SegmentedControl` in `features/` without a
+`usage` name, and on an event that nothing sends.
+
 A `zamu` command that fails before it reaches the server is known only to the CLI, so the CLI reports each
 command itself. `apps/cli/src/invocation.ts` notes the command and the flag names while Commander parses them.
 `usage-reports.ts` stores one report per command in `$XDG_STATE_HOME/zamu/usage.json`, under a lock file, for a
@@ -674,9 +693,9 @@ since nothing changes when a day arrives.
 ### Usage events stay in Postgres and hold no content
 
 Usage analytics is off by default and has no external service: the events go into the database the server
-already has. An event stores route patterns, procedure names, keys and codes, so an export can't leak a
-task's text. The events are written after the call, outside its transaction. An event can be lost, and in
-exchange a slow or failing insert never touches the request.
+already has. An event stores route patterns, names from fixed lists, procedure names, keys and codes, so an
+export can't leak a task's text. The events are written after the call, outside its transaction. An event can
+be lost, and in exchange a slow or failing insert never touches the request.
 
 ### The wave lock binds agents only
 

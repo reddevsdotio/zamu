@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { openPalette } from '~/features/palette/registry';
-import { isEditableTarget, useHotkeys } from '~/ui';
+import { isEditableTarget, reportShortcut, useHotkeys } from '~/ui';
 import { useFocusPageSearch } from './page-search';
 import { type QuickCreateOptions, useQuickCreate } from './quick-create';
 import { useOptionalShortcuts } from './shortcuts';
@@ -66,6 +66,7 @@ export function useGoToHotkeys(targets: Readonly<Record<string, (() => void) | u
         if (!go) return;
         event.preventDefault();
         event.stopPropagation();
+        reportShortcut(`g ${key}`, event);
         go();
         return;
       }

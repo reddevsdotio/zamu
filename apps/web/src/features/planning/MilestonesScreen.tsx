@@ -156,14 +156,16 @@ export function MilestonesScreen({ projectKey }: MilestonesScreenProps) {
       down: () => move(1),
       up: () => move(-1),
       Enter: {
-        preventDefault: false,
-        handler: (event) => {
-          if (!focused || isControl(event.target)) return;
-          event.preventDefault();
-          openMilestone(focused);
+        enabled: focused != null,
+        when: (event) => !isControl(event.target),
+        handler: () => {
+          if (focused) openMilestone(focused);
         },
       },
-      Escape: { preventDefault: false, handler: () => setFocused(null) },
+      Escape: {
+        enabled: focused != null,
+        handler: () => setFocused(null),
+      },
     },
     { enabled: Boolean(rowIds.length) },
   );

@@ -88,14 +88,17 @@ Set the project name, the ports and the image tag when another checkout runs the
   warning and starts it anyway. Pass waits for the wave's tasks and the agent passes W1; a gate failed from
   the web app shows the stop line; Alt+↓ and Alt+↑ move a task between waves. It also covers the milestone
   list's status line and the page in the dark theme.
-- `usage.spec.ts`: usage analytics over the API and from `zamu`. A call with an API key, from a script and from `zamu`, reaches
-  `GET /usage/events` with its procedure, status and duration; a refused one carries `OPEN_ITEMS`, there and in
-  the summary; no event holds a title or a search text; a member's key and a key for one project get 403; and
-  `GET /usage/lifecycle` has the intervals of a task moved to In progress and In review. Then the CLI: a command
-  that works, a refused update and an unknown command leave reports, the next command sends them, and the export
-  has the three with their exit codes and without a flag's value; `zamu usage events`, `lifecycle` and `summary`
-  print for an agent of the owner and exit 4 for a member's key. The server writes events every 2 seconds, so
-  the spec polls the export. The browser is used only to create the people and their keys.
+- `usage.spec.ts`: usage analytics from the API, `zamu` and the browser. A call with an API key, from a script
+  and from `zamu`, reaches `GET /usage/events` with its procedure, status and duration; a refused one carries
+  `OPEN_ITEMS`, there and in the summary; no event holds a title or a search text; a member's key and a key
+  for one project get 403; and `GET /usage/lifecycle` has the intervals of a task moved to In progress and In
+  review. Then the CLI: a command that works, a refused update and an unknown command leave reports, the next
+  command sends them, and the export has the three with their exit codes and without a flag's value; `zamu
+  usage events`, `lifecycle` and `summary` print for an agent of the owner and exit 4 for a member's key.
+  Last, a browser session: Home, the project, a task in the peek and as a page, a tab, the List / Board
+  switch, a search and G then H reach the export with their route patterns, the browser's API calls name their
+  page, and no event holds a title, the search text or an address. Settings shows the line about recording.
+  The server writes events every 2 seconds, so the spec polls the export.
 - `workspaces.spec.ts`: a second workspace with the same project key, created from the switcher; switching
   with the switcher and the palette, two tabs on two workspaces, an invitation that opens its workspace,
   leaving, the no-workspace page, changing the address with old links still working, deleting, the CLI

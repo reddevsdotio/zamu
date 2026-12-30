@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { labelsQuery } from '~/features/labels/queries';
 import { projectsQuery } from '~/features/tasks/queries';
+import { track } from '~/features/usage/track';
 import {
   buildFilterFields,
   chipText,
@@ -174,7 +175,10 @@ export function HomeFilterChips({ fields, filter, onChange }: HomeFilterChipsPro
             </FieldFilterPopover>
             <AriaButton
               aria-label={`Remove the ${config.label.toLowerCase()} filter`}
-              onPress={() => onChange(without(filter, field))}
+              onPress={() => {
+                track('tasks.filter.clear', field);
+                onChange(without(filter, field));
+              }}
               className="inline-flex h-full cursor-pointer items-center border-l border-line pr-2.25 pl-1.5 text-fg-3 outline-none hover:bg-line-soft hover:text-fg focus-visible:shadow-[var(--focus-ring)]"
             >
               <CloseGlyph />
@@ -193,7 +197,10 @@ export function HomeFilterChips({ fields, filter, onChange }: HomeFilterChipsPro
         variant="ghost"
         size="sm"
         className={cn('text-sm text-accent-text')}
-        onPress={() => onChange({})}
+        onPress={() => {
+          track('tasks.filter.clear', 'all');
+          onChange({});
+        }}
       >
         Clear
       </Button>

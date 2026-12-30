@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { type Command, useRegisterCommands } from '~/features/palette/registry';
+import { track } from '~/features/usage/track';
 import { useHotkeys } from '~/ui';
 import type { ViewLayout } from './display-options';
 import type { FilterFieldConfig } from './filter-fields';
@@ -50,18 +51,26 @@ export function useViewCommands({
   hotkeys = true,
 }: UseViewCommandsOptions) {
   const filtered = filter ? hasTaskFilter(filter) : false;
+  // V and the palette's command; the switches on the page record themselves.
+  const toggleLayout = useMemo(() => {
+    if (!layout || !onLayoutChange) return null;
+    const other: ViewLayout = layout === 'list' ? 'board' : 'list';
+    return () => {
+      track('tasks.view', other);
+      onLayoutChange(other);
+    };
+  }, [layout, onLayoutChange]);
   const commands = useMemo<Command[]>(() => {
     const list: Command[] = [];
-    if (layout && onLayoutChange) {
-      const other: ViewLayout = layout === 'list' ? 'board' : 'list';
+    if (toggleLayout) {
       list.push({
         id: 'view.toggle-layout',
-        title: other === 'board' ? 'Switch to board' : 'Switch to list',
+        title: layout === 'list' ? 'Switch to board' : 'Switch to list',
         section: 'view',
         keywords: ['layout', 'view', 'list', 'board'],
         shortcut: 'v',
         run: () => {
-          onLayoutChange(other);
+          toggleLayout();
           return undefined;
         },
       });
@@ -99,6 +108,7 @@ export function useViewCommands({
         section: 'view',
         keywords: ['archive', 'archived', 'filter'],
         run: () => {
+          track('tasks.filter.clear', 'archived');
           onFilterChange(rest);
           return undefined;
         },
@@ -111,17 +121,15 @@ export function useViewCommands({
         section: 'view',
         keywords: ['filter', 'reset'],
         run: () => {
+          track('tasks.filter.clear', 'all');
           onFilterChange(clearedFilter(filter));
           return undefined;
         },
       });
     }
     return list;
-  }, [layout, onLayoutChange, fields, filtered, filter, onFilterChange]);
+  }, [layout, toggleLayout, fields, filtered, filter, onFilterChange]);
 
   useRegisterCommands(commands);
-  useHotkeys(
-    { v: layout && onLayoutChange ? () => onLayoutChange(layout === 'list' ? 'board' : 'list') : null },
-    { enabled: hotkeys },
-  );
+  useHotkeys({ v: toggleLayout }, { enabled: hotkeys });
 }

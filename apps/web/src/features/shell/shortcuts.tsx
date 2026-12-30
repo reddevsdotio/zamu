@@ -57,7 +57,7 @@ export function ShortcutsDialog({ isOpen, onClose }: { isOpen: boolean; onClose:
       top={40}
       className="max-h-[calc(100dvh-80px)]"
     >
-      <Dialog aria-label="Keyboard shortcuts">
+      <Dialog aria-label="Keyboard shortcuts" usage="shortcuts.open">
         <DialogHeader title="Keyboard shortcuts" className="pb-1" />
         <div className="min-h-0 overflow-auto px-4 pt-2 pb-4">
           <p className="m-0 mb-3 text-sm text-fg-3">On Windows and Linux, ⌘ is Ctrl.</p>

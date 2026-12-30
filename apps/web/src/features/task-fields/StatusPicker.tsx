@@ -5,6 +5,7 @@ import {
   TASK_STATUSES,
   type TaskStatus,
 } from '@zamu/contracts';
+import { track } from '~/features/usage/track';
 import { PickerMenu, type PickerMenuItem, PriorityGlyph, StatusGlyph } from '~/ui';
 import { useFieldChange } from './apply';
 import { commonValue, FieldPopover, type PickerAnchorProps, READ_ONLY_HINTS, ReadOnlyLine } from './shared';
@@ -99,9 +100,11 @@ export interface FieldPickerProps extends PickerAnchorProps {
   targets: FieldTarget | readonly FieldTarget[];
   /** Called after the change was sent (the screen may move focus). */
   onChanged?: () => void;
+  /** Status only: a key opened it (S), for the usage event that says how a status was picked. */
+  openedByKey?: boolean;
 }
 
-export function StatusPicker({ targets, onChanged, ...anchor }: FieldPickerProps) {
+export function StatusPicker({ targets, onChanged, openedByKey = false, ...anchor }: FieldPickerProps) {
   const list = toTargets(targets);
   const { apply } = useFieldChange();
   const reason = fieldRefusal(list, 'status');
@@ -114,6 +117,9 @@ export function StatusPicker({ targets, onChanged, ...anchor }: FieldPickerProps
           readOnlyText={reason ?? undefined}
           onClose={close}
           onChange={(status) => {
+            if (list.some((task) => task.status !== status)) {
+              track('task.status.way', openedByKey ? 'shortcut' : 'menu');
+            }
             void apply(list, { status });
             onChanged?.();
           }}

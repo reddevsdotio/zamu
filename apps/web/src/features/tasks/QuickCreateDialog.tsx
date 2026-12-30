@@ -272,7 +272,7 @@ function QuickCreateForm({ onClose }: { onClose: () => void }) {
   const showCycle = planning.usesCycles && (showMore || chosenCycle != null || !planning.usesMilestones);
 
   return (
-    <Dialog aria-label="New task">
+    <Dialog aria-label="New task" usage="quickcreate.open">
       <div className="flex shrink-0 items-center gap-2 px-4 pt-3.5 text-sm font-medium text-fg-2">
         <MenuTrigger>
           <AriaButton
@@ -289,7 +289,12 @@ function QuickCreateForm({ onClose }: { onClose: () => void }) {
               <span className="text-fg-3">Choose a project</span>
             )}
           </AriaButton>
-          <Menu aria-label="Project" placement="bottom start" onAction={(key) => switchProject(String(key))}>
+          <Menu
+            aria-label="Project"
+            usage="quickcreate.project-menu"
+            placement="bottom start"
+            onAction={(key) => switchProject(String(key))}
+          >
             {nativeProjects.map((item) => (
               <MenuItem
                 key={item.key}

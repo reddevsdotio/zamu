@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { track } from '~/features/usage/track';
 
 /**
  * The peek (M5): a temporary overlay with a task's essentials, opened with Space on a selected row or
@@ -50,6 +51,7 @@ function subscribe(listener: () => void) {
 }
 
 export function openPeek(request: PeekRequest) {
+  track('task.open', 'peek');
   current = request;
   emit();
 }

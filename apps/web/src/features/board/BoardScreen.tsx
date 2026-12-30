@@ -45,6 +45,7 @@ import { formatAge } from '~/features/tasks/format';
 import { rememberListSearch, rememberProjectView } from '~/features/tasks/list-memory';
 import { membersQuery, meQuery } from '~/features/tasks/queries';
 import { BOARD_FOLDED, type TaskListSearch, type TaskView } from '~/features/tasks/search';
+import { track } from '~/features/usage/track';
 import {
   BOARD_STATUS_ORDER,
   clearedFilter,
@@ -77,6 +78,7 @@ import {
   EmptyState,
   isEditableTarget,
   localToday,
+  reportShortcut,
   SearchField,
   STATUS_LABELS,
   useHotkeys,
@@ -202,6 +204,7 @@ export function BoardScreen({ projectKey, search }: BoardScreenProps) {
   );
   const searchRef = usePageSearchRef();
   const clearFilters = () => {
+    track('tasks.filter.clear', 'all');
     resetQuery();
     setFilter({ ...clearedFilter(filter), q: undefined });
   };
@@ -563,6 +566,7 @@ export function BoardScreen({ projectKey, search }: BoardScreenProps) {
         refuse(statusRefusalText(card.key, STATUS_LABELS[card.status]));
         return;
       }
+      if (to !== card.status) track('task.status.way', via === 'drag' ? 'drag' : 'shortcut');
       const target = column.cards.filter((other) => other.key !== card.key);
       const placement: Placement = manual
         ? (hint ?? 'top')
@@ -782,9 +786,14 @@ export function BoardScreen({ projectKey, search }: BoardScreenProps) {
     const onCard = (event.target as HTMLElement).closest('[data-card-key]') != null;
     const onButton = (event.target as HTMLElement).closest('button') != null;
     if (!onCard || onButton) return;
+    const combo = `${event.shiftKey ? 'Shift+' : ''}${event.key === ' ' ? 'Space' : event.key}`;
+    // Enter opens the task: it is reported first, while the board is still the page.
+    const opens = combo === 'Enter' && selectionRef.current.focusedKey != null;
+    if (opens) reportShortcut(combo, event);
     if (handleKeyRef.current(event.key.toLowerCase(), event.shiftKey)) {
       event.preventDefault();
       event.stopPropagation();
+      if (!opens) reportShortcut(combo, event);
     }
   };
   const onBoardFocus = (event: FocusEvent<HTMLDivElement>) => {
@@ -807,14 +816,24 @@ export function BoardScreen({ projectKey, search }: BoardScreenProps) {
   );
 
   /** Keys from the page (focus not on a card): only when nothing else has focus. */
-  const fromPage =
-    (key: string, shift = false, needsBody = false) =>
-    (event: globalThis.KeyboardEvent) => {
+  const fromPage = (key: string, shift = false, needsBody = false) => {
+    const isOurs = (event: globalThis.KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const onBody = target === document.body || target === document.documentElement;
-      if (needsBody && !onBody && !target?.closest('[data-card-key]')) return;
-      handleKeyRef.current(key, shift);
+      return !needsBody || onBody || target?.closest('[data-card-key]') != null;
     };
+    // J, K, the arrows and ⇧↑ ⇧↓ start at a first card; the others need a focused one.
+    const starts = (
+      shift ? ['arrowup', 'arrowdown'] : [...'jk', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']
+    ).includes(key);
+    return {
+      acts: (event: globalThis.KeyboardEvent) =>
+        isOurs(event) && (starts ? cardsRef.current.size > 0 : selectionRef.current.focusedKey != null),
+      handler: (event: globalThis.KeyboardEvent) => {
+        if (isOurs(event)) handleKeyRef.current(key, shift);
+      },
+    };
+  };
   useHotkeys(
     {
       j: fromPage('j'),
@@ -830,8 +849,8 @@ export function BoardScreen({ projectKey, search }: BoardScreenProps) {
       'Shift+ArrowLeft': fromPage('arrowleft', true, true),
       'Shift+ArrowRight': fromPage('arrowright', true, true),
       x: fromPage('x'),
-      Space: { handler: fromPage(' ', false, true), enabled: selection.focusedKey != null },
-      Enter: { handler: fromPage('enter', false, true), enabled: selection.focusedKey != null },
+      Space: { ...fromPage(' ', false, true), enabled: selection.focusedKey != null },
+      Enter: { ...fromPage('enter', false, true), enabled: selection.focusedKey != null },
       'Mod+a': { handler: () => selectionRef.current.selectAll(), allowInInputs: false },
       Escape: {
         preventDefault: false,
@@ -1084,7 +1103,10 @@ export function BoardScreen({ projectKey, search }: BoardScreenProps) {
     }
     const body = {
       columns,
-      onFoldChange: setFolded,
+      onFoldChange: (column: string, folded: boolean) => {
+        track('tasks.group.toggle', folded ? 'closed' : 'open');
+        setFolded(column, folded);
+      },
       onDrop,
       // The column's "+" preselects that column's status. Mirrored projects take no new tasks.
       onAdd:
@@ -1107,14 +1129,15 @@ export function BoardScreen({ projectKey, search }: BoardScreenProps) {
         {...body}
         lanes={lanes}
         collapsed={collapsedLanes}
-        onCollapsedChange={(laneId, collapsed) =>
+        onCollapsedChange={(laneId, collapsed) => {
+          track('tasks.group.toggle', collapsed ? 'closed' : 'open');
           setCollapsedLanes((previous) => {
             const next = new Set(previous);
             if (collapsed) next.add(laneId);
             else next.delete(laneId);
             return next;
-          })
-        }
+          });
+        }}
         expandedCells={expandedCells}
         onExpandCell={(laneId, columnId) =>
           setExpandedCells((previous) => new Set(previous).add(cellId(laneId, columnId)))

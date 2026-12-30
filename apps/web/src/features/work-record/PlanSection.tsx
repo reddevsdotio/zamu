@@ -7,6 +7,7 @@ import {
 } from 'react-aria-components';
 import { failureText, showFieldToast } from '~/features/task-fields';
 import { Markdown } from '~/features/tasks/Markdown';
+import { track } from '~/features/usage/track';
 import { Button, CaretGlyph, ClippedText, cn, PlusGlyph } from '~/ui';
 import { FINISHING, firstName, PLAN_CLIP_LINES, planLabel, planSize } from './ops';
 import { useWorkRecordUpdate } from './queries';
@@ -98,7 +99,10 @@ export function PlanSection({ task, day }: PlanSectionProps) {
       <div className="mt-6 mb-1.5 flex min-w-0 items-center gap-2 text-sm text-fg-2">
         <h2 className="m-0 min-w-0 text-sm font-semibold">
           <AriaButton
-            onPress={() => setOpen(!open)}
+            onPress={() => {
+              if (!open) track('task.section', 'plan');
+              setOpen(!open);
+            }}
             aria-expanded={open}
             className="-ml-1 flex min-w-0 cursor-pointer items-center gap-2 rounded-sm px-1 outline-none hover:text-fg focus-visible:focus-ring"
           >

@@ -3,13 +3,23 @@
 // still lands on the first workspace, and a second run adds keys without duplicating anything.
 // With pullRequests, PAY has requests in every state, archived tasks and check-again days. With inbox
 // (and everything else scripts/dev-seed.ts turns on), the admin's Inbox matches the M9 design's sample, and
-// PAY has a task for each kind of status drift.
+// PAY has a task for each kind of status drift. The same run gives the usage reports a month to show, with
+// names and values from the app's own lists only.
 import { createAuth } from '@zamu/auth';
-import { type Actor, type CoreContext, listInbox } from '@zamu/core';
+import {
+  contract,
+  isUsageUiValue,
+  type TaskLifecyclePage,
+  type UsageEvent,
+  type UsageSummary,
+  type UsageUiEventName,
+} from '@zamu/contracts';
+import { type Actor, type CoreContext, createUsageRecorder, listInbox } from '@zamu/core';
 import { createTestDatabase, type TestDatabase } from '@zamu/db/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApiFetchHandler } from './api/index';
 import { type SeedResult, seedDevData } from './seed';
+import { PAGE_ROUTES } from './usage-routes';
 
 const ORIGIN = 'http://localhost:3000';
 const SECRET = 'test-secret-test-secret-test-secret-0123';
@@ -41,7 +51,7 @@ beforeAll(async () => {
   const options = { planning: true, dashboard: true, secondWorkspace: true, pullRequests: true };
   first = await seedDevData(core, options);
   again = await seedDevData(core, options);
-});
+}, 120_000);
 
 afterAll(async () => {
   await database?.drop();
@@ -362,6 +372,105 @@ describe('dev seed with the Inbox sample', () => {
       kind: 'assigned',
       task: { title: 'Retry failed payouts' },
       actor: { id: seeded.admin.id },
+    });
+  });
+
+  describe('usage', () => {
+    let read: (path: string) => Promise<unknown>;
+    const events: UsageEvent[] = [];
+
+    beforeAll(async () => {
+      const usage = createUsageRecorder(inboxDatabase.db, { enabled: true });
+      const usageHandle = createApiFetchHandler({ ...inboxCore, usage });
+      read = async (path) => {
+        const response = await usageHandle(
+          new Request(`${ORIGIN}/api/v1/usage/${path}`, {
+            headers: { authorization: `Bearer ${seeded.adminKey}` },
+          }),
+        );
+        expect(response.status).toBe(200);
+        return response.json();
+      };
+      let cursor: string | null = null;
+      do {
+        const page = (await read(`events?limit=1000${cursor ? `&cursor=${cursor}` : ''}`)) as {
+          items: UsageEvent[];
+          nextCursor: string | null;
+        };
+        events.push(...page.items);
+        cursor = page.nextCursor;
+      } while (cursor);
+      await usage.stop();
+    });
+
+    it('covers a month with every kind, by people and agents', () => {
+      const days = (Date.now() - Date.parse(events[0]?.at ?? '')) / 86_400_000;
+      expect(days).toBeGreaterThan(27);
+      expect(days).toBeLessThan(30);
+      expect(new Set(events.map((event) => event.kind))).toEqual(new Set(['view', 'ui', 'api', 'cli']));
+      expect(new Set(events.map((event) => event.client))).toEqual(new Set(['browser', 'desktop', 'cli']));
+      expect(new Set(events.map((event) => event.actorId)).size).toBe(4);
+    });
+
+    it("uses only the app's own routes, procedures, events and values", () => {
+      const procedures = Object.entries(contract).flatMap(([group, procedure]) =>
+        Object.keys(procedure).map((name) => `${group}.${name}`),
+      );
+      for (const { kind, name, route, props } of events) {
+        if (route) expect(PAGE_ROUTES).toContain(route);
+        if (kind === 'view') expect(PAGE_ROUTES).toContain(name);
+        if (kind === 'api' && !name.startsWith('fn.')) expect(procedures).toContain(name);
+        if (kind === 'ui') expect(isUsageUiValue(name as UsageUiEventName, props.value), name).toBe(true);
+      }
+    });
+
+    it('gives the summary something in every section', async () => {
+      const summary = (await read('summary')) as UsageSummary;
+      expect(summary.screens.slowest[0]?.route).toBe('/w/$workspace/p/$projectKey/milestones/$milestoneId');
+      expect(summary.interface.events.length).toBeGreaterThan(15);
+      expect(summary.procedures.refusals).toEqual([
+        { code: 'OPEN_ITEMS', procedure: 'tasks.update', count: expect.any(Number) },
+        { code: 'WAVE_LOCKED', procedure: 'tasks.update', count: 3 },
+      ]);
+      expect(summary.cli).toMatchObject({
+        unknownCommands: [{ name: 'comment', count: 5 }],
+        unknownFlags: [{ command: 'tasks update', name: 'assign', count: 2 }],
+        queued: 1,
+        timedOut: 1,
+      });
+      expect(summary.repeatedReads).toMatchObject([{ actor: { name: 'review-bot' }, reads: 7 }]);
+    });
+
+    it('gives PAY tasks a history: long work, reviews sent back and one stuck task', async () => {
+      const summary = (await read('summary')) as UsageSummary;
+      const pay = summary.projects.find((project) => project.key === 'PAY');
+      const work = pay?.statuses.find((row) => row.status === 'in_progress');
+      expect(work?.intervals).toBeGreaterThan(50);
+      expect(work?.p90Ms).toBeGreaterThan(10 * 3_600_000);
+      expect(pay?.medianReviewWaitMs).toBeGreaterThan(3_600_000);
+      expect(pay?.sentBack.some(({ times }) => times === 2)).toBe(true);
+      // The quiet task of the drift sample.
+      const last = seeded.createdProjects.find((project) => project.key === 'PAY')?.tasks;
+      expect(pay?.stuck).toMatchObject([{ task: `PAY-${last}`, status: 'in_progress' }]);
+
+      const lives = (await read(
+        'lifecycle?project=PAY&milestone=Payouts%20v2&limit=200',
+      )) as TaskLifecyclePage;
+      const finished = lives.items.filter((life) => life.outcome === 'done');
+      expect(finished).toHaveLength(11);
+      for (const { key, intervals } of finished) {
+        expect(intervals.at(0)?.status, key).toBe('todo');
+        expect(intervals.at(-1), key).toMatchObject({ status: 'done', by: 'person', to: null });
+      }
+      // One sat In progress for almost three days.
+      const longest = Math.max(...finished.map((life) => life.msByStatus.in_progress ?? 0));
+      expect(longest).toBe(68 * 3_600_000);
+      const byAgent = finished.find((life) => life.intervals[1]?.by === 'agent');
+      expect(byAgent?.intervals[1]?.usage).toMatchObject({
+        machines: ['claude-dev-laptop'],
+        branches: ['claude/payouts-v2'],
+      });
+      expect(byAgent?.intervals[1]?.usage?.apiCalls).toBeGreaterThan(4);
     });
   });
 });

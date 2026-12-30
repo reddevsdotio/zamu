@@ -1,3 +1,4 @@
+import { shortcutKeys } from '~/ui';
 import type { Command, CommandSection } from './registry';
 
 /** Section headings of the palette, in display order. */
@@ -11,39 +12,12 @@ export const SECTION_TITLES: Record<CommandSection, string> = {
   app: 'App',
 };
 
-const NAMED: Record<string, string> = {
-  shift: '⇧',
-  mod: '⌘',
-  meta: '⌘',
-  cmd: '⌘',
-  ctrl: 'Ctrl',
-  alt: '⌥',
-  enter: '↵',
-  escape: 'Esc',
-  esc: 'Esc',
-  backspace: '⌫',
-  space: 'Space',
-  arrowup: '↑',
-  arrowdown: '↓',
-  arrowleft: '←',
-  arrowright: '→',
-  'code:bracketleft': '[',
-};
-
 /**
  * Key chips for a command's shortcut, written as in useHotkeys: 's' → S, 'Shift+d' → ⇧ D, 'g h' → G H,
  * 'Mod+Enter' → ⌘ ↵.
  */
 export function shortcutChips(shortcut: string | undefined): string[] {
-  if (!shortcut) return [];
-  const chips: string[] = [];
-  for (const step of shortcut.trim().split(/\s+/)) {
-    for (const part of step.split(/\+(?!$)/)) {
-      const lower = part.toLowerCase();
-      chips.push(NAMED[lower] ?? (part.length === 1 ? part.toUpperCase() : part));
-    }
-  }
-  return chips;
+  return shortcut ? shortcutKeys(shortcut).flat() : [];
 }
 
 /** True when every word of the query appears in the title or the keywords (case-insensitive). */

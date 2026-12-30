@@ -23,6 +23,7 @@ import { FinishingHost } from '~/features/work-record/FinishingHost';
 import { testWorkspace } from '~/lib/testing';
 import { WorkspaceProvider } from '~/lib/workspace';
 import { UIProvider } from '~/ui';
+import { recordUsage } from '~/ui/usage.testing';
 import { BoardScreen } from './BoardScreen';
 import { foldedColumnsKey, resetFoldedColumnsForTests } from './collapsed';
 import { BOARD_PEOPLE, createFakeBoardApi, type FakeBoardApi } from './fake-board-api';
@@ -722,5 +723,43 @@ describe('board of a project mirrored from Backlog.md', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
       'Tasks in Payments come from Backlog.md. Add a file under backlog/tasks/, or run backlog task create, and push. It shows up here after the next refresh.',
     );
+  });
+});
+
+describe('board, usage events', () => {
+  it('records keys pressed on a card and on the page once each, the peek, the page and how a status moved', async () => {
+    setDisplay({ orderBy: 'manual' });
+    const user = userEvent.setup();
+    const { router } = renderBoard();
+    await screen.findByText('Card 4');
+    const events = recordUsage();
+    // No card has focus yet: these have nothing to act on.
+    await user.keyboard('{Enter} x{Shift>}j{ArrowRight}{/Shift}');
+    expect(events).toEqual([]);
+    await user.keyboard('j');
+    await waitFor(() => expect(focusedKey()).toBe('PAY-1'));
+    await user.keyboard('{ArrowRight}');
+    await waitFor(() => expect(focusedKey()).toBe('PAY-2'));
+    await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    await waitFor(() => expect(toast()).toHaveTextContent('Moved PAY-2 to In progress'));
+    await waitFor(() => expect(focusedKey()).toBe('PAY-2'));
+    await user.keyboard(' ');
+    await act(async () => {
+      const { closePeek } = await import('~/features/peek/store');
+      closePeek();
+    });
+    act(() => (document.querySelector('[data-card-key="PAY-2"]') as HTMLElement).focus());
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/w/acme/p/PAY/PAY-2'));
+    expect(events).toEqual([
+      ['shortcut', 'J'],
+      ['shortcut', '→'],
+      ['task.status.way', 'shortcut'],
+      ['shortcut', '⇧→'],
+      ['task.open', 'peek'],
+      ['shortcut', 'Space'],
+      ['shortcut', '↵'],
+      ['task.open', 'page'],
+    ]);
   });
 });

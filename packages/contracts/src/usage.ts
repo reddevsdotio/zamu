@@ -15,6 +15,7 @@ import {
   TaskKey,
   TaskKeyInput,
   TaskStatus,
+  THEMES,
   Timestamp,
   UserKind,
 } from './primitives';
@@ -140,16 +141,29 @@ const EventTime = z.iso.datetime({ offset: true });
 // Interface events
 // ---------------------------------------------------------------------------
 
-/** Every key of the shortcut list (features/shell/shortcut-list.ts), sequences joined by a space. */
+/**
+ * Every shortcut the web app registers, as the shortcut list writes its keys: `⇧D`, `⌘K` (also for Ctrl),
+ * two-key sequences joined by a space. A web test compares this list with the shortcuts in the code.
+ */
 const SHORTCUT_VALUES = [
-  ...['⌘K', 'C', '/', 'G H', 'G I', 'G P', 'G L', 'G B', 'G M', 'G Y', '[', '?'],
-  ...['J', 'K', '←', '→', '↑', '↓', 'X', '⇧↓', '⇧↑', '⌘A', 'Space', '↵', 'Esc', 'V'],
-  ...['S', 'P', 'A', 'I', 'L', '⇧D', '⇧M', '⇧C', '⇧B', '⇧S', '⇧P', '⇧E', '⇧W', 'M', '⌘Z', '⌘C', '⌘⇧C', '⇧O'],
-  ...['U', '⇧U', 'E', 'D', '⇧A', '⇧X', 'N', 'W', '⌥↑', '⌥↓', '⌫', '⌘↵', 'G', '⇧N', '⇧R', '@'],
-  ...['0', '1', '2', '3', '4', '5', '6'],
+  // Anywhere
+  ...['⌘K', 'C', '/', '[', '?', 'G H', 'G I', 'G P', 'G L', 'G B', 'G M', 'G Y'],
+  // Moving and selecting in a list or a board
+  ...['J', 'K', '↑', '↓', '←', '→', '⇧J', '⇧K', '⇧↑', '⇧↓', '⇧←', '⇧→', '⌥↑', '⌥↓', '↵', 'Space', 'Esc'],
+  ...['X', '⌘A', 'V'],
+  // Fields and actions of a task or a selection
+  ...['S', 'P', 'A', 'I', 'L', '⇧D', '⇧M', '⇧C', '⇧B', '⇧S', '⇧W', '⇧P', '⇧E', '⇧O', '⌘C', '⌘⇧C', '⌘Z'],
+  // The open task and the Inbox
+  ...['M', 'N', 'E', 'D', 'U', '⇧A', '⇧X', '⇧N', '⇧U', '⇧R'],
+  // The main action of a dialog or a form
+  '⌘↵',
 ] as const;
 
-/** Palette command ids without their project, workspace, task or value part. */
+/**
+ * Palette command ids, cut to their first two parts: `navigate.project.PAY` is `navigate.project`, so no
+ * project, workspace, task or picked value is in here. A web test compares this list with the commands in
+ * the code.
+ */
 const PALETTE_COMMANDS = [
   ...['create.task', 'create.project', 'create.project-from-backlog', 'create.workspace'],
   ...['navigate.home', 'navigate.inbox', 'navigate.projects', 'navigate.project', 'navigate.page'],
@@ -163,86 +177,146 @@ const PALETTE_COMMANDS = [
   ...['task.assign-me', 'task.archive', 'task.copy-keys', 'task.copy-links', 'task.open-desktop'],
 ] as const;
 
+/** The fields of the Filter menu; `project` is Home's. */
+const FILTER_FIELD_VALUES = [
+  ...['status', 'priority', 'assignee', 'label', 'due', 'blocked', 'milestone', 'cycle', 'checkAgain'],
+  ...['archived', 'project'],
+] as const;
+
 /**
  * Every interface event with its allowed values; an empty list means the event carries no value. An
  * event exists only where the API does not say it already. A value is never text a person typed: a
  * filter's field is recorded, what they filtered for is not.
+ *
+ * Menu events have the value `open` and one per item. A menu whose items are data (projects, waves,
+ * files) has only `open`.
  */
 export const USAGE_UI_EVENTS = {
   /** A keyboard shortcut fired: its keys as the shortcut list writes them. */
   shortcut: SHORTCUT_VALUES,
-  /** The command palette opened, and how. */
-  'palette.open': ['all', 'projects', 'step'],
+  /** The palette opened: from ⌘K, from the sidebar's search, at its projects, or straight at a step. */
+  'palette.open': ['shortcut', 'button', 'projects', 'step'],
   /** A palette command ran. */
   'palette.run': PALETTE_COMMANDS,
   'home.tab': HOME_TABS,
   /** A Home group was opened or closed. */
   'home.group.toggle': HOME_GROUP_KEYS,
-  /** The rest of a Home group was asked for. */
+  /** The rest of a Home group was shown, or hidden again. */
   'home.group.more': HOME_GROUP_KEYS,
-  /** The tasks of a project as a list or a board. */
+  /** The tasks of a project were switched to a list or a board. */
   'tasks.view': ['list', 'board'],
-  'tasks.group': ['status', 'priority', 'assignee', 'milestone', 'cycle', 'label', 'none'],
+  /** A grouping was picked in Display (the columns of a board). `wave` is on a milestone page. */
+  'tasks.group': ['status', 'priority', 'assignee', 'milestone', 'cycle', 'label', 'wave', 'none'],
+  /** An order was picked in Display. */
   'tasks.sort': TASK_SORTS,
-  /** The field filtered by, never its value. */
-  'tasks.filter': [
-    'status',
-    'priority',
-    'assignee',
-    'label',
-    'due',
-    'blocked',
-    'milestone',
-    'cycle',
-    'checkAgain',
-    'archived',
+  /** Display was opened, or another option in it was changed. */
+  'tasks.display': [
+    ...['open', 'swimlanes', 'subtasks', 'empty-groups', 'hide-done', 'properties', 'waiting', 'archived'],
+    'reset',
   ],
-  /** The search field of a list was used, never for what. */
+  /** A filter's values were changed: the field, never its value. */
+  'tasks.filter': FILTER_FIELD_VALUES,
+  /** A filter was removed: the field, or `all` for Clear. */
+  'tasks.filter.clear': [...FILTER_FIELD_VALUES, 'all'],
+  /** The search field of a list, a board or Home was used, never for what. */
   'tasks.search': [],
-  /** The field or action applied to a selection. */
+  /** A group of a list, or a column or lane of a board, was opened or closed. */
+  'tasks.group.toggle': ['open', 'closed'],
+  /** The field or action applied to a selection of more than one task. */
   'tasks.bulk': [
-    'status',
-    'priority',
-    'assignee',
-    'labels',
-    'dueDate',
-    'milestone',
-    'cycle',
-    'blockedBy',
-    'checkAgain',
-    'archive',
-    'restore',
+    ...['status', 'priority', 'assignee', 'labels', 'dueDate', 'milestone', 'cycle', 'parent', 'blockedBy'],
+    ...['checkAgain', 'archive', 'restore', 'copy-keys', 'copy-links'],
   ],
+  /** The ··· menu of the selection bar. */
+  'tasks.bulk.menu': ['open', 'milestone', 'cycle', 'copy-keys', 'copy-links'],
+  /** The files of a mirrored project's selected tasks. */
+  'tasks.files.menu': ['open'],
   'task.open': ['peek', 'page'],
-  /** A section of the work record was opened. */
-  'task.section': [
-    'description',
-    'criteria',
-    'done-items',
-    'plan',
-    'summary',
-    'notes',
-    'pull-requests',
-    'relations',
-    'timeline',
-  ],
-  /** How a status was changed. */
-  'task.status.way': ['drag', 'menu', 'shortcut'],
+  /** A part of the open task that starts closed was opened. */
+  'task.section': ['description', 'plan', 'pull-requests', 'file', 'timeline'],
+  /** The filter above the timeline. */
+  'task.timeline': ['all', 'comments', 'notes', 'history'],
+  /** A button in the header of the open task. */
+  'task.header': ['copy-link', 'previous', 'next'],
+  /** The ··· menu of the open task. */
+  'task.menu': ['open', 'copy-key', 'open-in-app', 'archive', 'file', 'download-app'],
+  /** The wave of the open task. */
+  'task.wave.menu': ['open'],
+  /** How a status was picked: a card dragged, a menu, a key (S, or ⇧← and ⇧→ on a board), the palette. */
+  'task.status.way': ['drag', 'menu', 'shortcut', 'palette'],
+  /** The warning about open items came up when a task was finished. */
+  'task.finish.open': [],
+  /** The warning about a locked wave came up when a task was started. */
+  'task.start.open': [],
+  /** A wave of a milestone was opened or closed. */
+  'milestone.wave.toggle': ['open', 'closed'],
+  /** The New milestone or Edit milestone dialog. */
+  'milestone.form.open': [],
+  /** The dialog that links a plan to a milestone. */
+  'milestone.plan.open': [],
+  /** The New cycle or Edit cycle dialog. */
+  'cycle.form.open': [],
+  /** The End cycle dialog. */
+  'cycle.end.open': [],
   'inbox.filter': INBOX_TABS,
+  /** What was done with a notification: marked read or unread, or its task opened. */
   'inbox.action': ['read', 'unread', 'open'],
+  /** An item of the sidebar: its kind, never the project's name. */
   'sidebar.link': [
-    'home',
-    'inbox',
-    'projects',
-    'list',
-    'board',
-    'milestones',
-    'cycles',
-    'project-settings',
-    'settings',
+    ...['home', 'inbox', 'project', 'list', 'board', 'milestones', 'cycles', 'project-settings', 'settings'],
   ],
+  /** The sidebar was opened or collapsed. */
   'sidebar.toggle': ['open', 'closed'],
+  /** The workspace menu; another workspace picked in it is not in here. */
+  'sidebar.workspace-menu': [
+    ...['open', 'new-workspace', 'settings', 'invite', 'new-project', 'new-from-backlog'],
+  ],
+  /** The + next to Projects. */
+  'sidebar.new-project-menu': ['open', 'new-project', 'new-from-backlog'],
+  /** The menu under the person's name. */
+  'sidebar.person-menu': ['open', 'my-keys', 'shortcuts', 'app-settings', 'add-server', 'sign-out'],
+  /** A theme was picked in the person menu or the settings. */
+  'theme.choice': THEMES,
+  /** The New task dialog. */
   'quickcreate.open': [],
+  /** The project menu of the New task dialog. */
+  'quickcreate.project-menu': ['open'],
+  /** The list of shortcuts. */
+  'shortcuts.open': [],
+  /** The New project dialog. */
+  'project.new.open': [],
+  /** The New from Backlog.md dialog. */
+  'project.from-backlog.open': [],
+  /** The New workspace dialog. */
+  'workspace.new.open': [],
+  /** The filter of the members page. */
+  'members.tab': ['all', 'people', 'agents'],
+  /** The ⋯ menu of a member. */
+  'members.menu': ['open', 'manage-keys', 'remove', 'copy-link', 'cancel-invitation'],
+  /** The Invite person dialog. */
+  'members.invite.open': [],
+  /** The Add agent dialog. */
+  'members.add-agent.open': [],
+  /** The New key dialog. */
+  'keys.new.open': [],
+  /** The ⋯ menu of a git connection. */
+  'connections.menu': ['open', 'test', 'delete'],
+  /** The Add connection or Edit connection dialog. */
+  'connections.form.open': [],
+  /** The ⋯ menu of a label. */
+  'labels.menu': ['open', 'rename', 'recolour', 'delete'],
+  /** The dialog that links a repository to a project. */
+  'repository.form.open': [],
+  /** The webhook dialog, and the git host whose steps it shows. */
+  'webhook.open': [],
+  'webhook.tab': ['github', 'gitlab', 'gitea'],
+  /** The dialog that gives a Backlog.md source another connection. */
+  'backlog.connection.open': [],
+  /** The Backlog.md mappings by kind. */
+  'backlog.mappings.tab': ['status', 'priority', 'assignee'],
+  /** The dialog that moves a mirrored project to Zamu. */
+  'backlog.switch.open': [],
+  /** A task was handed to Zamu for desktop. */
   'desktop.open': [],
 } as const satisfies Record<string, readonly string[]>;
 

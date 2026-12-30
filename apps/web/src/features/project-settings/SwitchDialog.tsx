@@ -129,7 +129,7 @@ function SwitchContent({
   };
 
   return (
-    <Dialog role="alertdialog">
+    <Dialog role="alertdialog" usage="backlog.switch.open">
       <form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
         <DialogHeader title={`Switch ${projectName} to Zamu`} showEsc={false} className="pt-4" />
         <DialogBody className="gap-3">

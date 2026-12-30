@@ -128,7 +128,7 @@ export function WebhookContent({
     ) : null;
 
   return (
-    <Dialog>
+    <Dialog usage="webhook.open">
       <DialogHeader title="Refresh on every push">
         <span className="text-fg-3">optional</span>
       </DialogHeader>
@@ -181,7 +181,11 @@ export function WebhookContent({
             <Skeleton height={34} />
           </div>
         ) : null}
-        <Tabs selectedKey={shown} onSelectionChange={(key) => setProvider(key as GitProvider)}>
+        <Tabs
+          usage="webhook.tab"
+          selectedKey={shown}
+          onSelectionChange={(key) => setProvider(key as GitProvider)}
+        >
           <div className="border-b border-line-soft">
             <TabList aria-label="Provider">
               {(['github', 'gitlab', 'gitea'] as const).map((id) => (

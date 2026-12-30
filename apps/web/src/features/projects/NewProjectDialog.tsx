@@ -49,7 +49,7 @@ export function NewProjectDialog({ isOpen, onClose, onSubmit }: NewProjectDialog
       width={500}
       top={120}
     >
-      <Dialog>
+      <Dialog usage="project.new.open">
         <NewProjectForm onCancel={onClose} onSubmit={onSubmit} />
       </Dialog>
     </Modal>

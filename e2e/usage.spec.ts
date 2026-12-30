@@ -1,4 +1,4 @@
-// Usage analytics over the API (USAGE_ANALYTICS=on, set in stack.ts). An agent's calls with an API key show up
+// Usage analytics from the API, `zamu` and the browser (USAGE_ANALYTICS=on, set in stack.ts). An agent's calls with an API key show up
 // in `GET /api/v1/usage/events` with their procedure, status and duration, from a script and from `zamu`; a
 // refused one carries its problem code; and no event holds a title or a search text. The owner's key for the
 // whole workspace reads the export, while a member's key and the agent's key for one project get 403. A task
@@ -8,9 +8,15 @@
 // works, a refused one, an unknown one) reach the export with their exit codes and without a flag's value, and
 // `zamu usage` reads them back with the key of an agent that acts for the owner.
 //
-// Only the people and the keys come from the web app; everything else is plain HTTP or `zamu`. The server
-// writes events every 2 seconds, so the checks poll the export. The other specs' calls are in the same export:
-// these look only at events about this spec's project, or from its own machine name, since it was created.
+// The browser part: the owner opens Home, the project, a task in the peek and the task's page, and uses a tab,
+// the List / Board switch, the search and G then H. Each is in the export with its route pattern, the API calls
+// say which page made them, and no event holds a title, the search text or an address. The browser sends its
+// events every 10 seconds and when a page goes away, in requests Playwright doesn't always see, so the test
+// leaves the last page and reads the export.
+//
+// The server writes events every 2 seconds, so the checks poll the export. The other specs' calls are in the
+// same export: the API and CLI parts look only at events about this spec's project, or from its own machine
+// name, since it was created.
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { type CliResult, createCli, parseJson } from './cli';
 import { addAgent, api, settle, signInAsAdmin, w, workspaceHomeURL } from './session';
@@ -43,6 +49,7 @@ interface UsageEvent {
   onBehalfOfId: string | null;
   client: string;
   clientVersion: string | null;
+  route: string | null;
   project: string | null;
   task: string | null;
   status: number | null;
@@ -51,6 +58,8 @@ interface UsageEvent {
   machine: string | null;
   branch: string | null;
   props: {
+    visibleMs?: number;
+    value?: string | null;
     transport?: string;
     method?: string | null;
     flags?: string[];
@@ -122,12 +131,17 @@ async function read<T>(path: string, key: string): Promise<T> {
   return JSON.parse(text) as T;
 }
 
-/** The events of one kind since the project was created, every page of the export. */
-async function exportedKind(kind: 'api' | 'cli'): Promise<UsageEvent[]> {
+/** The events of one kind, or of all four, since the project was created: every page of the export. */
+async function exportedKind(kind?: 'api' | 'cli'): Promise<UsageEvent[]> {
   const found: UsageEvent[] = [];
   let cursor: string | null = null;
   do {
-    const query = new URLSearchParams({ kind, since, limit: '1000', ...(cursor ? { cursor } : {}) });
+    const query = new URLSearchParams({
+      ...(kind ? { kind } : {}),
+      since,
+      limit: '1000',
+      ...(cursor ? { cursor } : {}),
+    });
     const answer: { items: UsageEvent[]; nextCursor: string | null } = await read(
       `/usage/events?${query}`,
       keys.owner,
@@ -472,5 +486,129 @@ test("zamu usage prints for an admin's agent and exits 4 for a member's key", as
     expect(refused.code, command).toBe(4);
     expect(refused.stdout, command).toBe('');
     expect(refused.stderr, command).toContain('Owners, admins and agents that act for one can read usage');
+  }
+});
+
+test('a browser session becomes views, interface events and calls that name their page', async () => {
+  const typed = 'periwinkle';
+  const routes = {
+    home: '/w/$workspace/',
+    list: '/w/$workspace/p/$projectKey/',
+    task: '/w/$workspace/p/$projectKey/$taskKey',
+  };
+  const before = new Set((await exportedKind()).map((event) => event.id));
+
+  await page.goto(w('/'));
+  await settle(page);
+  await page.getByRole('tab', { name: /^Everyone/ }).click();
+  await expect(page).toHaveURL(/tab=everyone/);
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: project.name }).click();
+  const grid = page.getByRole('treegrid', { name: `Tasks in ${project.name}` });
+  await expect(grid).toBeVisible();
+  await settle(page);
+  const view = page.getByRole('radiogroup', { name: 'View' });
+  await view.getByRole('radio', { name: 'Board' }).click();
+  await expect(page.locator(`[data-card-key="${tasks.read.key}"]`)).toBeVisible();
+  await view.getByRole('radio', { name: 'List' }).click();
+  const row = grid.locator(`[role="row"][data-task-key="${tasks.read.key}"]`);
+  await expect(row).toBeVisible();
+
+  const search = page.getByRole('searchbox', { name: 'Search tasks' });
+  await search.fill(typed);
+  await expect(page).toHaveURL(new RegExp(`q=${typed}`));
+  await expect(row).toHaveCount(0);
+  await search.fill('');
+  await expect(row).toBeVisible();
+
+  await row.focus();
+  await page.keyboard.press('Space');
+  const peek = page.getByRole('region', { name: `Peek: ${tasks.read.key}` });
+  await expect(peek).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(peek).toBeHidden();
+  await row.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/${tasks.read.key}$`));
+  await settle(page);
+
+  await page.keyboard.press('g');
+  await page.keyboard.press('h');
+  await expect(page).toHaveURL(workspaceHomeURL());
+  await settle(page);
+
+  // Leaving Home sends what is left. Settings tells members that the server records usage.
+  await page.goto(w('/settings/appearance'));
+  await expect(
+    page.getByText('This server records which screens, shortcuts and commands are used. It never records'),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'What is recorded' })).toHaveAttribute(
+    'href',
+    /\/docs\/usage\.md$/,
+  );
+
+  const me = await read<Me>('/me', keys.owner);
+  let events: UsageEvent[] = [];
+  const names = (kind: string) =>
+    events
+      .filter((event) => event.kind === kind)
+      .map(({ name, route, task, props }) =>
+        [name, props.value, route, task].filter((part) => part != null).join(' · '),
+      );
+  await expect
+    .poll(
+      async () => {
+        events = (await exportedKind()).filter(
+          ({ id, actorId, client }) => !before.has(id) && actorId === me.user.id && client === 'browser',
+        );
+        return names('view').filter((name) => name === routes.home).length;
+      },
+      { message: 'both visits of Home reach the export', timeout: 20_000 },
+    )
+    .toBe(2);
+
+  expect(names('view')).toEqual(
+    expect.arrayContaining([routes.home, routes.list, `${routes.task} · ${tasks.read.key}`]),
+  );
+  for (const visit of events.filter((event) => event.kind === 'view' && event.name !== routes.home)) {
+    expect.soft(visit.project, visit.name).toBe(visit.name.includes('$projectKey') ? project.key : null);
+  }
+  // Every page was on screen until its data came, so each has a load time within its visible time.
+  for (const route of Object.values(routes)) {
+    const visit = events.find((event) => event.kind === 'view' && event.name === route);
+    expect(visit?.durationMs, route).toBeGreaterThan(0);
+    expect(visit?.props.visibleMs, route).toBeGreaterThanOrEqual(visit?.durationMs ?? 0);
+  }
+
+  // The parts of a page, on the page they were used on. The peek is not a page.
+  expect(names('ui')).toEqual(
+    expect.arrayContaining([
+      `home.tab · everyone · ${routes.home}`,
+      `sidebar.link · project · ${routes.home}`,
+      `tasks.view · board · ${routes.list}`,
+      `tasks.view · list · ${routes.list}`,
+      `tasks.search · ${routes.list}`,
+      `task.open · peek · ${routes.list}`,
+      `task.open · page · ${routes.list}`,
+      `shortcut · G H · ${routes.task} · ${tasks.read.key}`,
+    ]),
+  );
+
+  // The browser's calls name the page that made them.
+  const calls = events.filter((event) => event.kind === 'api' && event.props.transport === 'rpc');
+  expect(calls).toContainEqual(expect.objectContaining({ name: 'home.get', route: routes.home }));
+  expect(calls).toContainEqual(
+    expect.objectContaining({ name: 'tasks.list', route: routes.list, project: project.key, status: 200 }),
+  );
+  // The peek on the list loads the task's timeline too, and the task page then has it already. So the
+  // call comes from one page or the other, and names the one it came from.
+  const timelines = calls.filter((call) => call.name === 'tasks.timeline' && call.task === tasks.read.key);
+  expect(timelines.length).toBeGreaterThan(0);
+  for (const call of timelines) expect([routes.list, routes.task]).toContain(call.route);
+
+  const everything = JSON.stringify(await exportedKind());
+  const titles = Object.values(tasks).map((task) => task.title);
+  for (const text of [typed, project.name, ...titles, 'http', w('/'), `/p/${project.key}`]) {
+    expect(everything).not.toContain(text);
   }
 });

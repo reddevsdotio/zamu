@@ -37,7 +37,7 @@ export function PlanLinkDialog({ isOpen, onClose, ...props }: PlanLinkDialogProp
         if (!open) onClose();
       }}
     >
-      <Dialog>
+      <Dialog usage="milestone.plan.open">
         <PlanLinkForm {...props} onClose={onClose} />
       </Dialog>
     </Modal>

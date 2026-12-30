@@ -12,6 +12,7 @@ import {
   SubmenuTrigger,
   useFilter,
 } from 'react-aria-components';
+import { track, trackKnown } from '~/features/usage/track';
 import { Button, CloseGlyph, cn, FiltersGlyph, KeyHint, PickerMenu, PlusGlyph, Popover } from '~/ui';
 import { chipText, type FilterFieldConfig, fieldValues, withFieldValues } from './filter-fields';
 import {
@@ -66,6 +67,10 @@ export function FilterValuesPanel({
   escLabel = 'back',
 }: FilterValuesPanelProps) {
   const selected = fieldValues(filter, config.field);
+  const change = (ids: string[]) => {
+    trackKnown('tasks.filter', config.field);
+    onChange(withFieldValues(filter, config.field, ids));
+  };
   // React Aria closes a menu on Enter even in multiple selection; here Enter toggles (shortcuts.md).
   const menuContext = useContext(MenuContext);
   return (
@@ -79,11 +84,11 @@ export function FilterValuesPanel({
           sections={[{ id: config.field, title: config.title ?? config.label, items: config.options }]}
           selectionMode={config.multiple ? 'multiple' : 'single'}
           selectedKeys={selected}
-          onSelectionChange={(ids) => onChange(withFieldValues(filter, config.field, [...ids]))}
+          onSelectionChange={(ids) => change([...ids])}
           onAction={(id) => {
             if (config.multiple) return;
             // Picking the current value again clears the field.
-            onChange(withFieldValues(filter, config.field, selected.includes(id) ? [] : [id]));
+            change(selected.includes(id) ? [] : [id]);
           }}
           onClose={() => (config.multiple ? onBack() : onDone())}
           emptyText="No matches"
@@ -374,7 +379,10 @@ export function FilterChips({ fields, filter, onChange, matchCount, total, class
             </FieldFilterPopover>
             <AriaButton
               aria-label={`Remove the ${config.label.toLowerCase()} filter`}
-              onPress={() => onChange(withoutField(filter, field))}
+              onPress={() => {
+                track('tasks.filter.clear', field);
+                onChange(withoutField(filter, field));
+              }}
               className="inline-flex h-full cursor-pointer items-center border-l border-line pr-2.25 pl-1.5 text-fg-3 outline-none hover:bg-line-soft hover:text-fg focus-visible:shadow-[var(--focus-ring)]"
             >
               <CloseGlyph />
@@ -400,7 +408,10 @@ export function FilterChips({ fields, filter, onChange, matchCount, total, class
         variant="ghost"
         size="sm"
         className="text-sm text-accent-text"
-        onPress={() => onChange(clearedFilter(filter))}
+        onPress={() => {
+          track('tasks.filter.clear', 'all');
+          onChange(clearedFilter(filter));
+        }}
       >
         Clear
       </Button>

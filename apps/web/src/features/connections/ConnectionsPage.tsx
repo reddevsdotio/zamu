@@ -386,6 +386,7 @@ function ConnectionsTable({
                           </span>
                         </Button>
                         <Menu
+                          usage="connections.menu"
                           onAction={(key) => {
                             if (key === 'test') onTestAgain(connection);
                             if (key === 'delete') onDelete(connection);

@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { track } from '~/features/usage/track';
 
 // Whether the sidebar shows names or only icons. A person's choice ([ or Toggle sidebar in the palette) is
 // kept in localStorage per person. Below 1100px wide the sidebar is collapsed regardless (the 1024 frames);
@@ -74,18 +75,19 @@ export function SidebarStateProvider({ userId, children }: { userId?: string; ch
   // biome-ignore lint/correctness/useExhaustiveDependencies: a width change ends the temporary opening
   useEffect(() => setOpenWhileNarrow(false), [narrow]);
 
+  const collapsed = narrow ? !openWhileNarrow : saved;
   const toggle = useCallback(() => {
+    track('sidebar.toggle', collapsed ? 'open' : 'closed');
     if (narrow) {
       setOpenWhileNarrow((open) => !open);
       return;
     }
-    setSaved((collapsed) => {
-      save(userId, !collapsed);
-      return !collapsed;
+    setSaved((before) => {
+      save(userId, !before);
+      return !before;
     });
-  }, [narrow, userId]);
+  }, [collapsed, narrow, userId]);
 
-  const collapsed = narrow ? !openWhileNarrow : saved;
   const value = useMemo(() => ({ collapsed, narrow, toggle }), [collapsed, narrow, toggle]);
   return <SidebarStateContext.Provider value={value}>{children}</SidebarStateContext.Provider>;
 }

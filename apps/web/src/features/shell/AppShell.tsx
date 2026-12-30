@@ -273,7 +273,8 @@ function ShellFrame({ user, userId, children }: AppShellProps & { userId: string
               onNewFromBacklog={newProject.openFromBacklog}
             />
           }
-          onSearch={() => openPalette()}
+          usage="sidebar.link"
+          onSearch={() => openPalette({ kind: 'all' }, 'button')}
           home={{
             href: homeHref(workspace),
             isCurrent: onHome,

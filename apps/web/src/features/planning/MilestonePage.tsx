@@ -5,6 +5,7 @@ import { type ReactNode, useState } from 'react';
 import { isMirrored } from '~/features/project-header';
 import { useOptionalQuickCreate } from '~/features/shell/quick-create';
 import { Markdown } from '~/features/tasks/Markdown';
+import { track } from '~/features/usage/track';
 import { clearedFilter, DisplayButton, FilterButton, FilterChips } from '~/features/views';
 import { useApi, useWorkspaceSlug } from '~/lib/workspace';
 import { workspacePath } from '~/lib/workspace-paths';
@@ -117,7 +118,13 @@ export function MilestonePage({ projectKey, milestoneId }: MilestonePageProps) {
     setWaveChoice(true);
     setAdding(true);
   };
-  useHotkeys({ v: toBoard, 'Shift+n': addWaves });
+  useHotkeys({
+    v: () => {
+      track('tasks.view', 'board');
+      toBoard();
+    },
+    'Shift+n': addWaves,
+  });
   const planUrl = plan.data?.planUrl ?? data?.planUrl ?? null;
 
   const newTaskButton = (
@@ -307,7 +314,14 @@ export function MilestonePage({ projectKey, milestoneId }: MilestonePageProps) {
                 }
                 action={
                   view.filtered ? (
-                    <Button variant="secondary" size="sm" onPress={() => setFilter(clearedFilter(filter))}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onPress={() => {
+                        track('tasks.filter.clear', 'all');
+                        setFilter(clearedFilter(filter));
+                      }}
+                    >
                       Clear filters
                     </Button>
                   ) : view.hiddenClosed ? null : (

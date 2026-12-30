@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useContext } from 'react';
 import { Button as AriaButton, type ButtonProps as AriaButtonProps, Link } from 'react-aria-components';
+import { trackKnown } from '~/features/usage/track';
 import { Avatar, type MemberKind } from '../Avatar';
 import { cn } from '../cn';
 import { Kbd } from '../Kbd';
@@ -96,8 +97,13 @@ export interface SidebarProps {
   person: ReactNode;
   /** M9: the desktop app's UpdateCard, above Workspace settings. Not drawn while collapsed. */
   update?: ReactNode;
+  /** The usage event that records which kind of item was used: `home`, `project`, `board`. */
+  usage?: 'sidebar.link';
   className?: string;
 }
+
+/** What a press on an item records: its kind. Undefined when the sidebar has no usage event. */
+type ReportItem = (kind: string) => (() => void) | undefined;
 
 /** Count text: the number, or "99+" above 99. */
 export function formatSidebarCount(count: number): string {
@@ -138,8 +144,10 @@ export function Sidebar({
   settings,
   person,
   update,
+  usage,
   className,
 }: SidebarProps) {
+  const report: ReportItem = (kind) => (usage ? () => trackKnown(usage, kind) : undefined);
   const homeCount = home.count ?? 0;
   return (
     <CollapsedContext.Provider value={collapsed}>
@@ -176,6 +184,7 @@ export function Sidebar({
         <CollapsedTip label="Home">
           <Link
             href={home.href}
+            onPress={report('home')}
             aria-current={home.isCurrent ? 'page' : undefined}
             aria-label={
               homeCount > 0 ? `Home, ${home.countLabel ? home.countLabel(homeCount) : homeCount}` : 'Home'
@@ -195,7 +204,7 @@ export function Sidebar({
             ) : null}
           </Link>
         </CollapsedTip>
-        {inbox ? <SidebarInboxItem inbox={inbox} collapsed={collapsed} /> : null}
+        {inbox ? <SidebarInboxItem inbox={inbox} collapsed={collapsed} onPress={report('inbox')} /> : null}
         <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden">
           {collapsed ? null : (
             <div className="mt-3 flex h-6.5 shrink-0 items-center pr-0.5 pl-2 text-xs font-medium text-fg-3">
@@ -206,7 +215,7 @@ export function Sidebar({
           {collapsed ? <span aria-hidden className="h-2 shrink-0" /> : null}
           <ul aria-label="Projects" className="m-0 flex list-none flex-col gap-0.5 p-0">
             {projects.map((project) => (
-              <SidebarProjectItem key={project.key} project={project} collapsed={collapsed} />
+              <SidebarProjectItem key={project.key} project={project} collapsed={collapsed} report={report} />
             ))}
           </ul>
         </div>
@@ -215,6 +224,7 @@ export function Sidebar({
           <CollapsedTip label={settings.label ?? 'Workspace settings'}>
             <Link
               href={settings.href}
+              onPress={report('settings')}
               aria-current={settings.isCurrent ? 'page' : undefined}
               aria-label={collapsed ? (settings.label ?? 'Workspace settings') : undefined}
               className={itemClass(collapsed, settings.isCurrent)}
@@ -233,7 +243,15 @@ export function Sidebar({
 }
 
 /** Inbox under Home: the tray glyph with its unread dot, the name and the plain count. */
-function SidebarInboxItem({ inbox, collapsed }: { inbox: SidebarInbox; collapsed: boolean }) {
+function SidebarInboxItem({
+  inbox,
+  collapsed,
+  onPress,
+}: {
+  inbox: SidebarInbox;
+  collapsed: boolean;
+  onPress: (() => void) | undefined;
+}) {
   const count = Math.max(0, inbox.count ?? 0);
   const label =
     count > 0 ? `Inbox, ${inbox.countLabel ? inbox.countLabel(count) : `${count} unread`}` : 'Inbox';
@@ -241,6 +259,7 @@ function SidebarInboxItem({ inbox, collapsed }: { inbox: SidebarInbox; collapsed
     <CollapsedTip label="Inbox">
       <Link
         href={inbox.href}
+        onPress={onPress}
         aria-current={inbox.isCurrent ? 'page' : undefined}
         aria-label={label}
         data-sidebar-item="inbox"
@@ -273,7 +292,15 @@ function SidebarInboxItem({ inbox, collapsed }: { inbox: SidebarInbox; collapsed
   );
 }
 
-function SidebarProjectItem({ project, collapsed }: { project: SidebarProject; collapsed: boolean }) {
+function SidebarProjectItem({
+  project,
+  collapsed,
+  report,
+}: {
+  project: SidebarProject;
+  collapsed: boolean;
+  report: ReportItem;
+}) {
   const label = `${project.name}, ${project.openCount} open${project.mirrored ? ', mirrored from Backlog.md' : ''}`;
   const expanded = !collapsed && project.isExpanded && project.pages.length > 0;
   const pagesId = `sidebar-pages-${project.key}`;
@@ -282,6 +309,7 @@ function SidebarProjectItem({ project, collapsed }: { project: SidebarProject; c
       <CollapsedTip label={project.mirrored ? `${project.name} · mirrored from Backlog.md` : project.name}>
         <Link
           href={project.href}
+          onPress={report('project')}
           aria-label={label}
           aria-current={project.isCurrent && !expanded ? 'page' : undefined}
           data-mirrored={project.mirrored || undefined}
@@ -308,7 +336,11 @@ function SidebarProjectItem({ project, collapsed }: { project: SidebarProject; c
             <li key={page.id}>
               <Link
                 href={page.href}
-                onPress={page.onPress}
+                onPress={() => {
+                  // "settings" alone is the workspace's.
+                  report(page.id === 'settings' ? 'project-settings' : page.id)?.();
+                  page.onPress?.();
+                }}
                 aria-current={page.isCurrent ? 'page' : undefined}
                 className={cn(
                   'ml-5 flex h-7 cursor-pointer items-center rounded-md px-2 text-sm whitespace-nowrap outline-none focus-visible:shadow-[var(--focus-ring)]',

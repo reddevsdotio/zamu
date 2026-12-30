@@ -10,6 +10,7 @@ import {
 import { Button } from './Button';
 import { cn } from './cn';
 import { Kbd } from './Kbd';
+import { type DialogUsageName, useReportOpen } from './usage';
 
 export { DialogTrigger } from 'react-aria-components';
 
@@ -104,7 +105,13 @@ export function DialogSurface({
   );
 }
 
-export function Dialog({ className, ...props }: AriaDialogProps) {
+export interface DialogProps extends AriaDialogProps {
+  /** The usage event that records that the dialog opened. */
+  usage?: DialogUsageName;
+}
+
+export function Dialog({ className, usage, ...props }: DialogProps) {
+  useReportOpen(usage);
   return <AriaDialog {...props} className={cn('flex min-h-0 flex-1 flex-col outline-none', className)} />;
 }
 

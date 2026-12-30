@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Link } from 'react-aria-components';
-import { Button, cn, Kbd, type SetupStep, SetupSteps, SourceStatusDot } from '~/ui';
+import { Button, cn, Kbd, reportShortcut, type SetupStep, SetupSteps, SourceStatusDot } from '~/ui';
 
 // Layout and small pieces of the Backlog.md setup route (design frames 3a to 3p, M3Setup.dc.html).
 
@@ -211,6 +211,7 @@ export function useContinueShortcut(handler: () => void, enabled = true) {
       if (target?.closest('[role="dialog"],[role="listbox"],[role="menu"]')) return;
       event.preventDefault();
       event.stopPropagation();
+      reportShortcut('Mod+Enter', event);
       ref.current();
     };
     document.addEventListener('keydown', onKeyDown, true);

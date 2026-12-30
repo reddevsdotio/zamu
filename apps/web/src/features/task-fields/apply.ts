@@ -13,6 +13,7 @@ import {
   useBulkUpdateTasks,
   useUpdateTask,
 } from '~/features/tasks/queries';
+import { trackKnown } from '~/features/usage/track';
 import { useApi } from '~/lib/workspace';
 import { localToday } from '~/ui';
 import { describeChange } from './describe';
@@ -49,6 +50,14 @@ export interface FieldChange {
    */
   apply: (targets: readonly FieldTarget[], patch: TaskPatch, options?: ApplyOptions) => Promise<boolean>;
 }
+
+/** The changes that go by another name than their field in the `tasks.bulk` usage event. */
+const BULK_FIELDS: Partial<Record<keyof TaskPatch, string>> = {
+  addLabels: 'labels',
+  removeLabels: 'labels',
+  addBlockers: 'blockedBy',
+  removeBlockers: 'blockedBy',
+};
 
 type Run = (
   targets: readonly FieldTarget[],
@@ -93,6 +102,11 @@ export function useFieldChange(): FieldChange {
         if (refusal) {
           showFieldToast({ text: refusal, tone: 'error' });
           return false;
+        }
+      }
+      if (changing.length > 1 && !options.isUndo) {
+        for (const field of Object.keys(patch) as (keyof TaskPatch)[]) {
+          trackKnown('tasks.bulk', BULK_FIELDS[field] ?? field);
         }
       }
       // A person moving tasks with open items to In review or Done answers the finishing warning

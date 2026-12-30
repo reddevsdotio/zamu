@@ -93,8 +93,9 @@ describe('usage names', () => {
 });
 
 describe('interface events', () => {
-  it('lists the first events, each with unique values', () => {
-    expect(USAGE_UI_EVENT_NAMES).toEqual([
+  it('keeps the names the events are stored under, each with unique values', () => {
+    // Renaming one splits its history in two.
+    for (const name of [
       'shortcut',
       'palette.open',
       'palette.run',
@@ -116,9 +117,19 @@ describe('interface events', () => {
       'sidebar.toggle',
       'quickcreate.open',
       'desktop.open',
-    ]);
+    ]) {
+      expect(USAGE_UI_EVENT_NAMES).toContain(name);
+    }
     for (const [name, values] of Object.entries(USAGE_UI_EVENTS)) {
+      expect(name).toMatch(/^[a-z]+(\.[a-z]+(-[a-z]+)*)*$/);
       expect(new Set<string>(values).size, name).toBe(values.length);
+    }
+  });
+
+  it('holds short fixed words, never something that could be a key, an id or a sentence', () => {
+    for (const [name, values] of Object.entries(USAGE_UI_EVENTS)) {
+      if (name === 'shortcut') continue;
+      for (const value of values) expect(value, name).toMatch(/^[a-zA-Z]+([.-][a-zA-Z]+)*$/);
     }
   });
 
