@@ -6,7 +6,9 @@ import {
   REPOSITORY_POLL,
   REPOSITORY_SYNC,
   TASKS_ARCHIVE_DUE,
+  USAGE_PRUNE,
 } from '@zamu/core';
+import { createUsageEventRow, usageEventsOf } from '@zamu/core/testing/usage';
 import { invitation, organization, user } from '@zamu/db';
 import { createTestDatabase, type TestDatabase } from '@zamu/db/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -29,10 +31,10 @@ afterAll(async () => {
   await database?.drop();
 });
 
-async function waitForJob(id: string, timeoutMs = 15_000) {
+async function waitForJob(id: string, name: string = INVITATIONS_EXPIRE, timeoutMs = 15_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const [job] = (await worker?.boss.findJobs(INVITATIONS_EXPIRE, { id })) ?? [];
+    const [job] = (await worker?.boss.findJobs(name, { id })) ?? [];
     if (job && (job.state === 'completed' || job.state === 'failed')) return job;
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
@@ -93,6 +95,31 @@ describe('startWorker', () => {
       from: new Date('2026-07-15T00:00:00Z'),
     });
     expect(summer?.toISOString()).toBe('2026-07-15T00:30:00.000Z');
+  });
+
+  it('M11: prunes usage events at 03:30 in APP_TIME_ZONE', async () => {
+    if (!worker) throw new Error('worker not started');
+    expect(await worker.boss.getSchedule(USAGE_PRUNE)).toMatchObject({
+      name: USAGE_PRUNE,
+      cron: '30 3 * * *',
+      timezone: 'Europe/Paris',
+    });
+    const [workspace] = await worker.db
+      .insert(organization)
+      .values({ name: 'Usage', slug: `usage-${randomUUID()}` })
+      .returning({ id: organization.id });
+    if (!workspace) throw new Error('fixture insert failed');
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+    await createUsageEventRow(worker.db, { workspaceId: workspace.id, occurredAt: daysAgo(181) });
+    const kept = await createUsageEventRow(worker.db, {
+      workspaceId: workspace.id,
+      occurredAt: daysAgo(179),
+    });
+
+    const id = await worker.boss.send(USAGE_PRUNE, {});
+    if (!id) throw new Error('job not sent');
+    expect(await waitForJob(id, USAGE_PRUNE)).toMatchObject({ state: 'completed', output: { deleted: 1 } });
+    expect((await usageEventsOf(worker.db, workspace.id)).map((event) => event.id)).toEqual([kept.id]);
   });
 
   it('runs invitations.expire end to end and stores the output', async () => {

@@ -28,12 +28,14 @@ export const GetGitConnectionInput = z.object({ id: GitConnectionId });
 /** Every connection of the workspace (any member), with `usedBy` and `encryptionReady`. -> GitConnectionList */
 export const listConnectionsFn = createServerFn({ method: 'GET' })
   .validator(inWorkspace())
-  .handler(({ data }) => run(data.workspace, (core, actor) => listConnections(core, actor)));
+  .handler(({ data }) => run('listConnections', data, (core, actor) => listConnections(core, actor)));
 
 /** One connection (any member). -> GitConnection */
 export const getConnectionFn = createServerFn({ method: 'GET' })
   .validator(inWorkspace(GetGitConnectionInput))
-  .handler(({ data }) => run(data.workspace, (core, actor) => getConnection(core, actor, data.input.id)));
+  .handler(({ data }) =>
+    run('getConnection', data, (core, actor) => getConnection(core, actor, data.input.id)),
+  );
 
 /**
  * Tests the token, then saves the connection (owners and admins). A token that does not work
@@ -42,17 +44,23 @@ export const getConnectionFn = createServerFn({ method: 'GET' })
  */
 export const createConnectionFn = createServerFn({ method: 'POST' })
   .validator(inWorkspace(CreateGitConnectionInput))
-  .handler(({ data }) => run(data.workspace, (core, actor) => createConnection(core, actor, data.input)));
+  .handler(({ data }) =>
+    run('createConnection', data, (core, actor) => createConnection(core, actor, data.input)),
+  );
 
 /** Renames and/or replaces the token (tested first). -> GitConnection */
 export const updateConnectionFn = createServerFn({ method: 'POST' })
   .validator(inWorkspace(UpdateGitConnectionInput))
-  .handler(({ data }) => run(data.workspace, (core, actor) => updateConnection(core, actor, data.input)));
+  .handler(({ data }) =>
+    run('updateConnection', data, (core, actor) => updateConnection(core, actor, data.input)),
+  );
 
 /** Deletes it; mirrors that used it pause. -> GitConnectionDeleted ({ id, pausedProjects }) */
 export const deleteConnectionFn = createServerFn({ method: 'POST' })
   .validator(inWorkspace(DeleteGitConnectionInput))
-  .handler(({ data }) => run(data.workspace, (core, actor) => deleteConnection(core, actor, data.input)));
+  .handler(({ data }) =>
+    run('deleteConnection', data, (core, actor) => deleteConnection(core, actor, data.input)),
+  );
 
 /**
  * Tests an unsaved token ({ provider, host, token }), a saved connection ({ id }, stores the result)
@@ -60,4 +68,6 @@ export const deleteConnectionFn = createServerFn({ method: 'POST' })
  */
 export const testConnectionFn = createServerFn({ method: 'POST' })
   .validator(inWorkspace(TestGitConnectionInput))
-  .handler(({ data }) => run(data.workspace, (core, actor) => testConnection(core, actor, data.input)));
+  .handler(({ data }) =>
+    run('testConnection', data, (core, actor) => testConnection(core, actor, data.input)),
+  );

@@ -4,8 +4,11 @@
 // 0.10: the request's workspace comes from its x-zamu-workspace header (else the one used last), and a
 // signed-in person outside it gets NOT_A_MEMBER rather than UNAUTHORIZED, so the screen can send them
 // to a workspace of theirs instead of the sign-in page.
+// M11: a named call becomes a usage event, fn.<name>, when its caller is known (server/usage.ts).
 import { type ActorResult, resolveActor } from '@zamu/auth';
+import { PROBLEM_STATUS } from '@zamu/contracts';
 import { type Actor, type CoreContext, isCoreError, problemCodeOf } from '@zamu/core';
+import { recordCall } from '../../server/usage';
 import { failure, type SettingsResult } from './result';
 
 const SIGN_IN_AGAIN = 'Sign in again to continue.';
@@ -37,14 +40,47 @@ export async function runAs<T>(
   }
 }
 
+/** The server function behind a call, for usage analytics. */
+export interface ServerFnCall {
+  /** The function's name without Fn: listApiKeys. */
+  name: string;
+  /** Its checked input, read for the project and task it names. */
+  input?: unknown;
+}
+
 /**
  * Resolves the actor from the request headers (session cookie or API key, and x-zamu-workspace), then
- * calls `service`.
+ * calls `service`. With `call`, the outcome is recorded as a usage event.
  */
 export async function runForRequest<T>(
   core: CoreContext,
   headers: Headers,
   service: (core: CoreContext, actor: Actor) => Promise<T>,
+  call?: ServerFnCall,
 ): Promise<SettingsResult<T>> {
-  return runAs(core, await resolveActor(core, { headers }), service);
+  const startedAt = performance.now();
+  const caller = await resolveActor(core, { headers });
+  const record = (status: number, code: string | null) => {
+    if (!call) return;
+    recordCall(core, {
+      name: `fn.${call.name}`,
+      transport: 'fn',
+      method: null,
+      actor: caller.actor,
+      headers,
+      input: call.input,
+      status,
+      code,
+      startedAt,
+    });
+  };
+  try {
+    const result = await runAs(core, caller, service);
+    if (result.ok) record(200, null);
+    else record(PROBLEM_STATUS[result.error.code], result.error.code);
+    return result;
+  } catch (error) {
+    record(500, 'INTERNAL_SERVER_ERROR');
+    throw error;
+  }
 }

@@ -43,6 +43,7 @@ describe('readServerConfig', () => {
       encryptionKey: undefined,
       gitHosts: { allowPrivate: false, httpHosts: [] },
       workspaceCreation: 'everyone',
+      usageAnalytics: false,
     });
   });
 
@@ -55,6 +56,19 @@ describe('readServerConfig', () => {
     expect(problems({ ...BASE, WORKSPACE_CREATION: 'admins' })).toEqual([
       'WORKSPACE_CREATION must be "everyone" or "owners" (got "admins").',
     ]);
+  });
+
+  it('reads USAGE_ANALYTICS, off unless it says on, and refuses other values', () => {
+    const read = (value: string) => readServerConfig({ ...BASE, USAGE_ANALYTICS: value }).usageAnalytics;
+    expect(read('on')).toBe(true);
+    expect(read(' On ')).toBe(true);
+    expect(read('off')).toBe(false);
+    expect(read('')).toBe(false);
+    for (const value of ['true', '1', 'yes']) {
+      expect(problems({ ...BASE, USAGE_ANALYTICS: value })).toEqual([
+        `USAGE_ANALYTICS must be "on" or "off" (got "${value}").`,
+      ]);
+    }
   });
 
   it('reads OIDC_WORKSPACE with single sign-on', () => {

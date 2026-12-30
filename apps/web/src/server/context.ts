@@ -5,9 +5,10 @@
 // Framework-free on purpose: tests and scripts import it without TanStack Start.
 // M6: requestSource reads the machine and branch the CLI sends with every request into the actor.
 // 0.10: WORKSPACE_CREATION reaches core as `workspaceCreation`.
+// M11: USAGE_ANALYTICS decides whether `usage` records; closeServerContext writes what it still holds.
 import { type Auth, createAuth } from '@zamu/auth';
 import { type EntrySource, parseSourceHeader, SOURCE_HEADERS } from '@zamu/contracts';
-import type { CoreContext } from '@zamu/core';
+import { type CoreContext, createUsageRecorder, type UsageRecorder } from '@zamu/core';
 import { createDb, type Db, type DbHandle } from '@zamu/db';
 import { readServerConfig, type ServerEnv } from './config';
 import { createJobProducer, type JobProducer } from './jobs';
@@ -20,6 +21,8 @@ export interface ServerContext extends CoreContext {
   pool: DbHandle['pool'];
   /** Sends background jobs (Backlog.md refreshes); started on first use. */
   jobs: JobProducer;
+  /** Records usage events, or drops them while USAGE_ANALYTICS is off. */
+  usage: UsageRecorder;
 }
 
 /**
@@ -33,6 +36,7 @@ export function createServerContext(env: ServerEnv = process.env): ServerContext
   pool.on('error', (error) => console.error('server: idle database connection failed:', error.message));
   const auth = createAuth({ db, secret: config.secret, baseUrl: config.baseUrl, config: config.auth });
   const jobs = createJobProducer(config.databaseUrl);
+  const usage = createUsageRecorder(db, { enabled: config.usageAnalytics, onError: logUsageError });
   // PUBLIC_URL builds invitation and webhook links; it matches BETTER_AUTH_URL unless a proxy says
   // otherwise. Git: core's default provider factory (@zamu/git-providers createProvider) is used.
   return {
@@ -40,12 +44,23 @@ export function createServerContext(env: ServerEnv = process.env): ServerContext
     auth,
     pool,
     jobs,
+    usage,
     publicUrl: config.publicUrl,
     timeZone: config.timeZone,
     ...(config.encryptionKey ? { encryptionKey: config.encryptionKey } : {}),
     gitHosts: config.gitHosts,
     workspaceCreation: config.workspaceCreation,
   };
+}
+
+/** A failed write names its cause only: the query's own message repeats every value of the batch. */
+function logUsageError(error: unknown): void {
+  const { cause } = error instanceof Error ? error : { cause: undefined };
+  const shown = cause ?? error;
+  console.error(
+    'server: usage events could not be written:',
+    shown instanceof Error ? shown.message : String(shown),
+  );
 }
 
 /**
@@ -70,4 +85,12 @@ export function getServerContext(): ServerContext {
   const store = globalThis as GlobalWithContext;
   store[globalKey] ??= createServerContext();
   return store[globalKey];
+}
+
+/**
+ * Called when the server shuts down (plugins/config-check.ts), after the last request: writes the
+ * usage events still in memory. Does nothing when no request ever built the context.
+ */
+export async function closeServerContext(): Promise<void> {
+  await (globalThis as GlobalWithContext)[globalKey]?.usage.stop();
 }

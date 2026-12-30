@@ -28,32 +28,36 @@ import { inWorkspace, runInWorkspace as run } from '../../lib/server-fn';
 
 export const listInvitationsFn = createServerFn({ method: 'GET' })
   .validator(inWorkspace())
-  .handler(({ data }) => run(data.workspace, (core, actor) => listInvitations(core, actor)));
+  .handler(({ data }) => run('listInvitations', data, (core, actor) => listInvitations(core, actor)));
 
 export const createInvitationFn = createServerFn({ method: 'POST' })
   .validator(inWorkspace(CreateInvitationInput))
-  .handler(({ data }) => run(data.workspace, (core, actor) => createInvitation(core, actor, data.input)));
+  .handler(({ data }) =>
+    run('createInvitation', data, (core, actor) => createInvitation(core, actor, data.input)),
+  );
 
 export const cancelInvitationFn = createServerFn({ method: 'POST' })
   .validator(inWorkspace(CancelInvitationInput))
-  .handler(({ data }) => run(data.workspace, (core, actor) => cancelInvitation(core, actor, data.input)));
+  .handler(({ data }) =>
+    run('cancelInvitation', data, (core, actor) => cancelInvitation(core, actor, data.input)),
+  );
 
 export const createAgentFn = createServerFn({ method: 'POST' })
   .validator(inWorkspace(CreateAgentInput))
-  .handler(({ data }) => run(data.workspace, (core, actor) => createAgent(core, actor, data.input)));
+  .handler(({ data }) => run('createAgent', data, (core, actor) => createAgent(core, actor, data.input)));
 
 export const removeMemberFn = createServerFn({ method: 'POST' })
   .validator(inWorkspace(RemoveMemberInput))
-  .handler(({ data }) => run(data.workspace, (core, actor) => removeMember(core, actor, data.input)));
+  .handler(({ data }) => run('removeMember', data, (core, actor) => removeMember(core, actor, data.input)));
 
 export const listApiKeysFn = createServerFn({ method: 'GET' })
   .validator(inWorkspace(ListApiKeysInput))
-  .handler(({ data }) => run(data.workspace, (core, actor) => listApiKeys(core, actor, data.input)));
+  .handler(({ data }) => run('listApiKeys', data, (core, actor) => listApiKeys(core, actor, data.input)));
 
 export const createApiKeyFn = createServerFn({ method: 'POST' })
   .validator(inWorkspace(CreateApiKeyInput))
-  .handler(({ data }) => run(data.workspace, (core, actor) => createApiKey(core, actor, data.input)));
+  .handler(({ data }) => run('createApiKey', data, (core, actor) => createApiKey(core, actor, data.input)));
 
 export const revokeApiKeyFn = createServerFn({ method: 'POST' })
   .validator(inWorkspace(RevokeApiKeyInput))
-  .handler(({ data }) => run(data.workspace, (core, actor) => revokeApiKey(core, actor, data.input)));
+  .handler(({ data }) => run('revokeApiKey', data, (core, actor) => revokeApiKey(core, actor, data.input)));
