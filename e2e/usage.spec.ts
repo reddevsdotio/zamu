@@ -600,9 +600,11 @@ test('a browser session becomes views, interface events and calls that name thei
   expect(calls).toContainEqual(
     expect.objectContaining({ name: 'tasks.list', route: routes.list, project: project.key, status: 200 }),
   );
-  expect(calls).toContainEqual(
-    expect.objectContaining({ name: 'tasks.timeline', route: routes.task, task: tasks.read.key }),
-  );
+  // The peek on the list loads the task's timeline too, and the task page then has it already. So the
+  // call comes from one page or the other, and names the one it came from.
+  const timelines = calls.filter((call) => call.name === 'tasks.timeline' && call.task === tasks.read.key);
+  expect(timelines.length).toBeGreaterThan(0);
+  for (const call of timelines) expect([routes.list, routes.task]).toContain(call.route);
 
   const everything = JSON.stringify(await exportedKind());
   const titles = Object.values(tasks).map((task) => task.title);
