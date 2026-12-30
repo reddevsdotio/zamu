@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { testWorkspace } from '~/lib/testing';
 import { WorkspaceProvider } from '~/lib/workspace';
 import { UIProvider, useHotkeys } from '~/ui';
+import { recordUsage } from '~/ui/usage.testing';
 import { CommandPalette } from './CommandPalette';
 import { RECENT_LIMIT, rememberTask, resetRecentForTests } from './recent';
 import {
@@ -494,5 +495,56 @@ describe('command palette', () => {
     await user.type(input(), 'harb');
     await user.keyboard('{Enter}');
     expect(ran.calls).toEqual(['project:HBR']);
+  });
+});
+
+describe('usage events', () => {
+  it('records a command once with its step, a task from the search, and never the text', async () => {
+    const user = userEvent.setup();
+    const { router } = renderPalette([
+      { id: 'task.status', title: 'Change status', section: 'task', run: statusStep() },
+    ]);
+    await screen.findByText('home');
+    const events = recordUsage();
+    act(() => openPalette());
+    await user.type(input(), 'change status');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(input()).toHaveAttribute('placeholder', 'Pick a status…'));
+    await user.keyboard('2');
+    await waitFor(() => expect(ran.calls).toEqual(['status:Todo']));
+    act(() => openPalette({ kind: 'all' }, 'button'));
+    await user.type(input(), 'offline');
+    await screen.findByRole('group', { name: 'Tasks' });
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/HBR-166$/));
+    expect(events).toEqual([
+      ['palette.open', 'shortcut'],
+      ['palette.run', 'task.status'],
+      ['palette.open', 'button'],
+      ['palette.run', 'navigate.task'],
+      ['task.open', 'page'],
+    ]);
+  });
+
+  it('records the pick of a step the palette opened at', async () => {
+    const user = userEvent.setup();
+    renderPalette();
+    await screen.findByText('home');
+    const events = recordUsage();
+    act(() =>
+      openPalette({
+        kind: 'step',
+        step: {
+          title: 'Set due date',
+          commands: [{ id: 'task.dueDate.today', title: 'Today', section: 'task', run: () => undefined }],
+        },
+      }),
+    );
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(events).toEqual([
+      ['palette.open', 'step'],
+      ['palette.run', 'task.dueDate'],
+    ]);
   });
 });

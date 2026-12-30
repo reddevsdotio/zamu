@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ProjectBacklogSummary, Task } from '@zamu/contracts';
 import { useState } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
+import { track } from '~/features/usage/track';
 import type { WorkspaceApi } from '~/lib/orpc';
 import { useApi } from '~/lib/workspace';
 import { CaretGlyph, cn, SourceBadge, SourceStatusDot } from '~/ui';
@@ -88,7 +89,10 @@ export function FromTheFile({ task, className }: { task: Task; className?: strin
   return (
     <section aria-label="From the file" className={cn('mt-auto border-t border-line-soft pt-2.5', className)}>
       <AriaButton
-        onPress={() => setOpen(!open)}
+        onPress={() => {
+          if (!open) track('task.section', 'file');
+          setOpen(!open);
+        }}
         aria-expanded={open}
         className="-mx-1.5 flex h-7.5 w-[calc(100%+12px)] cursor-pointer items-center gap-2 rounded-sm px-1.5 text-sm font-semibold text-fg-2 outline-none hover:bg-bg-grp focus-visible:focus-ring"
       >

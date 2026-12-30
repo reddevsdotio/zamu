@@ -74,7 +74,7 @@ export function NewFromBacklogDialog({ isOpen, onClose, ...props }: NewFromBackl
       width={640}
       top={40}
     >
-      <Dialog>
+      <Dialog usage="project.from-backlog.open">
         <NewFromBacklogForm onCancel={onClose} {...props} />
       </Dialog>
     </Modal>

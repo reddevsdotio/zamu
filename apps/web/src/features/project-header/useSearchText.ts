@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { track } from '~/features/usage/track';
 
 const SEARCH_DEBOUNCE_MS = 200;
 
@@ -23,6 +24,8 @@ export function useSearchText(urlValue: string | undefined, push: (q: string | u
   useEffect(() => {
     if (text === lastPushed.current) return;
     const timer = setTimeout(() => {
+      // One event per search, not per pause in the typing; never the text.
+      if (text.trim() && !lastPushed.current.trim()) track('tasks.search');
       lastPushed.current = text;
       pushRef.current(text.trim() ? text : undefined);
     }, SEARCH_DEBOUNCE_MS);

@@ -176,14 +176,16 @@ export function CyclesScreen({ projectKey }: { projectKey: string }) {
       down: () => move(1),
       up: () => move(-1),
       Enter: {
-        preventDefault: false,
-        handler: (event) => {
-          if (focused == null || isControl(event.target)) return;
-          event.preventDefault();
-          void navigate({ href: cycleHref(workspace, projectKey, focused) });
+        enabled: focused != null,
+        when: (event) => !isControl(event.target),
+        handler: () => {
+          if (focused != null) void navigate({ href: cycleHref(workspace, projectKey, focused) });
         },
       },
-      Escape: { preventDefault: false, handler: () => setFocused(null) },
+      Escape: {
+        enabled: focused != null,
+        handler: () => setFocused(null),
+      },
     },
     { enabled: rowNumbers.length > 0 },
   );

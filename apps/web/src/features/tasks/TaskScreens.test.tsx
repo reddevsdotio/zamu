@@ -20,6 +20,7 @@ import { displayStorageKey, resetDisplayOptionsForTests } from '~/features/views
 import { testWorkspace } from '~/lib/testing';
 import { WorkspaceProvider } from '~/lib/workspace';
 import { UIProvider, useHotkeys } from '~/ui';
+import { recordUsage } from '~/ui/usage.testing';
 import { createFakeApi, FAKE_PEOPLE, type FakeApi } from './fake-api';
 import { parseTaskListSearch, taskLinkRedirect } from './search';
 import { TaskListScreen } from './TaskListScreen';
@@ -485,5 +486,76 @@ describe('filters and states', () => {
     api.client.tasks.list = list;
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await findRow('PAY-1')).toBeInTheDocument();
+  });
+});
+
+describe('usage events of the list', () => {
+  it('records a group folded and opened by hand', async () => {
+    const user = userEvent.setup();
+    renderApp('/w/acme/p/PAY');
+    await findRow('PAY-1');
+    const events = recordUsage();
+    await user.keyboard('j{ArrowLeft}{Enter}');
+    await findRow('PAY-1');
+    expect(events).toEqual([
+      ['shortcut', 'J'],
+      ['shortcut', '←'],
+      ['tasks.group.toggle', 'closed'],
+      ['shortcut', '↵'],
+      ['tasks.group.toggle', 'open'],
+    ]);
+  });
+
+  it('does not record a key that has no row to act on', async () => {
+    const user = userEvent.setup();
+    renderApp('/w/acme/p/PAY');
+    await findRow('PAY-1');
+    const events = recordUsage();
+    await user.keyboard('{Enter} x{ArrowLeft}{ArrowRight}');
+    expect(events).toEqual([]);
+  });
+
+  it('records the search once, the selection and the switch to the board', async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp('/w/acme/p/PAY');
+    await findRow('PAY-1');
+    const events = recordUsage();
+    await user.keyboard('/');
+    await user.keyboard('num');
+    await waitFor(() => expect(searchOf(router).q).toBe('num'));
+    await user.keyboard('ber 3');
+    await waitFor(() => expect(searchOf(router).q).toBe('number 3'));
+    expect(events).toEqual([
+      ['shortcut', '/'],
+      ['tasks.search', null],
+    ]);
+    await user.clear(screen.getByRole('searchbox', { name: 'Search tasks' }));
+    await waitFor(() => expect(searchOf(router).q).toBeUndefined());
+    await findRow('PAY-1');
+    act(() => (document.activeElement as HTMLElement).blur());
+
+    events.length = 0;
+    await user.keyboard('jx{Shift>}{ArrowDown}{/Shift}');
+    const bar = screen.getByRole('toolbar', { name: '2 selected' });
+    await user.click(within(bar).getByRole('button', { name: 'More actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Copy keys/ }));
+    await user.click(within(bar).getByRole('button', { name: /^Status/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Status' });
+    await user.click(within(dialog).getByRole('menuitemradio', { name: /Done/ }));
+    await waitFor(() => expect(fake().calls.bulk).toHaveLength(1));
+    expect(events).toEqual([
+      ['shortcut', 'J'],
+      ['shortcut', 'X'],
+      ['shortcut', '⇧↓'],
+      ['tasks.bulk.menu', 'open'],
+      ['tasks.bulk', 'copy-keys'],
+      ['tasks.bulk.menu', 'copy-keys'],
+      ['task.status.way', 'menu'],
+      ['tasks.bulk', 'status'],
+    ]);
+
+    events.length = 0;
+    await user.click(screen.getByRole('radio', { name: 'Board' }));
+    expect(events).toEqual([['tasks.view', 'board']]);
   });
 });

@@ -23,6 +23,7 @@ import {
   shortCommit,
 } from '~/features/tasks/mirror';
 import { meQuery, timelineQuery } from '~/features/tasks/queries';
+import { track } from '~/features/usage/track';
 import { useApi } from '~/lib/workspace';
 import {
   Avatar,
@@ -220,7 +221,10 @@ export function TaskTimeline({
             <FilterTab
               key={item.id}
               isSelected={filter === item.id}
-              onPress={() => setFilter(item.id)}
+              onPress={() => {
+                track('task.timeline', item.id);
+                setFilter(item.id);
+              }}
               count={showCounts && counts ? counts[item.id] : null}
             >
               {item.label}
@@ -232,7 +236,10 @@ export function TaskTimeline({
         <div className="mt-1 flex flex-col gap-2.5">
           {earlier > 0 ? (
             <AriaButton
-              onPress={() => setShowAll(true)}
+              onPress={() => {
+                track('task.section', 'timeline');
+                setShowAll(true);
+              }}
               className="flex cursor-pointer items-center gap-2.5 rounded-sm text-sm text-fg-3 outline-none before:flex-1 before:border-t before:border-dashed before:border-line after:flex-1 after:border-t after:border-dashed after:border-line hover:text-fg-2 focus-visible:focus-ring"
             >
               {earlier} earlier · Show all

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { TaskBulkResult } from '@zamu/contracts';
 import { useCallback } from 'react';
 import { showFieldToast } from '~/features/task-fields/toast';
+import { track } from '~/features/usage/track';
 import { useApi } from '~/lib/workspace';
 import { describeError } from './errors';
 import {
@@ -81,6 +82,7 @@ export function useArchiveActions() {
   const run = useCallback(
     async (op: Op, keys: readonly string[], withUndo: boolean): Promise<boolean> => {
       if (keys.length === 0) return false;
+      if (keys.length > 1 && withUndo) track('tasks.bulk', op);
       try {
         await (op === 'archive' ? archiveAsync(keys) : restoreAsync(keys));
       } catch (error) {

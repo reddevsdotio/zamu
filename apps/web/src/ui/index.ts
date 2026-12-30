@@ -419,7 +419,7 @@ export { StatusGlyph, type StatusGlyphProps } from './StatusGlyph';
 export { StatusSquare, type StatusSquareProps } from './StatusSquare';
 export { Switch, type SwitchProps, SwitchTrack, type SwitchTrackProps } from './Switch';
 export { SystemActorDot } from './SystemActor';
-export { Tab, TabList, TabPanel, Tabs } from './Tabs';
+export { Tab, TabList, TabPanel, Tabs, type TabsProps } from './Tabs';
 export { Tag, type TagProps } from './Tag';
 export {
   SearchField,
@@ -433,6 +433,7 @@ export { Toast, type ToastProps } from './Toast';
 export { Tooltip, TooltipChip, type TooltipProps, TooltipTrigger } from './Tooltip';
 export { UIProvider } from './UIProvider';
 export { UpdateCard, type UpdateCardProps } from './UpdateCard';
+export { type DialogUsageName, type MenuUsageName, ReportOpen } from './usage';
 export {
   type HotkeyBinding,
   type HotkeyHandler,
@@ -440,6 +441,9 @@ export {
   isEditableTarget,
   matchesHotkey,
   parseHotkey,
+  reportShortcut,
+  shortcutKeys,
+  shortcutLabel,
   type UseHotkeysOptions,
   useHotkeys,
   useModEnter,

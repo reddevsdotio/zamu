@@ -81,7 +81,7 @@ function FinishContent({ task, status, onCancel, onMove }: FinishDialogProps) {
   useHotkeys({ 'Mod+Enter': onMove }, { allowInOverlays: true });
 
   return (
-    <Dialog>
+    <Dialog usage="task.finish.open">
       <div className="flex flex-col gap-2.5 px-4 pt-4.5 pb-3.5">
         <DialogTitle>
           {open === 0

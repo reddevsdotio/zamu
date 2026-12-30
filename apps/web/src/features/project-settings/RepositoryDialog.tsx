@@ -105,7 +105,7 @@ function Content({
   };
 
   return (
-    <Dialog>
+    <Dialog usage="repository.form.open">
       <form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
         <DialogHeader title={repository ? 'Change the repository' : 'Link a repository'} />
         <DialogBody className="gap-4">

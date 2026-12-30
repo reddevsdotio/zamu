@@ -1,5 +1,7 @@
+import type { UsageUiEventName } from '@zamu/contracts';
 import type { ReactNode } from 'react';
 import { ToggleButton, ToggleButtonGroup } from 'react-aria-components';
+import { trackKnown } from '~/features/usage/track';
 import { cn } from './cn';
 
 export interface SegmentedItem<K extends string = string> {
@@ -19,6 +21,8 @@ export interface SegmentedControlProps<K extends string = string> {
   /** Stretch to the container with equal segments and dividers (user menu theme switch). */
   fullWidth?: boolean;
   isDisabled?: boolean;
+  /** The usage event that records which segment was picked; its values are the items' ids. */
+  usage?: UsageUiEventName;
   className?: string;
 }
 
@@ -33,6 +37,7 @@ export function SegmentedControl<K extends string = string>({
   onChange,
   fullWidth = false,
   isDisabled,
+  usage,
   className,
   ...props
 }: SegmentedControlProps<K>) {
@@ -45,7 +50,9 @@ export function SegmentedControl<K extends string = string>({
       selectedKeys={[value]}
       onSelectionChange={(keys) => {
         const next = [...keys][0];
-        if (next != null && next !== value) onChange(String(next) as K);
+        if (next == null || next === value) return;
+        if (usage) trackKnown(usage, String(next));
+        onChange(String(next) as K);
       }}
       className={cn(
         'shrink-0 gap-0.5 rounded-md border border-line-soft bg-bg-grp p-0.5',

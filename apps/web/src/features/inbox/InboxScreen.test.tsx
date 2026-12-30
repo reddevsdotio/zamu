@@ -17,6 +17,7 @@ import { createFakeApi } from '~/features/tasks/fake-api';
 import { testWorkspace } from '~/lib/testing';
 import { WorkspaceProvider } from '~/lib/workspace';
 import { UIProvider } from '~/ui';
+import { recordUsage } from '~/ui/usage.testing';
 import { CLAUDE, createFakeInbox, type FakeInbox, notification, REVIEW_BOT, TOMAS } from './fixtures';
 import { InboxScreen, resetInboxFocusForTests } from './InboxScreen';
 import { inboxTabOf, parseInboxSearch } from './search';
@@ -464,5 +465,40 @@ describe('states', () => {
     inbox().failList = false;
     await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('region', { name: 'Today' })).toBeInTheDocument();
+  });
+});
+
+describe('usage events', () => {
+  it('records the filter, what was done with a notification, and the keys', async () => {
+    setUp();
+    renderInbox();
+    await screen.findByRole('region', { name: 'Today' });
+    const events = recordUsage();
+    const user = userEvent.setup();
+    await user.keyboard('ju');
+    await waitFor(() => expect(inbox().calls.read).toHaveLength(1));
+    await user.keyboard('u');
+    await waitFor(() => expect(inbox().calls.unread).toHaveLength(1));
+    await user.click(screen.getByRole('radio', { name: /^All/ }));
+    await user.keyboard('v');
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^Unread/ })).toBeChecked());
+    await user.keyboard('j');
+    act(() => (focusedRow() as HTMLElement).querySelector<HTMLElement>('a')?.focus());
+    await user.keyboard('{Enter}');
+    await screen.findByText(/^task page/);
+    expect(events).toEqual([
+      ['shortcut', 'J'],
+      ['shortcut', 'U'],
+      ['inbox.action', 'read'],
+      ['shortcut', 'U'],
+      ['inbox.action', 'unread'],
+      ['inbox.filter', 'all'],
+      ['shortcut', 'V'],
+      ['inbox.filter', 'unread'],
+      ['shortcut', 'J'],
+      ['shortcut', '↵'],
+      ['inbox.action', 'open'],
+      ['task.open', 'page'],
+    ]);
   });
 });

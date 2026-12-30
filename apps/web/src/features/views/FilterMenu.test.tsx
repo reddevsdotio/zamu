@@ -10,6 +10,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
+import { recordUsage } from '~/ui/usage.testing';
 import { FilterButton, FilterChips } from './FilterMenu';
 import { buildFilterFields, useProjectFilterFields } from './filter-fields';
 import type { TaskFilter } from './filters';
@@ -323,5 +324,31 @@ describe('filters in the URL', () => {
     expect(url.searchParams.get('task')).toBe('HBR-4');
     expect(url.searchParams.get('label')).toBe(`${BACKEND},${MOBILE}`);
     expect(url.searchParams.has('due')).toBe(false);
+  });
+});
+
+describe('usage events of the filter', () => {
+  it('records the field once per change, never its value or the text typed', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    const events = recordUsage();
+    await user.click(screen.getByRole('button', { name: 'Filter' }));
+    await user.keyboard('lab{ArrowDown}{Enter}');
+    await screen.findByRole('menu', { name: 'Labels' });
+    await waitFor(() => expect(screen.getByRole('searchbox', { name: 'Labels' })).toHaveFocus());
+    await user.keyboard('front{Enter}');
+    expect(current()).toEqual({ label: [FRONTEND] });
+    await user.keyboard('{Escape}{Escape}{Escape}{Escape}');
+    act(() => requestFilterMenu('due'));
+    await user.click(await screen.findByRole('menuitemradio', { name: /Overdue/ }));
+    expect(current()).toEqual({ label: [FRONTEND], due: 'overdue' });
+    await user.click(screen.getByRole('button', { name: 'Remove the labels filter' }));
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(events).toEqual([
+      ['tasks.filter', 'label'],
+      ['tasks.filter', 'due'],
+      ['tasks.filter.clear', 'label'],
+      ['tasks.filter.clear', 'all'],
+    ]);
   });
 });

@@ -51,6 +51,7 @@ export function StartGuardHost() {
             : `W${request.waitsFor.number}`
         }
         taskKey={request.key}
+        usage="task.start.open"
         onCancel={() => answer(false)}
         onStart={() => answer(true)}
       />
@@ -82,7 +83,7 @@ function ManyStartingContent({
   onAnswer: (start: boolean) => void;
 }) {
   return (
-    <Dialog role="alertdialog">
+    <Dialog role="alertdialog" usage="task.start.open">
       <ConfirmBody title={title}>{body}</ConfirmBody>
       <DialogFooter
         start={<span className="text-xs text-fg-3">Agents can’t start tasks in a locked wave.</span>}

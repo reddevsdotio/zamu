@@ -9,6 +9,7 @@
 import { desktopLinkFromWebUrl } from '@zamu/contracts';
 import { useSyncExternalStore } from 'react';
 import { useDesktop } from '~/features/desktop';
+import { track } from '~/features/usage/track';
 import { Toast } from '~/ui';
 
 /** Where the desktop app is published: the GitHub releases page. */
@@ -58,6 +59,7 @@ export function setDesktopOpenDepsForTests(deps: Partial<DesktopOpenDeps> | null
  * "Nothing opened?" toast shows. Returns false when the address can't become a zamu:// link.
  */
 export function openInDesktopApp(webUrl: string): boolean {
+  track('desktop.open');
   const link = desktopLinkFromWebUrl(webUrl);
   if (!link) return false;
   const deps = { ...browserDeps(), ...overrides };

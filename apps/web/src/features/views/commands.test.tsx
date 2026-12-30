@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetPaletteForTests, useRegisteredCommands } from '~/features/palette/registry';
+import { recordUsage } from '~/ui/usage.testing';
 import { useViewCommands } from './commands';
 import type { ViewLayout } from './display-options';
 import { FilterButton } from './FilterMenu';
@@ -91,5 +92,27 @@ describe('view commands', () => {
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByTestId('state')).toHaveTextContent('list:{}');
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+  });
+});
+
+describe('usage events', () => {
+  it('records V and the palette command as a change of view', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <View />
+        <Palette />
+      </>,
+    );
+    const events = recordUsage();
+    await user.keyboard('v');
+    await user.click(screen.getByRole('button', { name: 'Switch to list' }));
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(events).toEqual([
+      ['shortcut', 'V'],
+      ['tasks.view', 'board'],
+      ['tasks.view', 'list'],
+      ['tasks.filter.clear', 'all'],
+    ]);
   });
 });

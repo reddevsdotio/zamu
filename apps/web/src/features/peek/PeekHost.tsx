@@ -45,6 +45,7 @@ import {
   PriorityGlyph,
   ProgressMark,
   RequestMarker,
+  reportShortcut,
   Skeleton,
   StatusGlyph,
   SummaryBlock,
@@ -121,30 +122,35 @@ function usePeekKeys(request: PeekRequest, panel: RefObject<HTMLElement | null>,
         const next = current.keys[index + (key.toLowerCase() === 'j' ? 1 : -1)];
         event.preventDefault();
         event.stopPropagation();
+        reportShortcut(key, event);
         if (index >= 0 && next) movePeek(next);
         return;
       }
       if (key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
+        reportShortcut('Escape', event);
         closePeek();
         return;
       }
       if (key === 'Enter' && !event.shiftKey && !(inPanel && isControl(target))) {
         event.preventDefault();
         event.stopPropagation();
+        reportShortcut('Enter', event);
         openTask();
         return;
       }
       if ((key === 'u' || key === 'U') && !event.shiftKey && current.notification) {
         event.preventDefault();
         event.stopPropagation();
+        reportShortcut('u', event);
         current.notification.toggleRead();
         return;
       }
       if (key === ' ' && inPanel && !isControl(target)) {
         event.preventDefault();
         event.stopPropagation();
+        reportShortcut('Space', event);
         closePeek();
       }
     };
@@ -154,6 +160,7 @@ function usePeekKeys(request: PeekRequest, panel: RefObject<HTMLElement | null>,
       if (event.key !== ' ' || event.defaultPrevented || isEditableTarget(event.target)) return;
       if (isInOverlay(event.target) || isControl(event.target)) return;
       event.preventDefault();
+      reportShortcut('Space', event);
       closePeek();
     };
     window.addEventListener('keydown', onCapture, true);

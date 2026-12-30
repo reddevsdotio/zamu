@@ -93,6 +93,7 @@ export function WaveRow({ task, archived }: { task: Task; archived: boolean }) {
       </AriaButton>
       <Menu
         aria-label="Waves of the milestone"
+        usage="task.wave.menu"
         placement="bottom end"
         onAction={(key) => pick(String(key))}
         disabledKeys={plan.data ? [] : ['loading']}

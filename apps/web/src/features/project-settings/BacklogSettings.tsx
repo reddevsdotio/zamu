@@ -889,7 +889,7 @@ function MappingsSection({ status, canEdit }: { status: BacklogSourceStatus; can
         ) : null
       }
     >
-      <Tabs defaultSelectedKey="status">
+      <Tabs usage="backlog.mappings.tab" defaultSelectedKey="status">
         <div className="border-b border-line-soft">
           <TabList aria-label="Mapping kind">
             <Tab id="status" count={mappings.status.length} className="h-8">

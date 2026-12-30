@@ -247,7 +247,7 @@ export function NewWorkspaceDialog({ isOpen, onClose, ...props }: NewWorkspaceDi
       width={500}
       top={120}
     >
-      <Dialog>
+      <Dialog usage="workspace.new.open">
         <NewWorkspaceForm {...props} onCancel={onClose} layout="dialog" />
       </Dialog>
     </Modal>

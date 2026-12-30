@@ -75,7 +75,7 @@ export function EndCycleDialog({ isOpen, onClose, ...props }: EndCycleDialogProp
       width={540}
       top={70}
     >
-      <Dialog>
+      <Dialog usage="cycle.end.open">
         <EndCycleForm onCancel={onClose} {...props} />
       </Dialog>
     </Modal>

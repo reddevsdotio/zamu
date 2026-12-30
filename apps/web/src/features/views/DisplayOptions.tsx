@@ -1,4 +1,5 @@
 import { useRouter } from '@tanstack/react-router';
+import type { UsageUiEventValue } from '@zamu/contracts';
 import { type ReactNode, useState } from 'react';
 import {
   Button as AriaButton,
@@ -9,6 +10,7 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from 'react-aria-components';
+import { track, trackKnown } from '~/features/usage/track';
 import {
   Button,
   CaretGlyph,
@@ -17,6 +19,7 @@ import {
   type OptionItem,
   OptionRow,
   Popover,
+  ReportOpen,
   SegmentedControl,
   Switch,
 } from '~/ui';
@@ -157,6 +160,14 @@ export function DisplayOptionsPanel({
   pageGrouping,
 }: DisplayOptionsPanelProps) {
   const board = view === 'board';
+  const set = (option: UsageUiEventValue<'tasks.display'>, change: Partial<DisplayOptions>) => {
+    track('tasks.display', option);
+    onChange(change);
+  };
+  const reset = () => {
+    track('tasks.display', 'reset');
+    onReset();
+  };
   const groupItems = [
     ...(pageGrouping && !board ? [{ id: pageGrouping.id, label: pageGrouping.label }] : []),
     ...options(groupChoices, GROUP_BY_LABELS),
@@ -175,6 +186,7 @@ export function DisplayOptionsPanel({
           <Row label="Layout">
             <SegmentedControl<ViewLayout>
               aria-label="Layout"
+              usage="tasks.view"
               items={[
                 { id: 'list', label: 'List' },
                 { id: 'board', label: 'Board' },
@@ -191,6 +203,7 @@ export function DisplayOptionsPanel({
               value={groupValue}
               items={groupItems}
               onChange={(choice) => {
+                trackKnown('tasks.group', choice);
                 if (pageGrouping && choice === pageGrouping.id) {
                   pageGrouping.onChange(true);
                   return;
@@ -209,7 +222,7 @@ export function DisplayOptionsPanel({
               label="Swimlanes"
               value={value.swimlanes}
               items={laneItems}
-              onChange={(swimlanes) => onChange({ swimlanes })}
+              onChange={(swimlanes) => set('swimlanes', { swimlanes })}
             />
           </Row>
         ) : null}
@@ -218,7 +231,10 @@ export function DisplayOptionsPanel({
             label="Order by"
             value={value.orderBy}
             items={options(ORDER_BYS, ORDER_BY_LABELS)}
-            onChange={(orderBy) => onChange({ orderBy })}
+            onChange={(orderBy) => {
+              track('tasks.sort', orderBy);
+              onChange({ orderBy });
+            }}
           />
         </Row>
       </Section>
@@ -229,7 +245,7 @@ export function DisplayOptionsPanel({
               aria-label="Show subtasks as cards"
               isSelected={value.boardSubtasks === 'cards'}
               onChange={(on) =>
-                onChange({ boardSubtasks: (on ? 'cards' : 'expandable') satisfies BoardSubtasks })
+                set('subtasks', { boardSubtasks: (on ? 'cards' : 'expandable') satisfies BoardSubtasks })
               }
             />
           </Row>
@@ -239,7 +255,7 @@ export function DisplayOptionsPanel({
               label="Subtasks"
               value={value.listSubtasks}
               items={options(LIST_SUBTASKS, LIST_SUBTASK_LABELS)}
-              onChange={(listSubtasks) => onChange({ listSubtasks })}
+              onChange={(listSubtasks) => set('subtasks', { listSubtasks })}
             />
           </Row>
         )}
@@ -248,7 +264,7 @@ export function DisplayOptionsPanel({
             <Switch
               aria-label={board ? 'Show empty columns' : 'Show empty groups'}
               isSelected={value.showEmptyGroups}
-              onChange={(showEmptyGroups) => onChange({ showEmptyGroups })}
+              onChange={(showEmptyGroups) => set('empty-groups', { showEmptyGroups })}
             />
           </Row>
         ) : null}
@@ -257,7 +273,7 @@ export function DisplayOptionsPanel({
             label="Hide done tasks after"
             value={String(value.hideDoneAfterDays)}
             items={HIDE_DONE_CHOICES.map((days) => ({ id: String(days), label: hideDoneLabel(days) }))}
-            onChange={(days) => onChange({ hideDoneAfterDays: Number(days) })}
+            onChange={(days) => set('hide-done', { hideDoneAfterDays: Number(days) })}
           />
         </Row>
       </Section>
@@ -267,7 +283,7 @@ export function DisplayOptionsPanel({
           selectionMode="multiple"
           selectedKeys={TASK_PROPERTIES.filter((property) => value.properties[property])}
           onSelectionChange={(keys) =>
-            onChange({
+            set('properties', {
               properties: Object.fromEntries(
                 TASK_PROPERTIES.map((property) => [property, keys.has(property)]),
               ) as Record<TaskProperty, boolean>,
@@ -302,7 +318,7 @@ export function DisplayOptionsPanel({
                 label="Waiting tasks"
                 value={value.waiting}
                 items={options(WAITING_TASKS, WAITING_TASK_LABELS)}
-                onChange={(waiting) => onChange({ waiting })}
+                onChange={(waiting) => set('waiting', { waiting })}
               />
             </Row>
           ) : null}
@@ -312,7 +328,10 @@ export function DisplayOptionsPanel({
                 label="Archived tasks"
                 value={archived.shown ? 'shown' : 'hidden'}
                 items={ARCHIVED_ITEMS}
-                onChange={(choice) => archived.onChange(choice === 'shown')}
+                onChange={(choice) => {
+                  track('tasks.display', 'archived');
+                  archived.onChange(choice === 'shown');
+                }}
               />
             </Row>
           ) : null}
@@ -320,7 +339,7 @@ export function DisplayOptionsPanel({
       ) : null}
       <div className="flex items-center justify-between gap-2.5 px-3 py-2 text-xs text-fg-3">
         <span>Saved for you {place}</span>
-        <Button variant="ghost" size="sm" onPress={onReset} className="h-6 px-0 text-xs text-accent-text">
+        <Button variant="ghost" size="sm" onPress={reset} className="h-6 px-0 text-xs text-accent-text">
           Reset to default
         </Button>
       </div>
@@ -365,6 +384,7 @@ export function DisplayButton({
       </Button>
       <Popover placement="bottom start" offset={8} className="min-w-0 overflow-visible">
         <AriaDialog aria-label="Display options" className="outline-none">
+          <ReportOpen name="tasks.display" value="open" />
           {(() => {
             const panel: DisplayOptionsPanelProps = {
               view,

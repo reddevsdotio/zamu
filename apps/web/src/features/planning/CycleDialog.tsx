@@ -110,7 +110,7 @@ export function CycleDialog({ isOpen, onClose, ...props }: CycleDialogProps) {
       width={500}
       top={110}
     >
-      <Dialog>
+      <Dialog usage="cycle.form.open">
         <CycleForm onCancel={onClose} {...props} />
       </Dialog>
     </Modal>

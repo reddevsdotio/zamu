@@ -10,9 +10,11 @@ import {
   type PopoverProps,
   Separator,
 } from 'react-aria-components';
+import { trackKnown } from '~/features/usage/track';
 import { cn, composeTw } from './cn';
 import { Kbd } from './Kbd';
 import { Popover } from './ListBox';
+import { type MenuUsageName, ReportOpen } from './usage';
 
 export { MenuTrigger, SubmenuTrigger } from 'react-aria-components';
 
@@ -23,18 +25,33 @@ export { MenuTrigger, SubmenuTrigger } from 'react-aria-components';
 
 export interface MenuPopoverProps<T> extends MenuProps<T> {
   placement?: PopoverProps['placement'];
+  /**
+   * The usage event that records the menu: `open` when it opens, then the id of the item that was picked
+   * when the event lists it. The id of a member, project or label is never listed, so it is left out.
+   */
+  usage?: MenuUsageName;
 }
 
 /** Menu inside its popover. Use within MenuTrigger after the trigger Button. */
 export function Menu<T extends object>({
   placement = 'bottom end',
   className,
+  usage,
+  onAction,
   ...props
 }: MenuPopoverProps<T>) {
+  const act: MenuProps<T>['onAction'] = usage
+    ? (key, ...rest) => {
+        trackKnown(usage, String(key));
+        onAction?.(key, ...rest);
+      }
+    : onAction;
   return (
     <Popover placement={placement} className="min-w-44">
+      {usage ? <ReportOpen name={usage} value="open" /> : null}
       <AriaMenu
         {...props}
+        onAction={act}
         className={composeTw(className, 'flex max-h-80 flex-col gap-px overflow-auto p-1.5 outline-none')}
       />
     </Popover>

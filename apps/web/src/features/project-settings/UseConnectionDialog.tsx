@@ -75,7 +75,7 @@ function Content({
   };
 
   return (
-    <Dialog>
+    <Dialog usage="backlog.connection.open">
       <form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
         <DialogHeader title="Use another connection" />
         <DialogBody>

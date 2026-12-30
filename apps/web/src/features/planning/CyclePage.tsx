@@ -5,6 +5,7 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { Link } from 'react-aria-components';
 import { useOptionalQuickCreate } from '~/features/shell/quick-create';
 import { taskListQuery } from '~/features/tasks/queries';
+import { track } from '~/features/usage/track';
 import { clearedFilter, DisplayButton, FilterButton, FilterChips } from '~/features/views';
 import { useApi, useWorkspaceSlug } from '~/lib/workspace';
 import { workspacePath } from '~/lib/workspace-paths';
@@ -190,7 +191,12 @@ function ActiveCycle({ projectKey, cycle, selector }: ActiveCycleProps) {
   const newTask = () => quickCreate?.open(projectKey);
   const toBoard = () =>
     void navigate({ href: workspacePath(workspace, `/p/${projectKey}?view=board&cycle=${number}`) });
-  useHotkeys({ v: toBoard });
+  useHotkeys({
+    v: () => {
+      track('tasks.view', 'board');
+      toBoard();
+    },
+  });
 
   const onEnd = async (moveTo: number | 'none' | undefined) => {
     try {
@@ -302,7 +308,14 @@ function ActiveCycle({ projectKey, cycle, selector }: ActiveCycleProps) {
                 }
                 action={
                   view.filtered ? (
-                    <Button variant="secondary" size="sm" onPress={() => setFilter(clearedFilter(filter))}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onPress={() => {
+                        track('tasks.filter.clear', 'all');
+                        setFilter(clearedFilter(filter));
+                      }}
+                    >
                       Clear filters
                     </Button>
                   ) : null

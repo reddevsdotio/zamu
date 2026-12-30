@@ -227,7 +227,7 @@ function ConnectionForm({
   const title = editing ? `Edit ${editing.name}` : 'Add git connection';
 
   return (
-    <Dialog aria-label={title}>
+    <Dialog aria-label={title} usage="connections.form.open">
       <form noValidate onSubmit={save} className="flex min-h-0 flex-1 flex-col">
         <DialogHeader title={title} />
         <DialogBody>

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { track } from '~/features/usage/track';
 import { workspaceStorageKey } from '~/lib/storage-keys';
 
 // Navigation memory (plan call 6, shortcuts.md "Task view"): when a task is opened from a view, the
@@ -72,6 +73,8 @@ export function rememberTaskNavigation(
   list: TaskNavigationList,
   openedKey?: string,
 ): void {
+  // Every view calls this right before it opens a task's page.
+  if (openedKey) track('task.open', 'page');
   let keys = [...list.keys];
   if (keys.length > MAX_KEYS) {
     const index = openedKey ? Math.max(0, keys.indexOf(openedKey)) : 0;

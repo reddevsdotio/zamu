@@ -106,7 +106,7 @@ export function InviteContent({ onSubmit, close, hint, onCreated }: InviteConten
   }
 
   return (
-    <Dialog aria-label="Invite person">
+    <Dialog aria-label="Invite person" usage="members.invite.open">
       <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
         <DialogHeader title="Invite person" />
         <DialogBody>
