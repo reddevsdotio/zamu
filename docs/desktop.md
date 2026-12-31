@@ -260,3 +260,6 @@ and, if you turned on Open at login on Linux, `~/.config/autostart/io.reddevs.Za
 Nothing to configure. The app connects to the server's public address, the `BETTER_AUTH_URL` people use in
 the browser, and reads its version from `/api/healthz`. See
 [self-hosting.md](self-hosting.md#zamu-for-desktop).
+
+On a server with [usage analytics](usage.md) on, the pages in the app send the same events as in a browser, marked
+as `desktop` with the app's version.

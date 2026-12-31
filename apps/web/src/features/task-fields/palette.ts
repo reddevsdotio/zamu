@@ -10,6 +10,7 @@ import {
 import { labelsQuery } from '~/features/labels/queries';
 import type { Command, PaletteStep } from '~/features/palette/registry';
 import { cyclesQuery, membersQuery, milestonesQuery, relatedOf, taskQuery } from '~/features/tasks/queries';
+import { track } from '~/features/usage/track';
 import type { WorkspaceApi } from '~/lib/orpc';
 import { toAssigneeRef } from './AssigneePicker';
 import type { FieldChange } from './apply';
@@ -149,9 +150,17 @@ export async function fieldStep(
     case 'status':
       return step(
         TASK_STATUSES.map((status, index) =>
-          command(status, TASK_STATUS_LABELS[status], () => void apply(targets, { status }), {
-            shortcut: String(index + 1),
-          }),
+          command(
+            status,
+            TASK_STATUS_LABELS[status],
+            () => {
+              if (targets.some((task) => task.status !== status)) track('task.status.way', 'palette');
+              void apply(targets, { status });
+            },
+            {
+              shortcut: String(index + 1),
+            },
+          ),
         ),
       );
     case 'priority':

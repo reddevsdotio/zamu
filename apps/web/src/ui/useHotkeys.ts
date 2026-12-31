@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { trackKnown } from '~/features/usage/track';
 
 /**
  * Global keyboard shortcuts.
@@ -13,6 +14,10 @@ import { useEffect, useRef } from 'react';
  *
  * The listener runs in the bubble phase on `document`, so components that handle a key themselves
  * (a modal closing on Esc, a table moving on arrow keys) stop it before it gets here.
+ *
+ * Every shortcut that fires is one `shortcut` usage event with its keys, written here and nowhere else.
+ * The few shortcuts with a listener of their own (G then a letter, the board's cards, the peek) call
+ * reportShortcut(). The allowed keys are listed in packages/contracts/src/usage.ts.
  */
 export type HotkeyHandler = (event: KeyboardEvent) => void;
 
@@ -21,7 +26,21 @@ export interface HotkeyBinding {
   /** Fire even when focus is in a text field. Defaults to true for Mod/Ctrl/Meta/Alt combos. */
   allowInInputs?: boolean;
   enabled?: boolean;
-  /** Call preventDefault on the event. Default true. */
+  /**
+   * Take the key only when this answers true; otherwise it stays with the focused element and the
+   * browser (Enter on a link). For a handler that opens another page, so the shortcut is recorded on
+   * this one.
+   */
+  when?: (event: KeyboardEvent) => boolean;
+  /**
+   * False when the key has nothing to act on (X with no row focused). The key is still taken and the
+   * handler still runs, but no shortcut is recorded.
+   */
+  acts?: (event: KeyboardEvent) => boolean;
+  /**
+   * Call preventDefault on the event. Default true. With false the handler decides: it calls
+   * preventDefault() itself when it takes the key, and only then has the shortcut fired.
+   */
   preventDefault?: boolean;
 }
 
@@ -102,6 +121,57 @@ export function matchesHotkey(
   return isSymbol || !event.shiftKey;
 }
 
+/** How a key of a combo is written in the interface: ⇧, ⌘, ↵. */
+const KEY_LABELS: Record<string, string> = {
+  shift: '⇧',
+  mod: '⌘',
+  meta: '⌘',
+  cmd: '⌘',
+  ctrl: 'Ctrl',
+  alt: '⌥',
+  enter: '↵',
+  escape: 'Esc',
+  esc: 'Esc',
+  backspace: '⌫',
+  space: 'Space',
+  arrowup: '↑',
+  arrowdown: '↓',
+  arrowleft: '←',
+  arrowright: '→',
+  up: '↑',
+  down: '↓',
+  left: '←',
+  right: '→',
+  'code:bracketleft': '[',
+};
+
+/** The keys of each step of a shortcut: 'Shift+d' → [[⇧, D]], 'g h' → [[G], [H]]. */
+export function shortcutKeys(shortcut: string): string[][] {
+  return shortcut
+    .trim()
+    .split(/\s+/)
+    .map((step) =>
+      step
+        .split(/\+(?!$)/)
+        .map((part) => KEY_LABELS[part.toLowerCase()] ?? (part.length === 1 ? part.toUpperCase() : part)),
+    );
+}
+
+/** A shortcut as the shortcut list writes it: 'Shift+d' → ⇧D, 'g h' → G H, 'Mod+Enter' → ⌘↵. */
+export function shortcutLabel(shortcut: string): string {
+  return shortcutKeys(shortcut)
+    .map((keys) => keys.join(''))
+    .join(' ');
+}
+
+/**
+ * Records that a shortcut fired, written as in useHotkeys ('Shift+d', 'g h'). Call it before the
+ * shortcut acts, so the event lands on the page it was pressed on. A key held down counts once.
+ */
+export function reportShortcut(shortcut: string, event: Pick<KeyboardEvent, 'repeat'>): void {
+  if (!event.repeat) trackKnown('shortcut', shortcutLabel(shortcut));
+}
+
 const TEXT_INPUT_TYPES = new Set([
   'text',
   'search',
@@ -136,6 +206,7 @@ export function isInsideOverlay(target: EventTarget | null): boolean {
 }
 
 interface CompiledBinding {
+  combo: string;
   hotkey: ParsedHotkey;
   binding: HotkeyBinding;
 }
@@ -146,7 +217,7 @@ function compile(map: HotkeyMap): CompiledBinding[] {
     if (!value) continue;
     const binding = typeof value === 'function' ? { handler: value } : value;
     if (binding.enabled === false) continue;
-    compiled.push({ hotkey: parseHotkey(combo), binding });
+    compiled.push({ combo, hotkey: parseHotkey(combo), binding });
   }
   return compiled;
 }
@@ -163,12 +234,19 @@ export function useHotkeys(map: HotkeyMap, options: UseHotkeysOptions = {}): voi
       if (event.defaultPrevented || event.isComposing) return;
       const editable = isEditableTarget(event.target);
       const inOverlay = isInsideOverlay(event.target);
-      for (const { hotkey, binding } of compile(mapRef.current)) {
+      for (const { combo, hotkey, binding } of compile(mapRef.current)) {
         if (!matchesHotkey(event, hotkey, apple)) continue;
         const isCombo = hotkey.mod || hotkey.ctrl || hotkey.meta || hotkey.alt;
         if (editable && !(binding.allowInInputs ?? isCombo)) continue;
         if (inOverlay && !allowInOverlays) continue;
-        if (binding.preventDefault !== false) event.preventDefault();
+        if (binding.when && !binding.when(event)) return;
+        if (binding.preventDefault === false) {
+          binding.handler(event);
+          if (event.defaultPrevented) reportShortcut(combo, event);
+          return;
+        }
+        event.preventDefault();
+        if (binding.acts?.(event) ?? true) reportShortcut(combo, event);
         binding.handler(event);
         return;
       }
@@ -192,6 +270,7 @@ export function useModEnter(enabled: boolean, onModEnter: () => void): void {
       if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.isComposing) return;
       event.preventDefault();
       event.stopPropagation();
+      reportShortcut('Mod+Enter', event);
       handler.current();
     };
     document.addEventListener('keydown', onKeyDown, true);

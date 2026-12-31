@@ -7,7 +7,6 @@
 // Handler bodies (and the server-only imports they use) are stripped from the client bundle.
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { getRequestHeaders } from '@tanstack/react-start/server';
-import { resolveActor } from '@zamu/auth';
 import {
   CreateWorkspaceInput,
   DeleteWorkspaceInput,
@@ -36,6 +35,7 @@ import {
 import { z } from 'zod';
 import { inWorkspace, runInWorkspace } from '../../lib/server-fn';
 import { getServerContext } from '../../server/context';
+import { runForRequest } from '../settings/adapter';
 import { failure, type SettingsResult } from '../settings/result';
 
 export interface OpenedWorkspace {
@@ -54,7 +54,7 @@ export interface OpenedWorkspace {
 export const resolveWorkspaceFn = createServerFn({ method: 'GET' })
   .validator(inWorkspace())
   .handler(async ({ data }): Promise<SettingsResult<OpenedWorkspace>> => {
-    const result = await runInWorkspace(data.workspace, async (core, actor) => {
+    const result = await runInWorkspace('resolveWorkspace', data, async (core, actor) => {
       const found = await resolveWorkspaceSlug(core, data.workspace);
       // The actor lookup found the same slug a moment ago; only a rename in between misses here.
       if (!found || found.workspace.id !== actor.workspaceId) return null;
@@ -70,7 +70,9 @@ export const resolveWorkspaceFn = createServerFn({ method: 'GET' })
 /** Remembers the workspace as the one used last, so `/` lands there next time. Idempotent. */
 export const touchLastWorkspaceFn = createServerFn({ method: 'POST' })
   .validator(inWorkspace())
-  .handler(({ data }) => runInWorkspace(data.workspace, (core, actor) => touchLastWorkspace(core, actor)));
+  .handler(({ data }) =>
+    runInWorkspace('touchLastWorkspace', data, (core, actor) => touchLastWorkspace(core, actor)),
+  );
 
 export type LandingWorkspace =
   | { status: 'workspace'; slug: string }
@@ -83,11 +85,18 @@ export type LandingWorkspace =
  */
 export const landingWorkspaceFn = createServerFn({ method: 'GET' }).handler(
   async (): Promise<LandingWorkspace> => {
-    const core = getServerContext();
-    const result = await resolveActor(core, { headers: new Headers(getRequestHeaders()) });
-    if (!result.ok) return result.code === 'UNAUTHORIZED' ? { status: 'signed-out' } : { status: 'none' };
-    const mine = await listMyWorkspaces(core, result.actor.userId);
-    const workspace = mine.items.find((item) => item.id === result.actor.workspaceId);
+    const result = await runForRequest(
+      getServerContext(),
+      new Headers(getRequestHeaders()),
+      async (core, actor) => {
+        const mine = await listMyWorkspaces(core, actor.userId);
+        return mine.items.find((item) => item.id === actor.workspaceId);
+      },
+      { name: 'landingWorkspace' },
+    );
+    if (!result.ok)
+      return result.error.code === 'UNAUTHORIZED' ? { status: 'signed-out' } : { status: 'none' };
+    const workspace = result.data;
     return workspace ? { status: 'workspace', slug: workspace.slug } : { status: 'none' };
   },
 );
@@ -147,24 +156,26 @@ export const createWorkspaceFn = createServerFn({ method: 'POST' })
 export const updateWorkspaceFn = createServerFn({ method: 'POST' })
   .validator(inWorkspace(UpdateWorkspaceInput))
   .handler(({ data }) =>
-    runInWorkspace(data.workspace, (core, actor) => updateWorkspace(core, actor, data.input)),
+    runInWorkspace('updateWorkspace', data, (core, actor) => updateWorkspace(core, actor, data.input)),
   );
 
 /** What deleting the workspace would remove, for the confirm copy. */
 export const workspaceContentsFn = createServerFn({ method: 'GET' })
   .validator(inWorkspace())
-  .handler(({ data }) => runInWorkspace(data.workspace, (core, actor) => getWorkspaceContents(core, actor)));
+  .handler(({ data }) =>
+    runInWorkspace('workspaceContents', data, (core, actor) => getWorkspaceContents(core, actor)),
+  );
 
 /** Takes the person out of the workspace. Refused for the last owner and for agents' responsible person. */
 export const leaveWorkspaceFn = createServerFn({ method: 'POST' })
   .validator(inWorkspace(LeaveWorkspaceInput))
   .handler(({ data }) =>
-    runInWorkspace(data.workspace, (core, actor) => leaveWorkspace(core, actor, data.input)),
+    runInWorkspace('leaveWorkspace', data, (core, actor) => leaveWorkspace(core, actor, data.input)),
   );
 
 /** Deletes the workspace (owners) once its slug was typed again. */
 export const deleteWorkspaceFn = createServerFn({ method: 'POST' })
   .validator(inWorkspace(DeleteWorkspaceInput))
   .handler(({ data }) =>
-    runInWorkspace(data.workspace, (core, actor) => deleteWorkspace(core, actor, data.input)),
+    runInWorkspace('deleteWorkspace', data, (core, actor) => deleteWorkspace(core, actor, data.input)),
   );

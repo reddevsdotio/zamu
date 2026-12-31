@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { Dialog as AriaDialog } from 'react-aria-components';
 import { taskHref } from '~/features/shell/paths';
+import { track } from '~/features/usage/track';
 import { useApi, useWorkspaceSlug } from '~/lib/workspace';
 import {
   ArchivedTag,
@@ -32,6 +33,7 @@ import {
   closePalette,
   type PaletteOpenMode,
   type PaletteStep,
+  reportCommand,
   usePaletteOpen,
   useRegisteredCommands,
 } from './registry';
@@ -77,6 +79,8 @@ interface PaletteItem {
   chips?: readonly string[];
   checked?: boolean;
   disabledReason?: string;
+  /** What running the item is recorded as: a command's id. */
+  runs: string;
   /** The command behind the item; tasks open directly. */
   command?: Command;
   open?: () => void;
@@ -92,6 +96,8 @@ interface StepEntry {
   step: PaletteStep;
   /** The context pill of the step: the command's `context`. */
   context?: string;
+  /** The command that led here is recorded, so a pick in the step is not. */
+  recorded?: boolean;
 }
 
 export interface CommandPaletteProps {
@@ -113,6 +119,7 @@ function useDebounced<T>(value: T, ms: number): T {
 function commandItem(command: Command, query = ''): PaletteItem {
   return {
     id: `cmd:${command.id}`,
+    runs: command.id,
     label: command.title,
     title: highlightMatch(command.title, query),
     icon: command.icon,
@@ -132,6 +139,7 @@ function taskItem(
 ): PaletteItem {
   return {
     id: `${prefix}:${task.key}`,
+    runs: 'navigate.task',
     label: task.archived ? `${task.key} ${task.title}, archived` : `${task.key} ${task.title}`,
     title: highlightMatch(task.title, query),
     icon: <StatusGlyph status={task.status} decorative />,
@@ -246,6 +254,7 @@ function PalettePanel({ mode, userId, suggested = [] }: CommandPaletteProps & { 
   const hasArchivedResults = taskResults.some((result) => result.archived);
 
   const openTask = (key: string) => () => {
+    track('task.open', 'page');
     closePalette();
     void router.navigate({ href: taskHref(workspace, key) });
   };
@@ -338,6 +347,7 @@ function PalettePanel({ mode, userId, suggested = [] }: CommandPaletteProps & { 
         return [
           {
             id: `text:${command.id}`,
+            runs: command.id,
             label,
             title: label,
             icon: command.icon,
@@ -372,6 +382,9 @@ function PalettePanel({ mode, userId, suggested = [] }: CommandPaletteProps & { 
 
   const run = async (item: PaletteItem | undefined) => {
     if (!item || item.disabledReason || pending) return;
+    // One event per command: Set status, then Done in its step, is one. The palette can also open straight
+    // at a step (S with no picker on screen); the pick is then the command.
+    if (!top?.recorded) reportCommand(item.runs);
     if (item.open) {
       item.open();
       return;
@@ -391,7 +404,10 @@ function PalettePanel({ mode, userId, suggested = [] }: CommandPaletteProps & { 
       result = outcome;
     }
     if (result) {
-      setStack((current) => [...current, { step: result, context: command.context ?? context }]);
+      setStack((current) => [
+        ...current,
+        { step: result, context: command.context ?? context, recorded: true },
+      ]);
       setProjectsOnly(false);
       setQuery('');
       inputRef.current?.focus();

@@ -6,6 +6,8 @@ import type {
   HomeGroupKey,
   HomeItem,
   HomeTab,
+  TaskDrift,
+  TaskStatus,
   UserRef,
 } from '@zamu/contracts';
 import { describeActivity } from '~/features/tasks/format';
@@ -59,6 +61,7 @@ const GROUP_TITLES: Record<HomeGroupKey, string> = {
   mentions: 'Mentions',
   blocked: 'Blocked',
   overdue: 'Overdue',
+  drift: 'Status out of date',
   assigned: 'Assigned to you',
   dueThisWeek: 'Due this week',
   waiting: 'Waiting on a person',
@@ -88,6 +91,9 @@ export function groupHint(group: Pick<HomeGroup, 'key' | 'items'>, tab: HomeTab)
       return 'Unanswered';
     case 'blocked':
       return tab === 'mine' ? 'Your tasks waiting on another task' : '';
+    case 'drift':
+      // Blocked, Overdue and Assigned hold the viewer's own tasks only.
+      return tab === 'mine' ? "Your tasks and your agents'" : '';
     case 'assigned':
       return 'By due date, then priority';
     case 'waiting':
@@ -120,11 +126,16 @@ const MAX_BLOCKERS = 2;
 /**
  * A row's one pill, in this order: the group's own marker ("Merged with 2 open criteria", the
  * check-again chip, the due chip in Overdue, Due this week and Assigned, "Waits on PAY-120" in
- * Blocked), then blocked, overdue, open criteria ("3 of 5 criteria", left out once none is open),
- * blocks N. Urgent, cycle, unassigned and question show in the peek and the task view only.
+ * Blocked, why the status is out of date in its group), then blocked, overdue, open criteria ("3 of 5
+ * criteria", left out once none is open), blocks N, and last an out of date status: a hint that never
+ * takes another pill's place. Urgent, cycle, unassigned and question show in the peek and the task
+ * view only. `now` is useNow()'s value, which "Quiet for 12 days" needs.
  */
-export function rowPill(item: HomeItem, group: HomeGroupKey): RowPill | null {
+export function rowPill(item: HomeItem, group: HomeGroupKey, now: number | null = null): RowPill | null {
   const { reason, task } = item;
+  if (reason.kind === 'drift') {
+    return driftPill({ kind: reason.drift, since: reason.since }, task.status, now);
+  }
   if (reason.kind === 'mergedOpen') return { kind: 'pill', text: mergedOpenText(reason), tone: 'accent' };
   if (reason.kind === 'checkAgain') return { kind: 'checkAgain', on: reason.on, reason: reason.reason };
   if (reason.kind === 'blocked') {
@@ -149,7 +160,32 @@ export function rowPill(item: HomeItem, group: HomeGroupKey): RowPill | null {
   }
   const blocks = pills.find((pill) => pill.kind === 'blocks');
   if (blocks) return { kind: 'pill', text: `Blocks ${blocks.count}`, tone: 'default' };
-  return null;
+  const drift = pills.find((pill) => pill.kind === 'drift');
+  return drift ? driftPill({ kind: drift.drift, since: drift.since }, task.status, now) : null;
+}
+
+/** An out of date status as a pill, in the quiet tone: nobody waits on it. */
+function driftPill(drift: TaskDrift, status: TaskStatus, now: number | null): RowPill | null {
+  const text = driftText(drift, status, now);
+  return text ? { kind: 'pill', text, tone: 'default' } : null;
+}
+
+/**
+ * Why a status is out of date: "All items settled", "Started, still Todo", "Quiet for 12 days". Plain
+ * "Quiet" until the browser's clock is known. Null for a started task that was just moved out of
+ * Backlog and Todo: the cached row has the new status before Home loads again.
+ */
+export function driftText(drift: TaskDrift, status: TaskStatus, now: number | null): string | null {
+  switch (drift.kind) {
+    case 'settled':
+      return 'All items settled';
+    case 'started':
+      return status === 'backlog' || status === 'todo' ? `Started, still ${STATUS_LABELS[status]}` : null;
+    case 'quiet': {
+      const days = now == null || drift.since == null ? 0 : Math.floor(elapsed(drift.since, now) / DAY);
+      return days === 0 ? 'Quiet' : `Quiet for ${days} ${days === 1 ? 'day' : 'days'}`;
+    }
+  }
 }
 
 /** "now", "40 min", "21 h", "6 d", "5 w": the short age at the end of a row. */
@@ -164,10 +200,10 @@ export function shortAge(iso: string, now: number): string {
 
 /**
  * The end of a row: how long it has waited, and on some rows who it is about. Reviews count from
- * the move to In review, mentions from the comment, merged tasks from the merge, the rest from the
- * last update. Mentions name the author ("Tomás · 2 h"), Everyone names who a row waits on
- * ("Ana · 21 h"), and Agents names the person ("for Ana · 3 h"). Empty until the browser's clock is
- * known.
+ * the move to In review, mentions from the comment, merged tasks from the merge, quiet tasks from
+ * the last update or comment (as their pill does), the rest from the last update. Mentions name the
+ * author ("Tomás · 2 h"), Everyone names who a row waits on ("Ana · 21 h"), and Agents names the
+ * person ("for Ana · 3 h"). Empty until the browser's clock is known.
  */
 export function ageText(item: HomeItem, tab: HomeTab, now: number | null): string {
   if (now == null) return '';
@@ -175,7 +211,9 @@ export function ageText(item: HomeItem, tab: HomeTab, now: number | null): strin
   const at =
     reason.kind === 'review' || reason.kind === 'mention' || reason.kind === 'mergedOpen'
       ? reason.at
-      : task.updatedAt;
+      : reason.kind === 'drift' && reason.since
+        ? reason.since
+        : task.updatedAt;
   const age = shortAge(at, now);
   let who: string | null = null;
   if (tab === 'agents') {

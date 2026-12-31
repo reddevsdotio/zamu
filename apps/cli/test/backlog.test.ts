@@ -644,6 +644,12 @@ describe('the work record and Backlog.md (M6)', () => {
     expect(refused.detail).toContain('still mirrors Backlog.md');
     expect(requests).toHaveLength(1);
     await expect(stat(join(home, 'out'))).rejects.toThrow();
+    // --check exits 6 too, so a scheduled job can't read it as up to date (0) or behind (8).
+    const checked = await agent(
+      ['backlog', 'export', '--project', 'BACK', '--dir', home, '--check', '--json'],
+      { fetch },
+    );
+    expectFailure(checked, 6, 'PROJECT_MIRRORED');
   });
 
   it('zamu backlog export writes a switched project with its Backlog.md ids', async () => {

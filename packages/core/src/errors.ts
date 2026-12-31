@@ -9,7 +9,7 @@ import type {
   Task,
   UserRef,
 } from '@zamu/contracts';
-import { toProblemIssues } from '@zamu/contracts';
+import { batchIssuePath, toProblemIssues } from '@zamu/contracts';
 import { ZodError } from 'zod';
 
 export type CoreErrorCode = Extract<
@@ -29,6 +29,7 @@ export type CoreErrorCode = Extract<
   | 'SLUG_TAKEN'
   | 'SLUG_RESERVED'
   | 'LAST_OWNER'
+  | 'USAGE_OFF'
 >;
 
 export abstract class CoreError extends Error {
@@ -200,6 +201,17 @@ export class GateTasksOpen extends Conflict {
   }
 }
 
+// M11: usage analytics.
+
+/** Reading usage events or the summary while the server does not record usage (409). */
+export class UsageOff extends CoreError {
+  readonly code = 'USAGE_OFF' as const;
+
+  constructor(message = 'This server does not record usage. Set USAGE_ANALYTICS=on to start.') {
+    super(message);
+  }
+}
+
 /** The mirrored-problem extensions of an error, or undefined for other errors. */
 export function mirroredExtensions(error: unknown): MirroredProblemExtensions | undefined {
   return error instanceof MirroredError ? error.extensions : undefined;
@@ -207,6 +219,27 @@ export function mirroredExtensions(error: unknown): MirroredProblemExtensions | 
 
 export function isCoreError(error: unknown): error is CoreError {
   return error instanceof CoreError;
+}
+
+/**
+ * Runs one step for entry `index` of a batch (POST /tasks/batch). A refusal keeps its class and
+ * code, and its message and issues name the entry: path `parent` becomes `tasks[3].parent`.
+ * `field` is the field to name when the refusal names none.
+ */
+export async function atBatchEntry<T>(index: number, step: () => Promise<T>, field = ''): Promise<T> {
+  try {
+    return await step();
+  } catch (error) {
+    if (!isCoreError(error)) throw error;
+    const issues = (error.issues ?? [{ path: field, message: error.message }]).map((issue) => ({
+      path: batchIssuePath(index, issue.path),
+      message: issue.message,
+    }));
+    throw Object.assign(error, {
+      message: `${issues[0]?.path ?? batchIssuePath(index)}: ${error.message}`,
+      issues,
+    });
+  }
 }
 
 /** Parses `value` with `schema`, turning a ZodError into Invalid. */
@@ -238,4 +271,9 @@ function pgError(error: unknown): { code?: string; constraint?: string } | null 
 export function isUniqueViolation(error: unknown, constraint?: string): boolean {
   const pg = pgError(error);
   return pg?.code === '23505' && (constraint === undefined || pg.constraint === constraint);
+}
+
+/** True for a foreign key violation: the row names a row that is gone. */
+export function isForeignKeyViolation(error: unknown): boolean {
+  return pgError(error)?.code === '23503';
 }

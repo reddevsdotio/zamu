@@ -2,17 +2,18 @@
 // The workspace is the one the request resolved to, named by its current slug.
 // M9: the notification switches (notifications.ts stores them). Agents have none: theirs read as
 // all on.
+// M11: whether the server records usage, so the web app knows when to collect.
 import { DEFAULT_NOTIFICATION_SETTINGS, Me, UpdateMeInput } from '@zamu/contracts';
 import { schema } from '@zamu/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { z } from 'zod';
 import { type Actor, authorize, isSession } from './authz';
-import type { DbContext } from './context';
+import type { UsageContext } from './context';
 import { NotFound, parseInput } from './errors';
 import { loadUsers, userRef } from './internal';
 import { loadNotificationSettings, saveNotificationSettings } from './notifications';
 
-export async function getMe({ db }: DbContext, actor: Actor): Promise<Me> {
+export async function getMe({ db, usage }: UsageContext, actor: Actor): Promise<Me> {
   authorize(actor, 'workspace.read');
   const [[me], [workspace], notifications] = await Promise.all([
     db.select().from(schema.user).where(eq(schema.user.id, actor.userId)).limit(1),
@@ -58,6 +59,7 @@ export async function getMe({ db }: DbContext, actor: Actor): Promise<Me> {
     role: actor.role,
     auth: { method: isSession(actor) ? 'session' : 'api_key', scope },
     notifications: me.kind === 'agent' ? { ...DEFAULT_NOTIFICATION_SETTINGS } : notifications,
+    usageAnalytics: usage?.enabled ?? false,
   });
 }
 
@@ -67,7 +69,7 @@ export async function getMe({ db }: DbContext, actor: Actor): Promise<Me> {
  * in one transaction. Returns the updated Me.
  */
 export async function updateMe(
-  ctx: DbContext,
+  ctx: UsageContext,
   actor: Actor,
   input: z.input<typeof UpdateMeInput>,
 ): Promise<Me> {

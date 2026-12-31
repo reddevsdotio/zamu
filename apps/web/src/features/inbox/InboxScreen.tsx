@@ -8,6 +8,7 @@ import { showFieldToast, useTaskFieldKeys } from '~/features/task-fields';
 import { useNow } from '~/features/tasks/clock';
 import { describeError } from '~/features/tasks/errors';
 import { membersQuery, meQuery, taskQuery } from '~/features/tasks/queries';
+import { track } from '~/features/usage/track';
 import { rememberTaskNavigation } from '~/features/views';
 import { useApi, useWorkspaceId, useWorkspaceSlug } from '~/lib/workspace';
 import {
@@ -165,6 +166,7 @@ export function InboxScreen({ tab }: InboxScreenProps) {
   // ---- Actions -----------------------------------------------------------------------------------------
   const setTab = (next: InboxTab) => {
     if (next === tab) return;
+    track('inbox.filter', next);
     void navigate({
       to: '/w/$workspace/inbox',
       params: { workspace },
@@ -175,6 +177,7 @@ export function InboxScreen({ tab }: InboxScreenProps) {
 
   const openRow = (row: InboxRow) => {
     const task = row.head.task;
+    track('inbox.action', 'open');
     returnFocus = row.id;
     rememberTaskNavigation(
       workspaceId,
@@ -189,6 +192,7 @@ export function InboxScreen({ tab }: InboxScreenProps) {
   };
 
   const toggleRead = (row: InboxRow) => {
+    track('inbox.action', row.unread ? 'read' : 'unread');
     if (row.unread) {
       const ids = unreadIdsOf([row]);
       setKept((previous) => new Set([...previous, ...ids]));
@@ -315,12 +319,13 @@ export function InboxScreen({ tab }: InboxScreenProps) {
     },
     Enter: {
       enabled: focusedRow != null && !peekHere,
-      preventDefault: false,
-      handler: (event) => {
-        // A focused row handles Enter itself (a link opens, a group toggles); from the page, open it.
-        const target = event.target;
-        if (!focusedRow || (target !== document.body && target !== document.documentElement)) return;
-        event.preventDefault();
+      // From the page or the focused row; buttons keep their own Enter.
+      when: ({ target }) =>
+        target === document.body ||
+        target === document.documentElement ||
+        (focusedRow != null && target === elements.current.get(focusedRow.id)),
+      handler: () => {
+        if (!focusedRow) return;
         if (isGroup(focusedRow)) setGroup(focusedRow.id, !expanded.has(focusedRow.id));
         else openRow(focusedRow);
       },

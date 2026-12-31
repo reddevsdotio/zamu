@@ -165,6 +165,7 @@ zamu instructions creating       # search first, then a task with testable crite
 zamu instructions working        # the plan, a note after each step, checking what is proven
 zamu instructions finishing      # the final summary, In review, the final report
 zamu instructions planning       # the plan link, waves with gates, zamu milestones show
+zamu instructions checking       # check-again days, the "How to check" note, the sweep
 ```
 
 The work record is what an agent writes on the task as it works. See [Work record](#work-record).
@@ -187,9 +188,10 @@ What the block says depends on who owns the project's tasks. Zamu owns them, or 
 - The project mirrors Backlog.md. The block adds that the task files own the task fields and the work
   record, and that `zamu backlog refresh --wait` reads them after a push.
 - Zamu owns the project, which was never mirrored or was switched from a mirror. zamu replaces a Backlog.md
-  guidelines block in the file with one line, and `--json` reports that as `replacedBacklogBlock: true`. For
-  a switched project the zamu block also says the Backlog.md task files are a copy written by
-  `zamu backlog export`.
+  guidelines block in the file with one line, and `--json` reports that as `replacedBacklogBlock: true`. The
+  zamu block also says that any task files in the repository are a copy written by `zamu backlog export`. It
+  tells agents not to edit them and not to export after each change: a scheduled job does that where one is
+  set up.
 - zamu can't ask the server, because there is no key or no project here. It leaves a Backlog.md block alone.
 
 The Backlog.md guidelines block sits between `<!-- BACKLOG.MD GUIDELINES START -->` and
@@ -200,22 +202,23 @@ that tasks are in Zamu and that the `backlog` CLI is only for documents and deci
 
 Each group of commands has a section:
 
-| Section                                                                                    | Commands                                            |
-| ------------------------------------------------------------------------------------------ | --------------------------------------------------- |
-| [Tasks](#tasks)                                                                            | `zamu tasks list`, `show`, `create`, `update`       |
-| [Work record](#work-record)                                                                | The work record flags of `zamu tasks`, `zamu notes` |
-| [Labels, due dates, subtasks and blockers](#labels-due-dates-subtasks-and-blockers)        | Their flags on `zamu tasks`, `zamu labels`          |
-| [Milestones and cycles](#milestones-and-cycles)                                            | `zamu milestones`, `zamu cycles`                    |
-| [Waves and gates](#waves-and-gates)                                                        | `zamu milestones show`, `zamu waves`                |
-| [Pull requests, archive and check-again days](#pull-requests-archive-and-check-again-days) | `zamu pr`, `zamu tasks archive`, `restore`          |
-| [Comments](#comments)                                                                      | `zamu comments`                                     |
-| [Dashboard](#dashboard)                                                                    | `zamu dashboard`                                    |
-| [Inbox](#inbox)                                                                            | `zamu inbox`, `zamu inbox read`                     |
-| [Open a task](#open-a-task)                                                                | `zamu open`                                         |
-| [Projects](#projects)                                                                      | `zamu projects`                                     |
-| [Backlog.md mirrors](#backlogmd-mirrors)                                                   | `zamu backlog status`, `refresh`                    |
-| [Backlog.md export](#backlogmd-export)                                                     | `zamu backlog export`                               |
-| [Offline queue](#offline-queue)                                                            | `zamu queue`                                        |
+| Section                                                                                    | Commands                                                                  |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| [Tasks](#tasks)                                                                            | `zamu tasks list`, `show`, `create`, `update`, `zamu search`, `zamu show` |
+| [Work record](#work-record)                                                                | The work record flags of `zamu tasks`, `zamu notes`                       |
+| [Labels, due dates, subtasks and blockers](#labels-due-dates-subtasks-and-blockers)        | Their flags on `zamu tasks`, `zamu labels`                                |
+| [Milestones and cycles](#milestones-and-cycles)                                            | `zamu milestones`, `zamu cycles`                                          |
+| [Waves and gates](#waves-and-gates)                                                        | `zamu milestones show`, `zamu waves`                                      |
+| [Pull requests, archive and check-again days](#pull-requests-archive-and-check-again-days) | `zamu pr`, `zamu tasks archive`, `restore`                                |
+| [Comments](#comments)                                                                      | `zamu comments`                                                           |
+| [Dashboard](#dashboard)                                                                    | `zamu dashboard`                                                          |
+| [Inbox](#inbox)                                                                            | `zamu inbox`, `zamu inbox read`                                           |
+| [Open a task](#open-a-task)                                                                | `zamu open`                                                               |
+| [Projects](#projects)                                                                      | `zamu projects`                                                           |
+| [Backlog.md mirrors](#backlogmd-mirrors)                                                   | `zamu backlog status`, `refresh`                                          |
+| [Backlog.md export](#backlogmd-export)                                                     | `zamu backlog export`                                                     |
+| [Usage](#usage)                                                                            | `zamu usage events`, `lifecycle`, `summary`                               |
+| [Offline queue](#offline-queue)                                                            | `zamu queue`                                                              |
 
 These rules hold for every command:
 - Human output is a compact table with task keys first. zamu uses colour only when stdout is a terminal.
@@ -233,9 +236,13 @@ zamu tasks list                                   # every project you can read
 zamu tasks list --mine                            # your tasks in every project
 zamu tasks list --project PAY --status todo,in_progress --assignee me --limit 20
 zamu tasks list --project PAY,WEB --assignee agents
+zamu tasks list --search "failed payout"           # by text, in every project you can read
+zamu tasks list --mine --drift                    # your tasks whose status is out of date
 zamu tasks show PAY-142
+zamu tasks show PAY-142 --brief                   # the fields, criteria and done items only
 zamu tasks create --project PAY "Retry failed webhooks" --priority high --assignee claude-dev
 zamu tasks create "Retry failed webhooks"          # in a clone linked to PAY
+zamu tasks create --from tasks.json               # up to 100 tasks, all or none
 git log -1 --format=%B | zamu tasks create --project PAY "Follow up on the release" --description -
 zamu tasks update PAY-142 --status in_review
 zamu tasks update PAY-142 --assignee "Ana Ruiz" --priority urgent
@@ -252,6 +259,178 @@ zamu tasks update PAY-142 --unassign
   a comma-separated list.
 - `zamu tasks list` returns 50 tasks by default, and up to 200 with `--limit`. When there are more, it
   prints a cursor. Pass the cursor with `--cursor` to get the next page.
+- `zamu tasks create --help` and `zamu tasks update --help` list their flags in groups: Fields, Relations,
+  Work record and, on `update`, Check again.
+
+#### Search
+
+`zamu tasks list --search "text"` finds tasks by text in the title, the description, the key or the
+Backlog.md ID. `zamu search "text"` is the same command with fewer flags: `--project`, `--status`,
+`--archived`, `--limit` and `--cursor`.
+
+```sh
+zamu search "failed payout"                       # every project you can read, any status
+zamu search "failed payout" --project PAY --status todo,in_progress
+zamu tasks list --search "failed payout" --mine --sort updated
+```
+
+- The text is 2 to 200 characters. zamu matches it as one phrase and ignores case.
+- Both commands search every project you can read, also in a folder that has a project. `--project` narrows
+  them.
+- When nothing matches, zamu says where it looked and what it left out, and exits 0:
+
+```text
+$ zamu search "wombat backoff" --project PAY
+No tasks match "wombat backoff" in PAY.
+  Leave --project out to search every project you can read.
+  Archived tasks are left out: add --archived include.
+  The text is matched as one phrase: try a single word of it as well.
+```
+
+Search needs Zamu 0.16 or newer on the server. An older one gives exit code 5.
+
+#### Status out of date
+
+`zamu tasks list --drift` lists tasks whose status no longer says what is going on. A DRIFT column gives the
+reason:
+
+```text
+$ zamu tasks list --project PAY --drift
+KEY      STATUS       PRIORITY  DRIFT                ASSIGNEE                 TITLE
+PAY-125  Todo         Medium    started, still Todo  Ana Ruiz                 Show the refund reason on the invoice
+PAY-124  In progress  Medium    all items settled    claude-dev for Ana Ruiz  Resend a payout receipt from the support page
+PAY-126  In progress  Low       quiet 12 d           Ana Ruiz                 Compare card processor fees for Q1
+3 shown · Todo 1 · In progress 2
+```
+
+`--drift` alone takes every kind. Name one or more to narrow it, as in `--drift settled,started`:
+
+| Kind      | Tasks it lists                                                                                                      |
+| --------- | ------------------------------------------------------------------------------------------------------------------- |
+| `settled` | Backlog, Todo or In progress, with every criterion and done item checked or waived                                  |
+| `started` | Backlog or Todo, with at least one item checked                                                                     |
+| `quiet`   | In progress, with no change or comment for more than 7 days and no [check-again day](#check-again-days) after today |
+
+The same tasks show on Home in the web app, under Status out of date.
+
+#### Print part of a task
+
+`zamu tasks show` prints the whole task, its history included. These flags shorten it:
+
+```sh
+zamu tasks show PAY-142 --brief                   # the fields, the criteria and the done items
+zamu tasks show PAY-142 --section criteria,notes  # only these parts
+zamu tasks show PAY-142 --section comments --newest-first
+```
+
+- `--section` takes `criteria`, `dod`, `description`, `plan`, `summary`, `notes`, `comments` and `history`. It
+  repeats or takes a comma-separated list. `history` is the changes, without notes and comments.
+- zamu prints the parts in its own order, whatever order you name them in. An empty one prints `none`.
+- `--newest-first` turns the notes, the comments and the history around.
+- `--brief` and `--section` don't go together.
+- `--json` always prints the whole task, in the usual order.
+
+#### Create tasks from a file
+
+`zamu tasks create --from tasks.json` creates up to 100 tasks of one project, all or none. `--from -` reads
+the file from stdin.
+
+```json
+{
+  "project": "PAY",
+  "tasks": [
+    {
+      "ref": "ledger",
+      "title": "Ledger entries for payouts",
+      "priority": "high",
+      "milestone": "Payouts v2",
+      "wave": 1,
+      "criteria": ["Entries balance for every payout in the staging run"]
+    },
+    { "ref": "screens", "title": "Payout screens", "blockedBy": ["ledger"] },
+    { "title": "Empty state for payouts", "parent": "screens" }
+  ]
+}
+```
+
+```text
+$ zamu tasks create --from tasks.json --dry-run
+tasks.json is valid: 3 tasks for PAY. Nothing was created.
+REF      TITLE
+ledger   Ledger entries for payouts
+screens  Payout screens
+-        Empty state for payouts
+The server checks task keys, milestones, waves, cycles and assignees when you create them.
+
+$ zamu tasks create --from tasks.json
+Created 3 tasks in PAY.
+REF      KEY      TITLE
+ledger   PAY-127  Ledger entries for payouts
+screens  PAY-128  Payout screens
+-        PAY-129  Empty state for payouts
+```
+
+Only `title` is required. The fields of an entry:
+
+| Field                          | Value                                                                                         |
+| ------------------------------ | --------------------------------------------------------------------------------------------- |
+| `ref`                          | A name other entries use for this one: 1 to 32 letters, digits and dashes, unique in the file |
+| `title`, `description`, `plan` | Text. The description and the plan are Markdown.                                              |
+| `status`, `priority`           | As `--status` and `--priority` take them                                                      |
+| `assignee`                     | `me`, a member's name or email, or a user id                                                  |
+| `labels`                       | A list of label names. Labels the project doesn't have are created.                           |
+| `dueDate`                      | `YYYY-MM-DD`                                                                                  |
+| `parent`                       | A `ref` or a task key                                                                         |
+| `blockedBy`                    | A list of `ref`s and task keys                                                                |
+| `milestone`                    | The milestone's name or id                                                                    |
+| `wave`                         | The wave's number (`2` or `"W2"`), name or id. A number or a name needs `milestone`.          |
+| `cycle`                        | As `--cycle` takes it                                                                         |
+| `criteria`, `doneItems`        | Lists of one-line texts. The done items come after the project's default ones.                |
+| `skipDefaultDoneItems`         | `true` leaves the project's default done items out                                            |
+| `checkAgain`                   | `{ "on": "2026-12-03", "reason": "Waiting for the bank's answer" }`                           |
+- An entry may name one that comes later in the file.
+- Without `project` in the file, zamu uses `--project`, then the folder's project. When the file and
+  `--project` name different ones, zamu stops.
+- `--from` goes with `--project`, `--dry-run` and `--json` only. Everything else belongs in the file.
+- `--dry-run` checks the file on this machine and sends nothing.
+
+A refusal creates nothing and exits 1. It counts the entries from 1:
+
+```text
+$ zamu tasks create --from bad.json
+zamu: bad.json was refused. Nothing was created.
+  Task 2 "Payout screens", parent: Task PAY-999 not found
+```
+
+With `--json` the paths in `issues` are the API's, which count from 0 (`tasks[1].parent`). The other exit
+codes are the usual ones, such as 3 for an unknown assignee and 6 for a project that mirrors Backlog.md.
+
+zamu waits 30 seconds for the answer and never queues the file. If the connection breaks in between, the
+server may have created the tasks. Look with `zamu tasks list --project PAY --sort created` before you run
+the command again.
+
+#### Other names
+
+Some commands and flags answer to a second name. `--help` doesn't list the other names of flags.
+
+| You can type                                             | For                                           |
+| -------------------------------------------------------- | --------------------------------------------- |
+| `zamu task`                                              | `zamu tasks`                                  |
+| `zamu show PAY-142`                                      | `zamu tasks show PAY-142`                     |
+| `view` or `get`, after `tasks`, `projects`, `milestones` | `show`                                        |
+| `--add-label`, `--labels`                                | `--label` on `zamu tasks create` and `update` |
+| `--body`                                                 | `--description`                               |
+| `--notes`                                                | `--append-notes`                              |
+| `--title "text"` on `zamu tasks create`                  | The title as an argument                      |
+
+Any other unknown command or flag exits 1. When zamu can guess what you meant, it says so:
+
+```text
+$ zamu tasks comment PAY-142 "Looks good"
+error: unknown command 'comment'
+(Did you mean zamu comments add KEY "text"?)
+(add --help for usage)
+```
 
 ### Work record
 
@@ -285,7 +464,7 @@ zamu notes add PAY-142 "Backoff schedule covered by tests"
 | `--no-dod-defaults`                | `create`           | Leaves the project's default done items out.                         |
 | `--plan "text"`                    | `create`, `update` | Sets the plan (Markdown). An empty value clears it on `update`.      |
 | `--final-summary "text"`           | `update`           | Sets the final summary (Markdown). An empty value clears it.         |
-| `--append-notes "text"`            | `update`           | Adds a work note after the update. Repeated ones join into one note. |
+| `--append-notes "text"`            | `create`, `update` | Adds a work note after the change. Repeated ones join into one note. |
 
 #### How the flags work
 
@@ -301,6 +480,30 @@ zamu notes add PAY-142 "Backoff schedule covered by tests"
 - Criteria and done items are one line each, up to 500 characters, 50 per list. The plan and the summary
   take up to 50,000 characters.
 
+#### After an update that changes items
+
+zamu prints the numbered lists as they are now, so you don't need to read the task again. It adds a hint when
+the items and the status no longer agree:
+
+```text
+$ zamu tasks update PAY-125 --check-ac 2
+Updated PAY-125  Show the refund reason on the invoice
+Status    Todo
+Priority  Medium
+Assignee  Ana Ruiz
+Criteria  2 of 2 settled
+
+Acceptance criteria  2 of 2 settled
+  [x] 1  The invoice PDF prints the refund reason
+  [x] 2  Refunds without a reason print nothing extra
+
+Hint: every item of PAY-125 is settled. Move it to In review with --status in_review.
+```
+
+The other hint comes when you check an item of a task in Backlog or Todo:
+`Hint: PAY-125 is still Todo. Add --status in_progress when you start it.` zamu prints one hint at most, and
+none with `--json`.
+
 #### Work notes
 
 - `zamu notes add PAY-142 "text"` writes a work note, like `--append-notes`.
@@ -308,6 +511,8 @@ zamu notes add PAY-142 "Backoff schedule covered by tests"
   mentions.
 - `--append-notes` alone writes only the note. With other flags the note goes after the update, and a
   refused update writes no note.
+- On `zamu tasks create` the note goes after the task. When the note fails, the message names the task, which
+  exists by then.
 
 #### What `zamu tasks show` prints
 
@@ -318,6 +523,8 @@ zamu notes add PAY-142 "Backoff schedule covered by tests"
 4. The plan with who last wrote it.
 5. The history with notes, comments and changes. The heading counts them:
    `History · 7 notes · 2 comments · 18 changes`.
+
+To print less of it, see [Print part of a task](#print-part-of-a-task).
 
 #### What zamu refuses
 
@@ -621,7 +828,17 @@ writes to it.
 - `--no-check-again` clears the day, and so does moving the task to Done or Canceled.
 - `--reason` pairs with the `--check-again`, `--waive-ac` and `--waive-dod` before it, as for waives.
 - `zamu tasks list --waiting` lists tasks whose day is still ahead. `--ready-to-check` lists those whose day
-  has come.
+  has come. Both cover every project you can read, and print the day and the reason under each task.
+- `zamu instructions checking` has the loop: the day, a note headed "How to check", and the sweep that reads
+  it with `zamu tasks show KEY --section notes --newest-first`.
+
+```text
+$ zamu tasks list --ready-to-check
+KEY     STATUS       PRIORITY  ASSIGNEE  TITLE
+PAY-31  In progress  Medium    Ana Ruiz  Confirm last month's payout totals with finance
+  2026-12-13: Finance said they would answer by yesterday
+1 shown · In progress 1
+```
 
 #### What `zamu tasks show` adds
 
@@ -768,8 +985,55 @@ Windows and `xdg-open` on Linux, without a shell. `opened` in the JSON result is
 ```sh
 zamu projects list                                # with each project's linked repository
 zamu projects show PAY                            # repository, close on merge, webhook, hourly check, archive days
+zamu projects create CAP "Capture Intake"         # a new project
+zamu projects create CAP "Capture Intake" --link --agents
 zamu projects delete PAY --confirm PAY            # owners and admins; cannot be undone
 ```
+
+#### Create a project
+
+`zamu projects create KEY "Name"` creates a project and prints what `zamu projects show` prints.
+
+| Flag               | Effect                                                                                               |
+| ------------------ | ---------------------------------------------------------------------------------------------------- |
+| `--description`    | What the project is for. `-` reads it from stdin.                                                    |
+| `--repository URL` | Links this repository.                                                                               |
+| `--link`           | Links this clone's git remote, as `zamu link` does. It can't go with `--repository`.                 |
+| `--agents`         | Writes the zamu block into `AGENTS.md`, or `CLAUDE.md` when only that exists, as `zamu agents` does. |
+
+The last lines say how pull requests reach Zamu. With an owner's or admin's key they give the webhook address
+and where to add it:
+
+```text
+Webhook address: https://zamu.example.com/api/webhooks/repository/4kQz9vX2
+Add it on GitHub in the repository's Settings > Webhooks, with the secret you issue here: https://zamu.example.com/w/acme/p/CAP/settings/repository. Until then the hourly check reads the repository.
+```
+
+Agents and members can't issue the secret, and the address accepts nothing without one. They get this instead:
+
+```text
+The hourly check reads the repository without a webhook. For updates within seconds, an owner or admin sets one up here: https://zamu.example.com/w/acme/p/CAP/settings/repository
+```
+
+`zamu projects create` fails in these cases, and creates nothing in the first five:
+
+| Case                                                   | Exit code |
+| ------------------------------------------------------ | --------- |
+| The key is taken                                       | 1         |
+| Another project links the repository                   | 1         |
+| `--link` outside a clone, or in one without a remote   | 1         |
+| The API key can't write to the whole workspace         | 4         |
+| The server refused the connection                      | 5         |
+| The connection broke before the answer came            | 5         |
+| The project exists, but its block could not be written | 1         |
+
+In the last two zamu says that the project may exist, or does, and names the command to look or to finish. A
+new project never waits in the offline queue.
+
+zamu leaves out a user and password in the remote's address (`https://user:token@host/...`), here and in
+`zamu link`.
+
+#### Delete a project
 
 `zamu projects delete` deletes the project with its tasks, comments, history, milestones, cycles and
 Backlog.md mirror. There is no undo.
@@ -847,6 +1111,7 @@ zamu backlog export --dry-run                     # list what would change, writ
 zamu backlog export                               # write backlog/tasks, backlog/archive/tasks and backlog/milestones
 zamu backlog export --project PAY --dir docs/backlog
 zamu backlog export --force                       # write over uncommitted changes in the exported folders
+zamu backlog export --check                       # write nothing; exit 0 up to date, 8 behind
 ```
 
 - The files come from `GET /api/v1/projects/{key}/backlog/export`.
@@ -858,7 +1123,23 @@ zamu backlog export --force                       # write over uncommitted chang
 - zamu writes and removes nothing else in the folder. Documents, decisions, drafts, `config.yml` and files
   that aren't Markdown stay as they are.
 - `--json` prints `zamu.v1.backlog.export`. It holds the project, the folder, `dryRun`, the format the
-  files target and every file with its action (`created`, `updated`, `unchanged`, `removed`).
+  files target and every file with its action (`created`, `updated`, `unchanged`, `removed`). `counts` has
+  the number of files to `write` and to `remove`, and `check` is true with `--check`.
+
+`--check` compares the folder with what an export would write and remove, and prints how many files that is:
+
+```text
+$ zamu backlog export --check
+backlog is behind PAY: 3 files to write, 1 to remove.
+  zamu backlog export --dry-run lists them, and zamu backlog export writes them.
+```
+
+- It exits 0 when the folder matches and 8 when it is behind. Any other code means that the check failed: 1
+  without the folder, 5 without the server, 6 for a project that still mirrors.
+- It doesn't look at uncommitted changes, because it writes nothing.
+- It can't go with `--dry-run` or `--force` (exit 1).
+- [The Backlog.md page](https://github.com/reddevsdotio/zamu/blob/main/docs/backlog-md.md#keep-the-copy-current)
+  of Zamu's docs has a script that runs it every night and commits the copy when it is behind.
 
 Refusals and warnings:
 - zamu refuses (exit 1) when `tasks/`, `archive/tasks/`, `completed/` or `milestones/` have uncommitted
@@ -868,10 +1149,50 @@ Refusals and warnings:
 - The Backlog.md CLI lists nothing without a `config.yml` whose `task_prefix` matches the exported ids. zamu
   warns on stderr when the file is missing or the prefix differs.
 
+### Usage
+
+`zamu usage` shows how the workspace uses Zamu and how long its tasks stay in each status. It is for owners and
+admins, and for agents that act for one, with an API key for all projects. Any other key exits 4.
+
+```sh
+zamu usage events                                 # events per UTC day and kind
+zamu usage events --since 30d --kind api,cli
+zamu usage events --month 2026-12 --ndjson        # every event of that month, one per line
+zamu usage lifecycle --project PAY --milestone "Payouts v2"
+zamu usage summary --since 2026-12-01
+```
+
+- `--since` takes a day count (`30d`), a date (its start in UTC) or a time. `--until` takes a date or a time.
+  Without `--since`, `events` reads everything the server has, `lifecycle` 90 days and `summary` 30 days.
+- `--month YYYY-MM` is that calendar month in UTC. It can't go with `--since` or `--until`.
+- `--ndjson` prints the events as the API returns them, oldest first. Exit code 0 means that none is missing. It
+  can't go with `--json`.
+- `lifecycle` prints one row per task: the status, the time in it so far, the time in each status, the review
+  wait, how often the task was sent back and whether it is stuck. It covers every project without `--project`.
+- `summary` prints tables of at most 10 rows. `--json` has all of them.
+- `events` and `summary` exit 1 (`USAGE_OFF`) on a server that doesn't record usage. `lifecycle` works there.
+
+[Usage analytics](https://github.com/reddevsdotio/zamu/blob/main/docs/usage.md) in Zamu's docs says what the
+server records, and has a script that stores each month in a bucket.
+
+#### Command reports
+
+zamu reports the commands it runs to a server that records usage, and to no other. A report holds the command,
+its flag names without values, the task key, the exit code, the error code, the run time, the version, the
+machine and the branch. It never holds what you typed after a flag, a title or a search text.
+- Reports wait in `$XDG_STATE_HOME/zamu/usage.json` (`~/.local/state/zamu/usage.json`), at most 200. The next
+  command that reaches the server sends them.
+- A command waits at most 300 ms for them after its own work. Reporting prints nothing and never changes the
+  output or the exit code.
+- zamu deletes them when the server stops recording usage, at `zamu logout`, and when `zamu login` replaces the
+  key.
+
 ### Offline queue
 
-Every request has 5 seconds to connect and answer. When the server doesn't answer (it is down, restarting
-or unreachable), some writes on a task that already exists wait in a queue instead of failing.
+Every request has 5 seconds to connect and answer, `zamu tasks create --from` has 30, and `zamu backlog export`
+and `zamu usage` have 2 minutes. When the server
+doesn't answer (it is down, restarting or unreachable), some writes on a task that already exists wait in a
+queue instead of failing.
 
 ```sh
 zamu queue                                        # writes waiting for the server (offline queue)
@@ -890,7 +1211,7 @@ zamu prints `Queued: the server didn't answer. It will be sent on your next zamu
 code 7 (`zamu.v1.queued` with `--json`).
 
 Everything else fails with exit code 5 and queues nothing:
-- Creating a task.
+- Creating a task, or several from a file.
 - Every read.
 - An update that mixes a queueable flag with another one, such as `--check-ac 1 --priority high`. The error
   names the flags that can't wait.
@@ -960,60 +1281,67 @@ Every command takes `--json` and prints one versioned result:
 }
 ```
 
-| Command                  | Schema                      |
-| ------------------------ | --------------------------- |
-| `zamu login`             | `zamu.v1.login`             |
-| `zamu logout`            | `zamu.v1.logout`            |
-| `zamu whoami`            | `zamu.v1.whoami`            |
-| `zamu workspaces`        | `zamu.v1.workspaces`        |
-| `zamu dashboard`         | `zamu.v1.dashboard`         |
-| `zamu inbox`             | `zamu.v1.inbox`             |
-| `zamu inbox read`        | `zamu.v1.inbox.read`        |
-| `zamu open`              | `zamu.v1.open`              |
-| `zamu projects list`     | `zamu.v1.projects.list`     |
-| `zamu projects show`     | `zamu.v1.projects.show`     |
-| `zamu projects delete`   | `zamu.v1.projects.delete`   |
-| `zamu tasks list`        | `zamu.v1.tasks.list`        |
-| `zamu tasks show`        | `zamu.v1.tasks.show`        |
-| `zamu tasks create`      | `zamu.v1.tasks.create`      |
-| `zamu tasks update`      | `zamu.v1.tasks.update`      |
-| `zamu tasks archive`     | `zamu.v1.tasks.archive`     |
-| `zamu tasks restore`     | `zamu.v1.tasks.restore`     |
-| `zamu pr link`           | `zamu.v1.pr.link`           |
-| `zamu pr unlink`         | `zamu.v1.pr.unlink`         |
-| `zamu comments list`     | `zamu.v1.comments.list`     |
-| `zamu comments add`      | `zamu.v1.comments.add`      |
-| `zamu comments edit`     | `zamu.v1.comments.edit`     |
-| `zamu comments delete`   | `zamu.v1.comments.delete`   |
-| `zamu milestones list`   | `zamu.v1.milestones.list`   |
-| `zamu milestones create` | `zamu.v1.milestones.create` |
-| `zamu milestones update` | `zamu.v1.milestones.update` |
-| `zamu milestones show`   | `zamu.v1.milestone-plan`    |
-| `zamu waves add`         | `zamu.v1.wave`              |
-| `zamu waves update`      | `zamu.v1.wave`              |
-| `zamu waves remove`      | `zamu.v1.wave-removed`      |
-| `zamu waves put`         | `zamu.v1.milestone-plan`    |
-| `zamu waves pass`        | `zamu.v1.gate-result`       |
-| `zamu waves fail`        | `zamu.v1.gate-result`       |
-| `zamu cycles list`       | `zamu.v1.cycles.list`       |
-| `zamu cycles create`     | `zamu.v1.cycles.create`     |
-| `zamu cycles current`    | `zamu.v1.cycles.current`    |
-| `zamu cycles end`        | `zamu.v1.cycles.end`        |
-| `zamu link`              | `zamu.v1.link`              |
-| `zamu agents`            | `zamu.v1.agents`            |
-| `zamu backlog status`    | `zamu.v1.backlog.status`    |
-| `zamu backlog refresh`   | `zamu.v1.backlog.refresh`   |
-| `zamu backlog export`    | `zamu.v1.backlog.export`    |
-| `zamu notes add`         | `zamu.v1.notes.add`         |
-| `zamu instructions`      | `zamu.v1.instructions`      |
-| `zamu labels list`       | `zamu.v1.labels.list`       |
-| `zamu labels create`     | `zamu.v1.labels.create`     |
-| `zamu labels update`     | `zamu.v1.labels.update`     |
-| `zamu labels delete`     | `zamu.v1.labels.delete`     |
-| `zamu queue`             | `zamu.v1.queue.list`        |
-| `zamu queue drop`        | `zamu.v1.queue.drop`        |
-| a write that was queued  | `zamu.v1.queued`            |
-| any failure              | `zamu.v1.error`             |
+| Command                    | Schema                      |
+| -------------------------- | --------------------------- |
+| `zamu login`               | `zamu.v1.login`             |
+| `zamu logout`              | `zamu.v1.logout`            |
+| `zamu whoami`              | `zamu.v1.whoami`            |
+| `zamu workspaces`          | `zamu.v1.workspaces`        |
+| `zamu dashboard`           | `zamu.v1.dashboard`         |
+| `zamu inbox`               | `zamu.v1.inbox`             |
+| `zamu inbox read`          | `zamu.v1.inbox.read`        |
+| `zamu open`                | `zamu.v1.open`              |
+| `zamu projects list`       | `zamu.v1.projects.list`     |
+| `zamu projects show`       | `zamu.v1.projects.show`     |
+| `zamu projects create`     | `zamu.v1.projects.create`   |
+| `zamu projects delete`     | `zamu.v1.projects.delete`   |
+| `zamu tasks list`          | `zamu.v1.tasks.list`        |
+| `zamu search`              | `zamu.v1.tasks.list`        |
+| `zamu tasks show`          | `zamu.v1.tasks.show`        |
+| `zamu show`                | `zamu.v1.tasks.show`        |
+| `zamu tasks create`        | `zamu.v1.tasks.create`      |
+| `zamu tasks create --from` | `zamu.v1.tasks.batch`       |
+| `zamu tasks update`        | `zamu.v1.tasks.update`      |
+| `zamu tasks archive`       | `zamu.v1.tasks.archive`     |
+| `zamu tasks restore`       | `zamu.v1.tasks.restore`     |
+| `zamu pr link`             | `zamu.v1.pr.link`           |
+| `zamu pr unlink`           | `zamu.v1.pr.unlink`         |
+| `zamu comments list`       | `zamu.v1.comments.list`     |
+| `zamu comments add`        | `zamu.v1.comments.add`      |
+| `zamu comments edit`       | `zamu.v1.comments.edit`     |
+| `zamu comments delete`     | `zamu.v1.comments.delete`   |
+| `zamu milestones list`     | `zamu.v1.milestones.list`   |
+| `zamu milestones create`   | `zamu.v1.milestones.create` |
+| `zamu milestones update`   | `zamu.v1.milestones.update` |
+| `zamu milestones show`     | `zamu.v1.milestone-plan`    |
+| `zamu waves add`           | `zamu.v1.wave`              |
+| `zamu waves update`        | `zamu.v1.wave`              |
+| `zamu waves remove`        | `zamu.v1.wave-removed`      |
+| `zamu waves put`           | `zamu.v1.milestone-plan`    |
+| `zamu waves pass`          | `zamu.v1.gate-result`       |
+| `zamu waves fail`          | `zamu.v1.gate-result`       |
+| `zamu cycles list`         | `zamu.v1.cycles.list`       |
+| `zamu cycles create`       | `zamu.v1.cycles.create`     |
+| `zamu cycles current`      | `zamu.v1.cycles.current`    |
+| `zamu cycles end`          | `zamu.v1.cycles.end`        |
+| `zamu link`                | `zamu.v1.link`              |
+| `zamu agents`              | `zamu.v1.agents`            |
+| `zamu backlog status`      | `zamu.v1.backlog.status`    |
+| `zamu backlog refresh`     | `zamu.v1.backlog.refresh`   |
+| `zamu backlog export`      | `zamu.v1.backlog.export`    |
+| `zamu usage events`        | `zamu.v1.usage.events`      |
+| `zamu usage lifecycle`     | `zamu.v1.usage.lifecycle`   |
+| `zamu usage summary`       | `zamu.v1.usage.summary`     |
+| `zamu notes add`           | `zamu.v1.notes.add`         |
+| `zamu instructions`        | `zamu.v1.instructions`      |
+| `zamu labels list`         | `zamu.v1.labels.list`       |
+| `zamu labels create`       | `zamu.v1.labels.create`     |
+| `zamu labels update`       | `zamu.v1.labels.update`     |
+| `zamu labels delete`       | `zamu.v1.labels.delete`     |
+| `zamu queue`               | `zamu.v1.queue.list`        |
+| `zamu queue drop`          | `zamu.v1.queue.drop`        |
+| a write that was queued    | `zamu.v1.queued`            |
+| any failure                | `zamu.v1.error`             |
 
 ### Stability and format
 
@@ -1041,17 +1369,25 @@ Some errors carry more fields:
 
 `zamu.v1.tasks.show` holds these:
 
-| Field                              | What it holds                                                                                                   |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `activity`                         | Kept for v1 readers.                                                                                            |
-| `timeline`                         | Activity, comments and notes in one list, oldest first, told apart by `kind` (`activity`, `comment` or `note`). |
-| `timelineCounts`                   | The size of each filter (`all`, `comments`, `notes`, `history`).                                                |
-| `task`, the work record            | `criteria`, `doneItems`, `plan`, `planMeta`, `finalSummary` and `finalSummaryMeta`.                             |
-| `task`, from zamu 0.11.0           | `workBranch`, `pullRequests`, `checkAgain`, `closedAt`, `archivedAt`, `archivedBy` and `mergedOpen`.            |
-| Activity entries, from zamu 0.11.0 | `cause` and `system`.`system` says who acted when no person did: the git host, Zamu or Backlog.md.              |
-| `task`, from zamu 0.12.0           | `wave`: `id`, `number`, `name`, `locked` and `lockedUntil`.                                                     |
+| Field                              | What it holds                                                                                        |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `activity`                         | Kept for v1 readers.                                                                                 |
+| `timeline`                         | Activity, comments and notes in one list, oldest first. `kind` is `activity`, `comment` or `note`.   |
+| `timelineCounts`                   | The size of each filter (`all`, `comments`, `notes`, `history`).                                     |
+| `task`, the work record            | `criteria`, `doneItems`, `plan`, `planMeta`, `finalSummary` and `finalSummaryMeta`.                  |
+| `task`, from zamu 0.11.0           | `workBranch`, `pullRequests`, `checkAgain`, `closedAt`, `archivedAt`, `archivedBy` and `mergedOpen`. |
+| Activity entries, from zamu 0.11.0 | `cause` and `system`, which says who acted when no person did: the git host, Zamu or Backlog.md.     |
+| `task`, from zamu 0.12.0           | `wave`: `id`, `number`, `name`, `locked` and `lockedUntil`.                                          |
 
 The other schemas:
+- From zamu 0.16.0, the rows of `zamu.v1.tasks.list` carry `drift`: `{ "kind", "since" }`, or null when the
+  status is fine. `since` is the last change or comment of a `quiet` task, else null.
+- `zamu.v1.tasks.batch` is `{ "project", "dryRun", "tasks": [{ "ref", "key", "title" }] }`, in the order of
+  the file. `ref` is null for an entry without one, and `key` is null with `--dry-run`.
+- `zamu.v1.projects.create` is `{ "project", "repository", "settingsUrl", "agents" }`. The first two are as in
+  `zamu.v1.projects.show`. `settingsUrl` is the page where an owner or admin sets the webhook up, null without
+  a repository. `agents` is `{ "file", "action" }`, null without `--agents`. `repository.webhook.url` is of use
+  only where `repository.canEdit` is true: the webhook needs a secret that an owner or admin issues.
 - `zamu.v1.projects.delete` is `{ "deleted": "PAY" }`.
 - `zamu.v1.labels.delete` is the label as it was and the number of tasks it was on:
   `{ "deleted": { "id": "...", "name": "design", "color": 7, "source": "app" }, "usageCount": 3 }`.
@@ -1084,6 +1420,9 @@ The other schemas:
   `groupId` are one group in the web Inbox. `unread` counts every unread notification, whatever the page.
 - `zamu.v1.inbox.read` is `{ "marked": 2, "ids": ["...", "..."] }`, the notifications that changed.
 - `zamu.v1.open` is `{ "url": "zamu://zamu.example.com/w/acme/p/PAY/PAY-142", "opened": "app" }`.
+- `zamu.v1.usage.events` holds the counts: `since`, `until`, `total` and `items`, each
+  `{ "day": "2026-12-14", "kind": "api", "count": 1204 }`. `--ndjson` prints the events themselves, without a
+  schema name.
 - `zamu tasks update` with `--append-notes` alone prints `zamu.v1.notes.add`, the note. With other flags it
   prints `zamu.v1.tasks.update`.
 
@@ -1099,6 +1438,7 @@ The other schemas:
 | 5    | Server: unreachable (and nothing queued), 5xx, or a response this version does not understand                                                                                                |
 | 6    | Backlog.md: the change belongs in Backlog.md, or the mirror is paused or detached (409)                                                                                                      |
 | 7    | Queued: the server didn't answer, so the write waits in the offline queue for the next command                                                                                               |
+| 8    | The Backlog.md copy is behind the project. Only `zamu backlog export --check` returns it                                                                                                     |
 
 ## Development
 

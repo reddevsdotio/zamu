@@ -112,6 +112,7 @@ function RowMenu({
         ⋯
       </Button>
       <Menu
+        usage="members.menu"
         onAction={(key) => {
           const action = actions.find((candidate) => candidate.type === key);
           if (action) onAction(action);

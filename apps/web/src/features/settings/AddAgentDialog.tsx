@@ -118,7 +118,7 @@ function AddAgentForm({
 
   const agentLabel = trimmed || 'docs-bot';
   return (
-    <Dialog aria-label="Add agent">
+    <Dialog aria-label="Add agent" usage="members.add-agent.open">
       <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
         <DialogHeader title="Add agent" />
         <DialogBody>

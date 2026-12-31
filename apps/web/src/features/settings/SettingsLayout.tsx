@@ -1,9 +1,11 @@
 // Settings area: the 220px settings nav and the current settings page beside it. Sits in the content
 // area right of the app rail: General (name, address, leave, delete), Members, API keys (admins) and
-// Git connections for the workspace; Your API keys, Appearance and Notifications (M9) for you.
+// Git connections for the workspace; Your API keys, Appearance and Notifications (M9) for you. M11: a line
+// at the foot of every page tells members when the server records usage, and links to what it records.
 import { useQuery } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { Link } from 'react-aria-components';
 import { GENERAL_SETTINGS_PATH } from '~/features/workspaces/paths';
 import { useApi, useWorkspaceSlug } from '~/lib/workspace';
 import { pathInWorkspace, type WorkspaceUrlSlug, workspacePath } from '~/lib/workspace-paths';
@@ -21,6 +23,8 @@ export const SETTINGS_PATHS = {
   appearance: '/settings/appearance',
   notifications: '/settings/notifications',
 } as const;
+
+export const USAGE_DOCS_URL = 'https://github.com/reddevsdotio/zamu/blob/main/docs/usage.md';
 
 export function settingsSections(
   workspace: WorkspaceUrlSlug,
@@ -64,7 +68,26 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
     // h-dvh keeps the layout full height on its own; inside the app shell, flex-1 sizes it instead.
     <div className="flex h-dvh min-h-0 min-w-0 flex-1 bg-bg text-fg">
       <SettingsNav sections={settingsSections(workspace, pathname, isAdminRole(me?.role))} />
-      <section className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</section>
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {children}
+        {me?.usageAnalytics === true ? <UsageLine /> : null}
+      </section>
     </div>
+  );
+}
+
+function UsageLine() {
+  return (
+    <p className="m-0 mt-auto shrink-0 border-t border-line-soft px-6 py-2.5 text-xs leading-normal text-fg-3">
+      This server records which screens, shortcuts and commands are used. It never records what you write.{' '}
+      <Link
+        href={USAGE_DOCS_URL}
+        target="_blank"
+        rel="noreferrer"
+        className="cursor-pointer whitespace-nowrap text-accent outline-none hover:underline focus-visible:focus-ring"
+      >
+        What is recorded
+      </Link>
+    </p>
   );
 }

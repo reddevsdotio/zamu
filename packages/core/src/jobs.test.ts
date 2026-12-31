@@ -23,6 +23,7 @@ import {
   REPOSITORY_POLL,
   REPOSITORY_SYNC,
   TASKS_ARCHIVE_DUE,
+  USAGE_PRUNE,
 } from './jobs';
 import { type TestContext, testContext } from './testing/fixtures';
 
@@ -62,6 +63,7 @@ describe('jobs', () => {
       'tasks.archive-due',
       'notifications.dates',
       'notifications.prune',
+      'usage.prune',
     ]);
     expect(isJobName('invitations.expire')).toBe(true);
     expect(isJobName('cycles.end-due')).toBe(true);
@@ -97,6 +99,13 @@ describe('jobs', () => {
     });
     expect(parseJobPayload(NOTIFICATIONS_PRUNE, {})).toEqual({});
     expect(() => parseJobPayload(NOTIFICATIONS_PRUNE, { now: 'tonight' })).toThrow();
+    // M11: usage events are pruned half an hour after the notifications, in APP_TIME_ZONE.
+    expect(jobSchedules('Europe/Paris')[USAGE_PRUNE]).toEqual({
+      cron: '30 3 * * *',
+      tz: 'Europe/Paris',
+      data: {},
+    });
+    expect(() => parseJobPayload(USAGE_PRUNE, { now: 'tonight' })).toThrow();
     expect(JOB_SCHEDULES[REPOSITORY_SYNC]).toBeUndefined();
     expect(JOB_SCHEDULES[REPOSITORY_EVENT]).toBeUndefined();
     expect(JOB_QUEUE_OPTIONS[REPOSITORY_SYNC]).toEqual({ policy: 'stately' });

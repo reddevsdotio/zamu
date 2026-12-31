@@ -1,18 +1,40 @@
-import type { ReactNode } from 'react';
+import type { UsageUiEventName } from '@zamu/contracts';
+import { type ReactNode, useRef } from 'react';
 import {
   Tab as AriaTab,
   TabList as AriaTabList,
   TabPanel as AriaTabPanel,
   type TabProps as AriaTabProps,
   Tabs as AriaTabs,
+  type TabsProps as AriaTabsProps,
   type TabListProps,
   type TabPanelProps,
-  type TabsProps,
 } from 'react-aria-components';
+import { trackKnown } from '~/features/usage/track';
 import { cn, composeTw } from './cn';
 
-export function Tabs(props: TabsProps) {
-  return <AriaTabs {...props} className={composeTw(props.className, 'flex min-h-0 flex-col')} />;
+export interface TabsProps extends AriaTabsProps {
+  /** The usage event that records which tab was picked; its values are the tabs' ids. */
+  usage?: UsageUiEventName;
+}
+
+export function Tabs({ usage, onSelectionChange, ...props }: TabsProps) {
+  const picked = useRef(props.defaultSelectedKey);
+  const change: AriaTabsProps['onSelectionChange'] = usage
+    ? (key) => {
+        // React Aria also calls this for a press on the tab already shown.
+        if (key !== (props.selectedKey ?? picked.current)) trackKnown(usage, String(key));
+        picked.current = key;
+        onSelectionChange?.(key);
+      }
+    : onSelectionChange;
+  return (
+    <AriaTabs
+      {...props}
+      onSelectionChange={change}
+      className={composeTw(props.className, 'flex min-h-0 flex-col')}
+    />
+  );
 }
 
 export function TabList<T extends object>(props: TabListProps<T>) {

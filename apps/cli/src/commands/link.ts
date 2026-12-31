@@ -9,13 +9,15 @@ import {
   ProjectList,
   type ProjectWithCounts,
   parseRepositoryUrl,
+  type Repository,
   sameRepository,
   UpdateProjectInput,
 } from '@zamu/contracts';
 import type { ApiClient } from '../client';
 import { type CommandContext, emit } from '../context';
 import { notFoundError, usageError } from '../errors';
-import { gitRemote, gitRoot, parseProjectFile, resolveProject } from '../project';
+import type { CliIo } from '../io';
+import { type GitRemote, gitRemote, gitRoot, parseProjectFile, resolveProject } from '../project';
 import { parseInput } from './shared';
 
 export interface LinkOptions {
@@ -77,18 +79,22 @@ export async function link(context: CommandContext, options: LinkOptions): Promi
   return linkRemote(context, options);
 }
 
-/** Sets the project's repository to this clone's remote. */
-async function linkRemote(context: CommandContext, options: LinkOptions): Promise<void> {
-  const { io } = context;
+/**
+ * The remote of this clone and the repository it names, for zamu link and zamu projects create --link.
+ * Outside a clone, without a remote or with one zamu can't link it is a usage error; `otherwise` says
+ * what to do instead.
+ */
+export async function cloneRepository(
+  io: CliIo,
+  otherwise: string,
+): Promise<{ remote: GitRemote; repository: Repository }> {
   const remote = await gitRemote(io);
   if (!remote) {
     const inRepo = (await gitRoot(io)) !== null;
     throw usageError(
       inRepo ? 'This clone has no git remote to link.' : 'This folder is not inside a git repository.',
       undefined,
-      [
-        "Run zamu link in a clone with an origin remote, or set the repository in the project's settings on the web.",
-      ],
+      [otherwise],
     );
   }
   const repository = parseRepositoryUrl(remote.url);
@@ -97,6 +103,15 @@ async function linkRemote(context: CommandContext, options: LinkOptions): Promis
       'zamu links HTTPS and SSH remotes, like https://host/owner/repo or git@host:owner/repo.',
     ]);
   }
+  return { remote, repository };
+}
+
+/** Sets the project's repository to this clone's remote. */
+async function linkRemote(context: CommandContext, options: LinkOptions): Promise<void> {
+  const { remote, repository } = await cloneRepository(
+    context.io,
+    "Run zamu link in a clone with an origin remote, or set the repository in the project's settings on the web.",
+  );
   // The remote is what is being linked, so it cannot also pick the project.
   const resolved = await resolveProject(context, options.project, { remote: false });
   if (!resolved) throw usageError('Name the project to link: zamu link --project KEY');

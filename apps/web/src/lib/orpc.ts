@@ -9,6 +9,9 @@
 // throw ORPCError with the contract's codes (UNAUTHORIZED, NOT_A_MEMBER, FORBIDDEN, NOT_FOUND, ...) and
 // ProblemData ({ requestId, issues }) as `data`.
 //
+// M11: while the server records usage, the browser's calls also say which page made them (its route
+// pattern, x-zamu-route) and in which client (x-zamu-client). With it off neither header is sent.
+//
 // Components get their workspace's set from useApi() (lib/workspace.tsx); loaders from the route
 // context (`context.api`, set by the /w/$workspace layout).
 //
@@ -20,6 +23,7 @@ import { RPCLink } from '@orpc/client/fetch';
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { getRequestHeaders } from '@tanstack/react-start/server';
 import { API_PREFIX, WORKSPACE_HEADER } from '@zamu/contracts';
+import { usageHeaders } from '../features/usage/track';
 import { type ApiClient, createApiClient } from '../server/api';
 import { type WorkspaceApi, workspaceApiOf } from './workspace-api';
 
@@ -40,7 +44,10 @@ const clientFor = createIsomorphicFn()
   .client(
     (slug: string): ApiClient =>
       createORPCClient(
-        new RPCLink({ url: `${window.location.origin}${RPC_PATH}`, headers: { [WORKSPACE_HEADER]: slug } }),
+        new RPCLink({
+          url: `${window.location.origin}${RPC_PATH}`,
+          headers: () => ({ [WORKSPACE_HEADER]: slug, ...usageHeaders() }),
+        }),
       ),
   );
 

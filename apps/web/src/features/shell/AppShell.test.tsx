@@ -18,6 +18,7 @@ import { testWorkspace } from '~/lib/testing';
 import { WorkspaceProvider } from '~/lib/workspace';
 import { asWorkspaceSlug } from '~/lib/workspace-paths';
 import { UIProvider } from '~/ui';
+import { recordUsage } from '~/ui/usage.testing';
 import { AppShell } from './AppShell';
 
 // The signed-in shell against a small fake API: the sidebar (projects, pages, count, collapse), its
@@ -643,5 +644,83 @@ describe('inside the desktop app (M9 R2)', () => {
     expect(
       await within(palette).findByRole('option', { name: /Download the desktop app/ }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('usage events of the shell', () => {
+  it('records the sidebar by kind of item, and its menus', async () => {
+    const user = userEvent.setup();
+    renderShell('/w/acme/p/PAY');
+    await screen.findByText('list page');
+    const events = recordUsage();
+    await user.click(await within(sidebar()).findByRole('link', { name: 'Board' }));
+    await user.click(within(sidebar()).getByRole('link', { name: /^Payments, / }));
+    await user.click(within(sidebar()).getByRole('button', { name: 'New project' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'New project' }));
+    await screen.findByRole('dialog', { name: 'New project' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(within(sidebar()).getByRole('button', { name: 'Ana Ruiz: account menu' }));
+    const account = await screen.findByRole('dialog', { name: 'Account' });
+    await user.click(within(account).getByRole('radio', { name: 'Dark' }));
+    await user.click(within(account).getByRole('menuitem', { name: 'My API keys' }));
+    await user.keyboard('[[');
+    expect(events).toEqual([
+      ['sidebar.link', 'board'],
+      ['sidebar.link', 'project'],
+      ['sidebar.new-project-menu', 'open'],
+      ['sidebar.new-project-menu', 'new-project'],
+      ['project.new.open', null],
+      ['sidebar.person-menu', 'open'],
+      ['theme.choice', 'dark'],
+      ['sidebar.person-menu', 'my-keys'],
+      ['shortcut', '['],
+      ['sidebar.toggle', 'closed'],
+    ]);
+  });
+
+  it('leaves the workspace that was picked in the switcher out', async () => {
+    const user = userEvent.setup();
+    const { router } = renderShell('/w/acme');
+    await screen.findByText('home page');
+    const events = recordUsage();
+    await user.click(
+      await within(sidebar()).findByRole('button', { name: 'Northwind Labs: workspace menu' }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Globex' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/w/globex'));
+    expect(events).toEqual([['sidebar.workspace-menu', 'open']]);
+  });
+
+  it('records how the palette opened and the command without its project or workspace', async () => {
+    const user = userEvent.setup();
+    const { router } = renderShell('/w/acme');
+    await screen.findByText('home page');
+    const events = recordUsage();
+    await user.click(await within(sidebar()).findByRole('button', { name: 'Search or jump to' }));
+    await user.type(await screen.findByRole('combobox'), 'payments milestones');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/w/acme/p/PAY/milestones'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.keyboard('gp');
+    await user.type(await screen.findByRole('combobox'), 'harb');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/w/acme/p/HBR'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.keyboard('{Control>}k{/Control}');
+    await user.type(await screen.findByRole('combobox'), 'switch theme');
+    await user.keyboard('{Enter}');
+    await user.keyboard('{ArrowDown}{Enter}');
+    await waitFor(() => expect(api.themeUpdates).toEqual(['light']));
+    expect(events).toEqual([
+      ['palette.open', 'button'],
+      ['palette.run', 'navigate.page'],
+      ['shortcut', 'G P'],
+      ['palette.open', 'projects'],
+      ['palette.run', 'navigate.project'],
+      ['shortcut', '⌘K'],
+      ['palette.open', 'shortcut'],
+      ['palette.run', 'app.theme'],
+    ]);
   });
 });

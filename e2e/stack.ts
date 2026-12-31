@@ -9,6 +9,9 @@
 // stack's network, so the app reaches it by a network alias over plain HTTP and Forgejo delivers webhooks to the
 // web container. The
 // stack therefore runs with APP_ENCRYPTION_KEY, GIT_ALLOW_PRIVATE_HOSTS=true and those aliases in GIT_HTTP_HOSTS.
+//
+// The stack records usage events (USAGE_ANALYTICS=on), which usage.spec.ts reads back. The unit and API tests
+// cover a server with the switch off.
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -106,6 +109,7 @@ export function createStack(options: StackOptions): Stack {
             APP_ENCRYPTION_KEY: encryptionKey,
             GIT_ALLOW_PRIVATE_HOSTS: 'true',
             GIT_HTTP_HOSTS: Object.values(forgejoAliases).join(','),
+            USAGE_ANALYTICS: 'on',
           },
           encoding: 'utf8',
           stdio: quiet ? ['ignore', 'pipe', 'pipe'] : ['ignore', 'inherit', 'inherit'],

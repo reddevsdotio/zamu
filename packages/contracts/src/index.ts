@@ -10,3 +10,5 @@ export * from './primitives';
 export * from './problem';
 export * from './problem-codec';
 export * from './repository';
+export * from './tasks-batch';
+export * from './usage';

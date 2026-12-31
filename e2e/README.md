@@ -14,7 +14,7 @@ database alone.
 
 The specs share one server and admin account. Whichever runs first sets the server up and the others sign
 in, so each spec also runs alone. The stack sets `APP_ENCRYPTION_KEY` and the git settings the Backlog.md
-specs need (`stack.ts`).
+specs need, and `USAGE_ANALYTICS=on` for the usage spec (`stack.ts`).
 
 Locally the suite runs Chromium's headless shell. Against a stack that is not on localhost (`E2E_BASE_URL`
 on another Docker host) it runs full Chromium, which needs more system libraries.
@@ -49,6 +49,12 @@ Set the project name, the ports and the image tag when another checkout runs the
 - `home.spec.ts`: Home. The old Dashboard, My tasks and Projects links redirect there; an agent puts a task
   in review and mentions its person from the CLI, the person answers the mention from Home with the
   keyboard, the sidebar count follows `/home/counts`, and `zamu dashboard --json` still matches the API.
+- `m10.spec.ts`: an agent creates a milestone's tasks from one file after a dry run, and a bad file creates
+  none; search by a word of a description; the checklist and the hints after `zamu tasks update`;
+  `zamu show --brief`; `zamu tasks list --drift` and the Status out of date group on Mine and Everyone;
+  `zamu projects create --link --agents` from a fresh clone, with its refusals; the nightly job of
+  `docs/backlog-md.md`, run as written there against a bare remote; `zamu tasks list --ready-to-check` and the
+  "How to check" note.
 - `labels.spec.ts`, `due-dates.spec.ts`, `blockers.spec.ts` and `subtasks.spec.ts`: the four task fields.
   Labels created from the picker, the label filter, and rename and delete in Settings > Labels; due dates in
   the list and the picker, the Due date filter, and overdue tasks on Home; blockers with the loop refusal;
@@ -82,6 +88,17 @@ Set the project name, the ports and the image tag when another checkout runs the
   warning and starts it anyway. Pass waits for the wave's tasks and the agent passes W1; a gate failed from
   the web app shows the stop line; Alt+↓ and Alt+↑ move a task between waves. It also covers the milestone
   list's status line and the page in the dark theme.
+- `usage.spec.ts`: usage analytics from the API, `zamu` and the browser. A call with an API key, from a script
+  and from `zamu`, reaches `GET /usage/events` with its procedure, status and duration; a refused one carries
+  `OPEN_ITEMS`, there and in the summary; no event holds a title or a search text; a member's key and a key
+  for one project get 403; and `GET /usage/lifecycle` has the intervals of a task moved to In progress and In
+  review. Then the CLI: a command that works, a refused update and an unknown command leave reports, the next
+  command sends them, and the export has the three with their exit codes and without a flag's value; `zamu
+  usage events`, `lifecycle` and `summary` print for an agent of the owner and exit 4 for a member's key.
+  Last, a browser session: Home, the project, a task in the peek and as a page, a tab, the List / Board
+  switch, a search and G then H reach the export with their route patterns, the browser's API calls name their
+  page, and no event holds a title, the search text or an address. Settings shows the line about recording.
+  The server writes events every 2 seconds, so the spec polls the export.
 - `workspaces.spec.ts`: a second workspace with the same project key, created from the switcher; switching
   with the switcher and the palette, two tabs on two workspaces, an invitation that opens its workspace,
   leaving, the no-workspace page, changing the address with old links still working, deleting, the CLI
@@ -132,6 +149,59 @@ docker run --rm --network host --ipc=host -u "$(id -u):$(id -g)" --group-add "$(
 ```
 
 `E2E_SKIP_BUILD=1` reuses the `zamu:e2e` image, so build it on the host first: any `pnpm e2e` run does.
+
+## Store screenshots
+
+`e2e/store/` takes the screenshots of Zamu for desktop for the store listings. It is not part of `pnpm e2e`:
+
+```sh
+pnpm store:screenshots
+```
+
+It has its own config and server. `server.ts` starts a throwaway `postgres:18` container on a free port (so it
+needs Docker), applies the migrations, runs the dev seed as the Northwind workspace, gives PAY-120 a work
+record through the agent's key and starts the built web server on a free port. `screenshots.spec.ts` then
+opens the app on that server and takes five screens, each in light and dark: the PAY board, PAY-120 with its
+work record, the Payouts v2 milestone in waves, the Inbox and Home. The window's content area is 1440 × 860 at
+scale 1, and every shot is checked for that size. They land in `test-results/store-screenshots/<platform>`
+(`linux`, `macos` or `windows`) as `<slot>.png`, or in `STORE_SHOTS_DIR`. The container and the server are
+removed at the end. `E2E_SKIP_BUILD=1` reuses the web and desktop builds.
+
+### Pushing to Capture Intake
+
+The slots are declared in `apps/desktop/store/intake-definitions.json`, and `intake.config.json` at the root
+names the Capture Intake project. With `INTAKE_PASS` set to an open store pass of the OS you run on, the spec
+pushes every shot to its slot with the `intake` CLI (0.9.0 or later) from `PATH`. The CLI talks to the Capture
+Intake server set in `CAPTURE_INTAKE_URL`, with the token it keeps in its own configuration:
+
+```sh
+intake project sync --check                     # exit 4: the definitions changed, run intake project sync
+intake pass open 0.15.0/linux/store
+INTAKE_PASS=0.15.0/linux/store pnpm store:screenshots
+intake missing --pass 0.15.0/linux/store
+```
+
+Before the first shot, the spec stops with a message when `intake` is missing or older than 0.9.0, when
+`CAPTURE_INTAKE_URL` is unset, when the pass is closed or lacks a slot, or when the key names another OS.
+Without `INTAKE_PASS` nothing leaves the machine and the push test is skipped. Leave the pass open: it is
+reviewed and closed in Capture Intake.
+
+On a host without GTK, run the spec in the Playwright image as the desktop spec does, after
+`pnpm --filter web build && pnpm --filter zamu-desktop build`:
+
+```sh
+docker run --rm --network host --ipc=host -u "$(id -u):$(id -g)" --group-add "$(getent group docker | cut -d: -f3)" \
+  -e HOME=/tmp -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$(command -v docker):/usr/local/bin/docker:ro" -v /usr/libexec/docker/cli-plugins:/usr/libexec/docker/cli-plugins:ro \
+  -v "$PWD:$PWD" -w "$PWD" mcr.microsoft.com/playwright:v1.64.1-noble \
+  env E2E_SKIP_BUILD=1 node_modules/.bin/playwright test -c e2e/store/playwright.config.ts
+```
+
+The image has no `intake`, so push the folder from the host afterwards:
+
+```sh
+node e2e/store/intake.ts 0.15.0/linux/store test-results/store-screenshots/linux
+```
 
 ## The upgrade spec
 

@@ -8,6 +8,7 @@ import {
   MenuTrigger,
 } from 'react-aria-components';
 import { desktopKey } from '~/features/desktop';
+import { track, trackKnown } from '~/features/usage/track';
 import { WorkspaceTile } from '~/features/workspaces/WorkspaceTile';
 import {
   Avatar,
@@ -74,6 +75,7 @@ export function WorkspaceMenu({
       <Menu
         placement={collapsed ? 'right top' : 'bottom start'}
         aria-label="Workspace"
+        usage="sidebar.workspace-menu"
         className="w-58"
         onAction={(key) => {
           if (key === 'new-workspace') onNewWorkspace?.();
@@ -176,6 +178,7 @@ export function NewProjectMenu({
       <Menu
         placement="bottom start"
         aria-label="New project"
+        usage="sidebar.new-project-menu"
         onAction={(key) => (key === 'new-from-backlog' ? onNewFromBacklog() : onNewProject())}
       >
         <MenuItem id="new-project" lead={<PlusGlyph />}>
@@ -229,12 +232,15 @@ export function PersonMenu({
   const [isOpen, setOpen] = useState(false);
   const servers = useDesktopServers(desktop ?? null, isOpen);
   const run = (id: string) => {
+    trackKnown('sidebar.person-menu', id);
     setOpen(false);
     if (id === 'shortcuts') onShortcuts();
     if (id === 'sign-out') onSignOut();
     if (id === 'app-settings') desktop?.openSettings();
   };
   const runServer = (id: string) => {
+    // "add-server" is listed; a server's own id is not, so it is left out.
+    trackKnown('sidebar.person-menu', id);
     setOpen(false);
     if (id === 'add-server') return desktop?.addServer();
     const server = servers?.find((item) => `server:${item.id}` === id);
@@ -242,7 +248,13 @@ export function PersonMenu({
   };
   const line = subtitle ?? user.email ?? undefined;
   return (
-    <DialogTrigger isOpen={isOpen} onOpenChange={setOpen}>
+    <DialogTrigger
+      isOpen={isOpen}
+      onOpenChange={(open) => {
+        if (open) track('sidebar.person-menu', 'open');
+        setOpen(open);
+      }}
+    >
       <SidebarPersonButton name={user.name} kind={user.kind} />
       <Popover
         placement={collapsed ? 'right bottom' : 'top start'}
@@ -280,7 +292,13 @@ export function PersonMenu({
           ) : null}
           <div className="flex min-h-10 items-center justify-between gap-3 px-2">
             <span>Theme</span>
-            <SegmentedControl aria-label="Theme" items={THEME_ITEMS} value={theme} onChange={onThemeChange} />
+            <SegmentedControl
+              aria-label="Theme"
+              usage="theme.choice"
+              items={THEME_ITEMS}
+              value={theme}
+              onChange={onThemeChange}
+            />
           </div>
           <AriaMenu
             aria-label="Account actions"

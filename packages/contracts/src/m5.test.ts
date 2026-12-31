@@ -166,9 +166,10 @@ describe('Home', () => {
         'mentions',
         'blocked',
         'overdue',
+        'drift',
         'assigned',
       ],
-      everyone: ['review', 'reviewOlder', 'mergedOpen', 'blocked', 'overdue', 'dueThisWeek'],
+      everyone: ['review', 'reviewOlder', 'mergedOpen', 'blocked', 'overdue', 'dueThisWeek', 'drift'],
       agents: ['waiting'],
     });
   });

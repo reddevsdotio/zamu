@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef, useSyncExternalStore } from 'react';
+import { track, trackKnown } from '~/features/usage/track';
 
 /**
  * The command palette's registry (M5). Screens register the actions that make sense where they are
@@ -86,9 +87,22 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-/** Open the palette (⌘K, G then P, or a fallback step). */
-export function openPalette(mode: PaletteOpenMode = { kind: 'all' }) {
+/** Open the palette (⌘K, G then P, or a fallback step). `from` says how the full palette was opened. */
+export function openPalette(
+  mode: PaletteOpenMode = { kind: 'all' },
+  from: 'shortcut' | 'button' = 'shortcut',
+) {
+  track('palette.open', mode.kind === 'all' ? from : mode.kind);
   setState({ ...state, open: mode });
+}
+
+/**
+ * Records that a command ran, by the first two parts of its id: `navigate.project.PAY` is
+ * `navigate.project`, so no project, workspace, task or picked value goes along. A new command's id
+ * belongs in PALETTE_COMMANDS (packages/contracts/src/usage.ts). Call it before the command runs.
+ */
+export function reportCommand(id: string) {
+  trackKnown('palette.run', id.split('.').slice(0, 2).join('.'));
 }
 
 export function closePalette() {

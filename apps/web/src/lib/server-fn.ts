@@ -5,8 +5,10 @@
 //
 //   export const listThingsFn = createServerFn({ method: 'GET' })
 //     .validator(inWorkspace())
-//     .handler(({ data }) => runInWorkspace(data.workspace, (core, actor) => listThings(core, actor)));
+//     .handler(({ data }) => runInWorkspace('listThings', data, (core, actor) => listThings(core, actor)));
 //   await listThingsFn({ data: { workspace: slug } });
+//
+// The name is the function's own without Fn. M11: usage analytics records the call as fn.listThings.
 import { createServerOnlyFn } from '@tanstack/react-start';
 import { getRequestHeaders } from '@tanstack/react-start/server';
 import { WORKSPACE_HEADER } from '@zamu/contracts';
@@ -35,10 +37,18 @@ export const requestHeadersFor = createServerOnlyFn((workspace: string): Headers
   return headers;
 });
 
-/** Runs a core service as the request's actor in `workspace`, wrapped as a SettingsResult. Server only. */
+/**
+ * Runs a core service as the request's actor in the page's workspace, wrapped as a SettingsResult.
+ * `name` is what usage analytics calls the server function. Server only.
+ */
 export const runInWorkspace = createServerOnlyFn(
   <T>(
-    workspace: string,
+    name: string,
+    data: { workspace: string; input?: unknown },
     service: (core: CoreContext, actor: Actor) => Promise<T>,
-  ): Promise<SettingsResult<T>> => runForRequest(getServerContext(), requestHeadersFor(workspace), service),
+  ): Promise<SettingsResult<T>> =>
+    runForRequest(getServerContext(), requestHeadersFor(data.workspace), service, {
+      name,
+      input: data.input,
+    }),
 );

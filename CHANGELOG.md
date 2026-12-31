@@ -15,6 +15,100 @@
   folder, `~/.var/app/io.reddevs.Zamu/.local/state`, where `zamu open` now looks too.
 - Windows lists the app as "Zamu" in Installed apps, without the version.
 
+## 0.17.0
+
+Usage analytics. With `USAGE_ANALYTICS=on` a server records which screens, shortcuts, API calls and `zamu`
+commands are used, and reports how long tasks stay in each status. It is off by default. The events stay in
+your Postgres and never hold what people write.
+
+### Added
+
+- Usage analytics, off by default. With `USAGE_ANALYTICS=on` the server records each API call and server
+  function: who called, which procedure, the status, the problem code of a refusal and the duration. Events
+  stay in the server's own Postgres for 180 days and never hold titles, comments, search text or URLs. See
+  [docs/usage.md](docs/usage.md).
+- The web app records each page view, in the browser and in Zamu for desktop: which screen, how long it took to
+  load and how long it was visible. API calls from the web app name the screen that made them.
+- It also records which parts of a screen people use: shortcuts, palette commands, tabs, filters by field, menus
+  and dialogs. [docs/usage.md](docs/usage.md#interface-events) lists every event and value.
+- While the server records usage, the foot of every settings page says so and links to what is recorded.
+- `GET /usage/events` exports the events in pages, and `GET /usage/summary` puts a window into one report.
+  Owners and admins can read them, and so can agents that act for one, with a key for the whole workspace.
+- `GET /usage/lifecycle` reports how long tasks stay in each status: every interval with who moved the task, the
+  review wait, how often it was sent back and whether it is stuck. It is computed from the history Zamu already
+  keeps, so it works with usage analytics off.
+- `zamu usage events`, `zamu usage lifecycle` and `zamu usage summary` print the same from the command line.
+  `zamu usage events --month 2026-12 --ndjson` exports one calendar month, one event per line. A script in
+  [docs/usage.md](docs/usage.md#keep-events-longer-than-180-days) uses it to store each month in a bucket.
+- `zamu` reports each command it runs to a server that records usage: the command, its flag names without
+  values, the exit code, the error code and the run time. Commands that don't exist and other usage errors are
+  in there too. The report goes out with the next command, and a server that records nothing gets none. See
+  [docs/usage.md](docs/usage.md#reports-of-zamu-commands).
+- `POST /usage/events` and `POST /usage/cli` take usage events from the web app and from `zamu`.
+- While the server records usage, every `/api/v1` answer carries `x-zamu-usage: on`. `GET /me` returns
+  `usageAnalytics`.
+
+## 0.16.0
+
+Fewer detours for agents at the command line. `zamu` searches tasks by text, creates a whole plan from one
+file and prints only the part of a task you ask for. Zamu also says when a task's status has fallen behind
+the work, in `zamu tasks list --drift` and on Home.
+
+### Added
+
+- `zamu tasks list --search "text"`, and `zamu search "text"` for short, find tasks by text in the title, the
+  description, the key or the Backlog.md ID. When nothing matches, zamu says where it looked and what it left
+  out. `GET /tasks` takes the same search as `text`.
+- `zamu tasks list --drift` lists open tasks whose status is out of date, with the reason in a DRIFT column:
+  every item is settled (`settled`), an item is checked but the task is still Backlog or Todo (`started`), or
+  an In progress task nobody has touched for over 7 days (`quiet`). `--drift settled` keeps one kind.
+  `GET /tasks` takes `drift`, and its rows carry the reason in a `drift` field.
+- "Status out of date" on Home, before Assigned to you on Mine and last on Everyone. Mine has your tasks and
+  your agents'. The counts on the tabs and in the sidebar leave the group out. `GET /home` returns it as
+  `drift`.
+- `zamu tasks update` ends with a hint when the items and the status no longer agree: every item is settled
+  and the task is not In review yet, or an item is checked on a task still in Backlog or Todo.
+- `zamu tasks create --from tasks.json` creates up to 100 tasks of one project from a JSON file, all or none.
+  Entries name each other in `parent` and `blockedBy`, and take their milestone and wave by name or number.
+  `--dry-run` checks the file and creates nothing. The route is `POST /tasks/batch`. See
+  [docs/agents.md](docs/agents.md#create-several-tasks-from-a-file).
+- `zamu tasks show --section criteria,notes` prints only those parts of a task, and `--brief` the fields, the
+  criteria and the done items. `--newest-first` turns notes, comments and history around.
+- `zamu tasks create --append-notes "text"` adds a work note to the new task.
+- `zamu projects create KEY "Name"` creates a project from the command line. `--link` links this clone's git
+  remote and `--agents` writes the zamu block into `AGENTS.md`. The output ends with the webhook address and
+  where to add it, or with who can set one up. See
+  [docs/agents.md](docs/agents.md#create-the-project-from-the-clone).
+- `zamu backlog export --check` writes nothing and says whether the Backlog.md copy is behind: exit code 0
+  when it matches, and the new exit code 8 when files are to be written or removed. The result of
+  `zamu backlog export --json` has the two `counts`. [docs/backlog-md.md](docs/backlog-md.md#a-nightly-job)
+  has a nightly job that uses it.
+- `zamu instructions checking`, a guide for tasks that wait for a day: set it with a reason, write a note
+  headed "How to check", and sweep the tasks whose day has come.
+- Other names for commands and flags: `zamu task` for `zamu tasks`, `view` and `get` for `show`, and
+  `zamu show KEY`; `--add-label` and `--labels` for `--label`, `--body` for `--description`, `--notes` for
+  `--append-notes`, and `--title` on `zamu tasks create`.
+
+### Changed
+
+- An unknown command or flag gets the closest name, or the command that does the job: `zamu tasks comment`
+  points to `zamu comments add`.
+- `zamu tasks create --help` and `zamu tasks update --help` group their flags under Fields, Relations, Work
+  record and Check again.
+- `zamu instructions` covers search, files of tasks, `--brief`, `--drift` and the hints.
+- `zamu tasks list --ready-to-check` and `--waiting` print the check-again day and its reason under each task,
+  in place of the CHECK AGAIN column.
+- The block `zamu agents` writes and `zamu instructions` tell agents not to run `zamu backlog export` after each
+  change, because a scheduled job does it where one is set up. Run `zamu agents` again in a repository to get
+  the new text.
+- `zamu projects show` leaves out the webhook address while the webhook has no secret and your key can't issue
+  one.
+
+### Fixed
+
+- `zamu link` no longer sends the user and password of an https remote (`https://user:token@host/...`) to the
+  server.
+
 ## 0.15.0
 
 A quieter Home. Each group shows five tasks and only the first starts open, rows keep the key, the title,

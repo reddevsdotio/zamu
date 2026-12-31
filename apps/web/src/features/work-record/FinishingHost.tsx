@@ -141,7 +141,7 @@ function ManyFinishingContent({
   // Capture phase: focus starts on Cancel, which would otherwise take the Enter as its own press.
   useModEnter(true, () => onAnswer(true));
   return (
-    <Dialog role="alertdialog">
+    <Dialog role="alertdialog" usage="task.finish.open">
       <ConfirmBody title={title}>{body}</ConfirmBody>
       <DialogFooter>
         <Button variant="secondary" onPress={() => onAnswer(false)} autoFocus>

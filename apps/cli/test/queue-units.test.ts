@@ -76,13 +76,24 @@ describe('client.ts', () => {
     expect(REQUEST_TIMEOUT_MS).toBe(5_000);
   });
 
-  it('gives the Backlog.md export 2 minutes and every other request, queueable writes included, 5 seconds (PM-32)', () => {
+  it('gives the Backlog.md export and the usage reads 2 minutes and every other request, queueable writes included, 5 seconds (PM-32)', () => {
     expect(LONG_REQUEST_TIMEOUT_MS).toBe(120_000);
     expect(requestTimeout(new Request(`${URL}/api/v1/projects/PAY/backlog/export`))).toBe(120_000);
     expect(requestTimeout(new Request(`${URL}/api/v1/projects/PAY/backlog/export?dryRun=true`))).toBe(
       120_000,
     );
+    // M11: the usage reads, but not the reports zamu sends.
+    for (const read of ['events?limit=1000', 'lifecycle', 'summary']) {
+      expect(requestTimeout(new Request(`${URL}/api/v1/usage/${read}`))).toBe(120_000);
+    }
+    expect(requestTimeout(new Request(`${URL}/api/v1/usage/cli`, { method: 'POST', body: '{}' }))).toBe(
+      5_000,
+    );
     expect(requestTimeout(new Request(`${URL}/api/v1/tasks`))).toBe(5_000);
+    // M10: POST /tasks/batch creates up to 100 tasks at once.
+    expect(requestTimeout(new Request(`${URL}/api/v1/tasks/batch`, { method: 'POST', body: '{}' }))).toBe(
+      30_000,
+    );
     expect(requestTimeout(new Request(`${URL}/api/v1/projects/PAY/backlog`))).toBe(5_000);
     expect(requestTimeout(new Request(`${URL}/api/v1/tasks/PAY-1`, { method: 'PATCH', body: '{}' }))).toBe(
       5_000,

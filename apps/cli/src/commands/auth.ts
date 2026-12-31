@@ -26,11 +26,12 @@ import {
   readLogins,
   updateLogins,
 } from '../config';
-import { type CommandContext, emit } from '../context';
+import { type CommandContext, emit, keyFingerprint } from '../context';
 import { usageError } from '../errors';
 import { fields, personLabel, scopeLabel, table } from '../format';
 import { resolveProject } from '../project';
 import { countQueued } from '../queue';
+import { forgetReports, type ReportLogin } from '../usage-reports';
 import {
   ambiguousError,
   forgetClonesOf,
@@ -109,6 +110,8 @@ function meFields(
   );
 }
 
+const reportsOf = (login: Login): ReportLogin => ({ url: login.url, keyId: keyFingerprint(login.key) });
+
 const view = (login: KnownLogin): CliLoginView => ({
   url: login.url,
   workspace: login.workspace,
@@ -172,6 +175,9 @@ export async function login(context: CommandContext, options: LoginOptions): Pro
     else next.push(added);
     return next;
   });
+  // A new key for a stored login: reports made with the old one can't be sent any more.
+  const old = before.filter((other) => sameLogin(other, added) && other.key !== added.key);
+  await forgetReports(io, old.map(reportsOf));
   const isDefault = written.find((stored) => sameLogin(stored, added))?.default ?? false;
   const defaultLogin = written.find((stored) => stored.default);
   const path = configPath(io);
@@ -259,6 +265,7 @@ export async function logout(context: CommandContext, options: LogoutOptions = {
   }
   const known = removed.filter(isKnown);
   await forgetClonesOf(io, known);
+  await forgetReports(io, removed.map(reportsOf));
   const left = (await readLogins(io).catch(() => [] as Login[])).filter(isKnown);
   const nextDefault = left.find((stored) => stored.default);
 

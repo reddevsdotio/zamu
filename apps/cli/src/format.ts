@@ -8,6 +8,7 @@ import {
   type Comment,
   CYCLE_STATE_LABELS,
   type CycleState,
+  type DriftKind,
   type EntrySource,
   formatWaveNumber,
   GATE_STATE_LABELS,
@@ -26,6 +27,7 @@ import {
   type PullRequestLinkHow,
   type PullRequestState,
   TASK_STATUS_LABELS,
+  type TaskDrift,
   type TaskStatus,
   type TaskWave,
   type TimelineItem,
@@ -84,7 +86,7 @@ function width(text: string): number {
   return [...text.replace(ANSI, '')].length;
 }
 
-function truncate(text: string, max: number): string {
+export function truncate(text: string, max: number): string {
   const chars = [...text];
   if (chars.length <= max) return text;
   return max <= 1 ? chars.slice(0, max).join('') : `${chars.slice(0, max - 1).join('')}…`;
@@ -99,9 +101,15 @@ export interface Column<Row> {
 
 /**
  * Left-aligned columns separated by two spaces. The last column is not padded and, on a terminal,
- * is cut to fit the width.
+ * is cut to fit the width. `under` adds an indented line below a row, never cut.
  */
-export function table<Row>(rows: Row[], columns: Column<Row>[], style: Style, maxWidth?: number): string {
+export function table<Row>(
+  rows: Row[],
+  columns: Column<Row>[],
+  style: Style,
+  maxWidth?: number,
+  under?: (row: Row) => string | null,
+): string {
   const cells = rows.map((row) => columns.map((column) => column.value(row)));
   const widths = columns.map((column, i) =>
     Math.max(width(column.header), ...cells.map((row) => width(row[i] ?? ''))),
@@ -123,6 +131,8 @@ export function table<Row>(rows: Row[], columns: Column<Row>[], style: Style, ma
       })
       .join('  ');
     lines.push(line.trimEnd());
+    const more = under?.(row);
+    if (more) lines.push(`  ${more}`);
   });
   return `${lines.join('\n')}\n`;
 }
@@ -197,6 +207,22 @@ export function elapsed(from: string, to: string): string {
   const hours = Math.floor(minutes / 60);
   if (hours < 48) return `${hours}h`;
   return `${Math.floor(hours / 24)}d`;
+}
+
+/**
+ * A length of time in its two largest units (M11): "3d 4h", "4h 12m", "12m", "45s". A unit that is
+ * zero is left out.
+ */
+export function duration(ms: number): string {
+  const seconds = Math.max(Math.floor(ms / 1000), 0);
+  const [days, hours, minutes] = [
+    Math.floor(seconds / 86_400),
+    Math.floor(seconds / 3600) % 24,
+    Math.floor(seconds / 60) % 60,
+  ];
+  if (days) return hours ? `${days}d ${hours}h` : `${days}d`;
+  if (hours) return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
+  return minutes ? `${minutes}m` : `${seconds}s`;
 }
 
 /** Label/value lines with aligned values. */
@@ -411,6 +437,21 @@ export function mergedOpenText({
   return `Merged with ${total} open ${total === 1 ? 'item' : 'items'}`;
 }
 
+/**
+ * M10: why a status is out of date, in one cell: "all items settled", "started, still Todo", "quiet
+ * 12 d" (whole days since `now`, in milliseconds). Empty when it isn't.
+ */
+export function driftLabel(drift: TaskDrift | null | undefined, status: TaskStatus, now: number): string {
+  if (!drift) return '';
+  const words: Record<DriftKind, () => string> = {
+    settled: () => 'all items settled',
+    started: () => `started, still ${statusLabel(status)}`,
+    quiet: () =>
+      drift.since ? `quiet ${Math.floor((now - Date.parse(drift.since)) / 86_400_000)} d` : 'quiet',
+  };
+  return words[drift.kind]();
+}
+
 /** "2026-12-01: Wait for the bank's answer". */
 export function checkAgainLabel(checkAgain: CheckAgain): string {
   return `${checkAgain.on}: ${checkAgain.reason}`;
@@ -614,8 +655,8 @@ function activityLine(activity: Activity, style: Style): string {
 }
 
 /**
- * Activity as one line each, comments and notes as indented blocks set off by blank lines, oldest
- * first.
+ * Activity as one line each, comments and notes as indented blocks set off by blank lines, in the
+ * order given.
  */
 export function timelineText(items: TimelineItem[], style: Style): string {
   const lines: string[] = [];

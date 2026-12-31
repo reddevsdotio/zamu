@@ -219,6 +219,7 @@ describe('Mine', () => {
       'mentions',
       'blocked',
       'overdue',
+      'drift',
       'assigned',
     ]);
     const all = result.groups.flatMap((g) => keys(g.items));
@@ -374,6 +375,7 @@ describe('Everyone', () => {
       'blocked',
       'overdue',
       'dueThisWeek',
+      'drift',
     ]);
     expect(keys(group(result, 'review').items)).toEqual([k('review')]);
     expect(keys(group(result, 'blocked').items)).toEqual([k('blocked')]);

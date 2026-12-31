@@ -43,10 +43,27 @@ export function backlogRelation(project: Pick<Project, 'backlog'> | null | undef
   return backlog.mode === 'mirror' && backlog.detachedAt === null ? 'mirrors' : 'switched';
 }
 
-/** The block: a few lines that point to `zamu instructions`, for the project of this repository. */
-export function agentsBlock(project: string | null, relation: BacklogRelation = 'unknown'): string {
+/**
+ * What the block says about the copy `zamu backlog export` writes. It has to hold in a repository where a
+ * scheduled job writes the copy, in one where nobody scheduled it, and in one that keeps no copy at all.
+ */
+const COPY_RULES =
+  "are a copy written by `zamu backlog export`. Never edit them by hand, and don't run the export after " +
+  'each change: where a scheduled job is set up, it writes the copy. Export by hand only when a person asks.';
+
+/**
+ * The block: a few lines that point to `zamu instructions`, for the project of this repository. `picked`
+ * is false when zamu would not find the project here by itself (zamu projects create without --link).
+ */
+export function agentsBlock(
+  project: string | null,
+  relation: BacklogRelation = 'unknown',
+  picked = true,
+): string {
   const intro = project
-    ? `Tasks for this repository are in Zamu, project ${project}. zamu picks ${project} here, so --project is optional.`
+    ? picked
+      ? `Tasks for this repository are in Zamu, project ${project}. zamu picks ${project} here, so --project is optional.`
+      : `Tasks for this repository are in Zamu, project ${project}. Pass --project ${project} to commands that work on one project, or run zamu link --project ${project} once in a clone.`
     : 'Tasks for this repository are in Zamu. Pass --project KEY to commands that work on one project, or run zamu link --project KEY once in a clone.';
   const refresh = project ? '`zamu backlog refresh --wait`' : '`zamu backlog refresh --project KEY --wait`';
   const backlog =
@@ -58,11 +75,10 @@ export function agentsBlock(project: string | null, relation: BacklogRelation = 
           `${refresh}. Comments and cycles still change through zamu.`,
         ]
       : relation === 'switched'
-        ? [
-            '',
-            'The Backlog.md task files in this repository are a copy written by `zamu backlog export`. Never edit them by hand.',
-          ]
-        : [];
+        ? ['', `Any Backlog.md task files in this repository ${COPY_RULES}`]
+        : relation === 'native'
+          ? [`Any task files under \`backlog/\` ${COPY_RULES}`]
+          : [];
   return [
     AGENTS_BLOCK_START,
     '## Tasks: the zamu CLI',
@@ -156,8 +172,53 @@ export function applyBlock(
   return { next, replacedBacklogBlock };
 }
 
+export interface WrittenAgents {
+  /** Absolute path of the file, and the same as the working directory sees it. */
+  path: string;
+  shown: string;
+  action: 'created' | 'updated' | 'unchanged';
+  replacedBacklogBlock: boolean;
+}
+
+/** Writes the block into --file, else AGENTS.md or CLAUDE.md. A file it can't read or write is a usage error. */
+export async function writeAgents(
+  context: CommandContext,
+  block: string,
+  relation: BacklogRelation,
+  file?: string,
+): Promise<WrittenAgents> {
+  const path = await targetFile(context, file);
+  const shown = relative(context.io.cwd, path) || path;
+  const failed = (verb: string) => (error: NodeJS.ErrnoException) => {
+    throw usageError(`Cannot ${verb} ${path}: ${error.message}`);
+  };
+  const current = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) =>
+    error.code === 'ENOENT' ? null : failed('read')(error),
+  );
+  const owned = relation === 'native' || relation === 'switched';
+  const { next, replacedBacklogBlock } = applyBlock(current, block, owned);
+  const action = current === null ? 'created' : next === current ? 'unchanged' : 'updated';
+  if (action !== 'unchanged') {
+    await mkdir(dirname(path), { recursive: true }).catch(failed('write'));
+    await writeFile(path, next).catch(failed('write'));
+  }
+  return { path, shown, action, replacedBacklogBlock };
+}
+
+/** What writeAgents did, as a sentence or two. */
+export function agentsText(written: WrittenAgents, project: string | null): string {
+  const named = project ? ` for ${project}` : '';
+  const replaced = written.replacedBacklogBlock
+    ? 'Replaced the Backlog.md guidelines with a line that says tasks are in Zamu.\n'
+    : '';
+  if (written.action === 'created') return `Created ${written.shown} with zamu instructions${named}.\n`;
+  if (written.action === 'updated') {
+    return `Wrote zamu instructions${named} into ${written.shown}.\n${replaced}`;
+  }
+  return `${written.shown} already has the current zamu instructions.\n`;
+}
+
 export async function agents(context: CommandContext, options: AgentsOptions): Promise<void> {
-  const { io } = context;
   const project = await blockProject(context, options.project);
   const relation = await projectRelation(context, project);
   const block = agentsBlock(project, relation);
@@ -172,28 +233,9 @@ export async function agents(context: CommandContext, options: AgentsOptions): P
     return;
   }
 
-  const path = await targetFile(context, options.file);
-  const current = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT') return null;
-    throw usageError(`Cannot read ${path}: ${error.message}`);
-  });
-  const owned = relation === 'native' || relation === 'switched';
-  const { next, replacedBacklogBlock } = applyBlock(current, block, owned);
-  const action: 'created' | 'updated' | 'unchanged' =
-    current === null ? 'created' : next === current ? 'unchanged' : 'updated';
-  if (action !== 'unchanged') {
-    await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, next);
-  }
-
-  const shown = relative(io.cwd, path) || path;
-  emit(context, 'agents', { file: path, action, project, block, replacedBacklogBlock }, (data) => {
-    const named = data.project ? ` for ${data.project}` : '';
-    const replaced = data.replacedBacklogBlock
-      ? 'Replaced the Backlog.md guidelines with a line that says tasks are in Zamu.\n'
-      : '';
-    if (data.action === 'created') return `Created ${shown} with zamu instructions${named}.\n`;
-    if (data.action === 'updated') return `Wrote zamu instructions${named} into ${shown}.\n${replaced}`;
-    return `${shown} already has the current zamu instructions.\n`;
-  });
+  const written = await writeAgents(context, block, relation, options.file);
+  const { path: file, action, replacedBacklogBlock } = written;
+  emit(context, 'agents', { file, action, project, block, replacedBacklogBlock }, () =>
+    agentsText(written, project),
+  );
 }

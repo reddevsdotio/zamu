@@ -15,6 +15,7 @@ import { inputBase } from './Field';
 import { AlertGlyph, CheckGlyph, GateGlyph, LockGlyph } from './Glyphs';
 import { MenuFooter } from './PickerMenu';
 import { SegmentedControl } from './SegmentedControl';
+import type { DialogUsageName } from './usage';
 import { isEditableTarget, useHotkeys } from './useHotkeys';
 import { ClippedText } from './WorkRecord';
 
@@ -600,11 +601,13 @@ export function LockedWaveWarning({
 }
 
 export interface LockedWaveDialogProps extends Omit<LockedWaveWarningProps, 'isStatic'> {
+  /** The usage event that records that the warning came up. */
+  usage?: DialogUsageName;
   isOpen: boolean;
 }
 
 /** LockedWaveWarning in a 500px alert dialog. Esc and a click on the scrim cancel. */
-export function LockedWaveDialog({ isOpen, onCancel, ...props }: LockedWaveDialogProps) {
+export function LockedWaveDialog({ isOpen, onCancel, usage, ...props }: LockedWaveDialogProps) {
   return (
     <Modal
       width={500}
@@ -614,7 +617,7 @@ export function LockedWaveDialog({ isOpen, onCancel, ...props }: LockedWaveDialo
         if (!open) onCancel();
       }}
     >
-      <Dialog role="alertdialog">
+      <Dialog role="alertdialog" usage={usage}>
         <LockedWaveWarning {...props} onCancel={onCancel} />
       </Dialog>
     </Modal>

@@ -13,6 +13,7 @@ import {
 import { createFakeApi, type FakeApi } from '~/features/tasks/fake-api';
 import { taskListQuery } from '~/features/tasks/queries';
 import { testWorkspace } from '~/lib/testing';
+import { recordUsage } from '~/ui/usage.testing';
 import { renderWith } from './test-utils';
 import { resetFieldToastForTests } from './toast';
 import { type UseTaskFieldKeysOptions, useTaskFieldKeys } from './useTaskFieldKeys';
@@ -245,4 +246,31 @@ it('unregisters the commands on unmount', async () => {
   const spy = renderWith(workspace, <CommandsSpy />);
   expect(spied).toEqual([]);
   spy.unmount();
+});
+
+describe('usage events', () => {
+  it('says how a status was picked, and names the field changed on a selection', async () => {
+    const user = await renderScreen(['PAY-1', 'PAY-2']);
+    const events = recordUsage();
+    await user.keyboard('s');
+    await screen.findByRole('dialog', { name: 'Status' });
+    await user.keyboard('5');
+    await waitFor(() => expect(fake().calls.bulk).toHaveLength(1));
+    expect(events).toEqual([
+      ['shortcut', 'S'],
+      ['task.status.way', 'shortcut'],
+      ['tasks.bulk', 'status'],
+    ]);
+  });
+
+  it('records the step the palette opens at', async () => {
+    const user = await renderScreen(['PAY-1'], false);
+    const events = recordUsage();
+    await user.keyboard('{Shift>}d{/Shift}');
+    await screen.findByText('Palette step: Set due date');
+    expect(events).toEqual([
+      ['shortcut', '⇧D'],
+      ['palette.open', 'step'],
+    ]);
+  });
 });

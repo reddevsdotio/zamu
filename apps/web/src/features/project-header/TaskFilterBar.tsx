@@ -264,7 +264,13 @@ export function ViewSwitch({ view, onChange, onClear }: ViewSwitchProps) {
           Clear
         </Button>
       ) : null}
-      <SegmentedControl<TaskView> aria-label="View" items={VIEW_ITEMS} value={view} onChange={onChange} />
+      <SegmentedControl<TaskView>
+        aria-label="View"
+        usage="tasks.view"
+        items={VIEW_ITEMS}
+        value={view}
+        onChange={onChange}
+      />
     </span>
   );
 }

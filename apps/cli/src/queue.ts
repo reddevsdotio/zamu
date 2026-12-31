@@ -471,6 +471,8 @@ interface QueueSession {
   loginFor: CommandContext['loginFor'];
   /** Set once a request of this invocation got no answer: the rest fail (or queue) without waiting. */
   offline: unknown;
+  /** Called once the queued writes went out: what follows are the command's own requests. */
+  onReplayed: () => void;
   replay?: Promise<void>;
 }
 
@@ -761,7 +763,7 @@ async function replay(client: ApiClient, session: QueueSession): Promise<void> {
 function queueingClient(client: ApiClient, session: QueueSession): ApiClient {
   const call = async (path: string[], args: unknown[]): Promise<unknown> => {
     const procedure = path.join('.');
-    session.replay ??= replay(client, session);
+    session.replay ??= replay(client, session).then(session.onReplayed);
     await session.replay;
     const input = (args[0] ?? {}) as Record<string, unknown>;
     const plan = queueability(procedure, input);
@@ -817,6 +819,7 @@ export function withOfflineQueue(context: CommandContext): CommandContext {
         workspaceId,
         loginFor: context.loginFor,
         offline: context.offline ?? null,
+        onReplayed: () => context.usage.replayed(),
       };
     }
     return queueingClient(client, session);

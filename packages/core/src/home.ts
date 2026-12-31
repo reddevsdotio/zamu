@@ -13,8 +13,10 @@
 //     or past), mentions (an unanswered comment mentions me), then, for my tasks only (assigned to
 //     me, or created by me and unassigned; checkAgain too), blocked, overdue and assigned. My
 //     agents' other work shows on the Agents tab, not in Mine (frame 099).
+//     Between overdue and assigned sits drift (M10): tasks whose status is out of date by the rule of
+//     drift.ts, also those of my agents and unassigned ones my agents created.
 //   Everyone: review and reviewOlder (every task In review, split as on Mine), mergedOpen (every such task), blocked, overdue,
-//     dueThisWeek (today to Sunday).
+//     dueThisWeek (today to Sunday), and last drift (M10: every drifting task no group above took).
 //   Agents: waiting: In review tasks an agent holds, and unanswered agent comments that mention a
 //     person of the workspace.
 // Blocked means at least one blocker that is open and not hidden. Overdue means due before today.
@@ -27,7 +29,8 @@
 // blocks, subtask progress, criteria and done-item counts, mirrors, M7 the linked requests, M8 the
 // waves of the rows' milestones with their locks, none when no row is in a wave), one
 // count query per other tab, the deadlines query and, on Agents, the cards, today's counts and
-// recent actions. No query runs per row.
+// recent actions. No query runs per row. Drift is one more branch of the shown tab's ranked query;
+// no count includes it, so the count queries leave the branch out.
 //
 // Plans: candidates come from index-backed branches (task assignee, project and status, project
 // and due date, comment_mention user, task_dependency), stay narrow while they are ranked, and the
@@ -35,6 +38,8 @@
 // --suite home.
 import {
   type CycleState,
+  DRIFT_KINDS,
+  type DriftKind,
   DUE_SOON_DAYS,
   formatTaskKey,
   GetHomeInput,
@@ -83,6 +88,7 @@ import {
   todayIn,
 } from './cycles';
 import { mentionExcerpt } from './dashboard';
+import { driftKindSql, driftOf, driftStatusSql, lastTouchSql } from './drift';
 import { parseInput } from './errors';
 import { loadUsers, mirroredProjectIds, readableProjects, toDate, type UserRow, userRef } from './internal';
 import { mentionedUserIds } from './mentions';
@@ -225,18 +231,32 @@ const unanswered = (alias: string, person: SQL) => {
         and touch.actor_id = ${person})`;
 };
 
-/** Task columns a candidate branch returns: what classification and ordering read. */
-const CANDIDATE_COLUMNS = sql.raw(
+const TASK_CANDIDATE_COLUMNS =
   `t.id, t.project_id, t.status, t.priority, t.assignee_id, t.created_by_id, t.created_on_behalf_of_id, ` +
-    `t.due_date, t.updated_at, t.check_again_on, t.merged_done_at`,
-);
+  `t.due_date, t.updated_at, t.check_again_on, t.merged_done_at`;
+/**
+ * Task columns a candidate branch returns: what classification and ordering read. drift is set by
+ * driftCandidates only.
+ */
+const CANDIDATE_COLUMNS = sql.raw(`${TASK_CANDIDATE_COLUMNS}, null::text as drift`);
 
 /**
  * Candidate branches as one row per task, under alias t. Branches stay narrow (CANDIDATE_COLUMNS)
- * so the ranking sorts small rows; rankedRows reads the full task for the returned rows only.
+ * so the ranking sorts small rows; rankedRows reads the full task for the returned rows only. Of a
+ * task several branches return, the row with its drift kind stays (nulls sort last).
  */
 const candidates = (branches: SQL[]) =>
-  sql`(select distinct on (u.id) u.* from (${sql.join(branches, sql` union all `)}) u order by u.id) t`;
+  sql`(select distinct on (u.id) u.* from (${sql.join(branches, sql` union all `)}) u order by u.id, u.drift) t`;
+
+/**
+ * M10: the drifting tasks that meet `scope`, with their kind (drift.ts), as a candidate branch.
+ * OFFSET 0 computes the kind once per task instead of once per use.
+ */
+const driftCandidates = (params: Params, scope: SQL = sql`true`) => sql`select ${sql.raw(
+  TASK_CANDIDATE_COLUMNS,
+)}, dr.kind as drift from task t
+  cross join lateral (select ${driftKindSql('t', params)} as kind offset 0) dr
+  where ${visibleOpen('t', params)} and ${driftStatusSql('t')} and ${scope} and dr.kind is not null`;
 
 /**
  * The open, visible task `ref` points at, as a candidate branch. OFFSET 0 keeps it a primary key
@@ -261,11 +281,15 @@ const NO_MENTION_SELECT = sql.raw(
 /**
  * The tab's candidate tasks with their group code g (rows without one are dropped), reason columns
  * and sort keys. Review rows sort by the time they entered In review (review_at); waiting rows by
- * their last update.
+ * their last update. `drift` adds the drift group; counts leave it out, and so skip its branch.
  */
-function classified(params: Params, tab: HomeTab): SQL {
+function classified(params: Params, tab: HomeTab, drift: boolean): SQL {
   const inner =
-    tab === 'mine' ? mineSource(params) : tab === 'everyone' ? everyoneSource(params) : waitingSource(params);
+    tab === 'mine'
+      ? mineSource(params, drift)
+      : tab === 'everyone'
+        ? everyoneSource(params, drift)
+        : waitingSource(params);
   return sql`
     select x.*,
       case when x.g = ${G.mentions} or (x.g = ${G.waiting} and x.reason_kind = 'mention') then x.comment_at
@@ -298,13 +322,16 @@ function reviewGroup(params: Params): SQL {
   return sql`case when ${REVIEW_AT} >= ${since}::timestamptz then ${G.review} else ${G.reviewOlder} end`;
 }
 
-function mineSource(params: Params): SQL {
+function mineSource(params: Params, drift: boolean): SQL {
   const { me } = params;
   const open = visibleOpen('t', params);
   const meId = sql`${me}::uuid`;
   // My tasks for blocked, overdue and assigned. Tasks of my agents reach Mine only through review
   // (they wait on me) and mentions.
   const mine = sql`(t.assignee_id = ${meId} or (t.assignee_id is null and t.created_by_id = ${meId}))`;
+  // M10: whose status is mine to correct: my tasks, my agents', and unassigned ones I or they created.
+  const driftScope = sql`(t.assignee_id = ${meId} or t.assignee_id in (${myAgents(me)})
+    or (t.assignee_id is null and (t.created_by_id = ${meId} or t.created_by_id in (${myAgents(me)}))))`;
   return sql`
     with mn as (
       -- My unanswered mentions, the newest per task (comment_mention user_id index, comment pkey).
@@ -338,6 +365,7 @@ function mineSource(params: Params): SQL {
         when mn.id is not null then ${G.mentions}
         when ${mine} and bk.yes is not null then ${G.blocked}
         when ${mine} and t.due_date < ${params.today}::date then ${G.overdue}
+        when t.drift is not null then ${G.drift}
         when ${mine} then ${G.assigned}
       end as g
     from ${candidates([
@@ -353,6 +381,7 @@ function mineSource(params: Params): SQL {
         and (t.assignee_id in (${myAgents(me)}) or t.created_by_id = ${meId}
           or t.created_on_behalf_of_id = ${meId})`,
       candidateById(sql`mn`, 'mn.task_id', params),
+      ...(drift ? [driftCandidates(params, driftScope)] : []),
     ])}
     left join "user" ua on ua.id = t.assignee_id
     left join mn on mn.task_id = t.id
@@ -360,7 +389,7 @@ function mineSource(params: Params): SQL {
     ${blockerLateral('t')}`;
 }
 
-function everyoneSource(params: Params): SQL {
+function everyoneSource(params: Params, drift: boolean): SQL {
   const open = visibleOpen('t', params);
   const weekEnd = addCalendarDays(nextMonday(params.today), -1);
   return sql`
@@ -381,12 +410,14 @@ function everyoneSource(params: Params): SQL {
         when bl.task_id is not null then ${G.blocked}
         when t.due_date < ${params.today}::date then ${G.overdue}
         when t.due_date <= ${weekEnd}::date then ${G.dueThisWeek}
+        when t.drift is not null then ${G.drift}
       end as g
     from ${candidates([
       sql`select ${CANDIDATE_COLUMNS} from task t where ${open} and t.status = 'in_review'`,
       sql`select ${CANDIDATE_COLUMNS} from task t where ${mergedOpen('t', params)}`,
       candidateById(sql`bl`, 'bl.task_id', params),
       sql`select ${CANDIDATE_COLUMNS} from task t where ${open} and t.due_date <= ${weekEnd}::date`,
+      ...(drift ? [driftCandidates(params)] : []),
     ])}
     left join "user" ua on ua.id = t.assignee_id
     left join bl on bl.task_id = t.id
@@ -437,16 +468,20 @@ function waitingSource(params: Params): SQL {
       end as kind) k`;
 }
 
+const DRIFT_KIND_ARRAY = sql.raw(`array[${DRIFT_KINDS.map((kind) => `'${kind}'`).join(', ')}]::text[]`);
+
 /**
  * Order inside a group. review: newest move to In review first; reviewOlder: oldest first (rows
  * show their age, not their priority). overdue, assigned, dueThisWeek: due date first (none last);
- * checkAgain: the check-again day first (longest waiting first). Then priority (highest first)
+ * checkAgain: the check-again day first (longest waiting first). drift: by kind in the order of
+ * DRIFT_KINDS, the quickest to fix first. Then priority (highest first)
  * except on review, reviewOlder and waiting. blocked: then due date. Then newest first: the comment
  * time for mentions, the last update for waiting, the merge for mergedOpen. Then last update and id.
  */
 const GROUP_ORDER = sql`case when c.g = ${G.reviewOlder} then c.sort_at end asc nulls last,
   case when c.g in (${G.overdue}, ${G.assigned}, ${G.dueThisWeek}) then c.due_date
     when c.g = ${G.checkAgain} then c.check_again_on end asc nulls last,
+  case when c.g = ${G.drift} then array_position(${DRIFT_KIND_ARRAY}, c.drift) end asc nulls last,
   case when c.g not in (${G.review}, ${G.reviewOlder}, ${G.waiting}) then c.priority end desc nulls last,
   case when c.g = ${G.blocked} then c.due_date end asc nulls last,
   c.sort_at desc nulls last, c.updated_at desc, c.id desc`;
@@ -462,13 +497,14 @@ async function rankedRows(db: Db, params: Params, tab: HomeTab): Promise<Row[]> 
       select r.id as "taskId", r.g, r."groupTotal", r.blocked, r.waiting_on as "waitingOnId", r.relation,
         r.reason_kind as "reasonKind", r.comment_id as "commentId", cb.body as "commentBody",
         r.comment_author_id as "commentAuthorId", r.comment_on_behalf_of_id as "commentOnBehalfOfId",
-        r.mentioned_id as "mentionedId", r.question,
+        r.mentioned_id as "mentionedId", r.question, r.drift,
         t.number, t.key_suffix as "keySuffix", t.title, t.status, t.priority, t.assignee_id as "assigneeId",
         t.milestone_id as "milestoneId", t.cycle_id as "cycleId", t.cycle_added_at as "cycleAddedAt",
         t.rank, t.backlog_id as "backlogId", t.due_date::text as "dueDate", t.created_at as "createdAt",
         t.updated_at as "updatedAt", t.final_summary is not null as "hasFinalSummary",
         t.check_again_on::text as "checkAgainOn", t.check_again_reason as "checkAgainReason",
         t.merged_done_at as "mergedDoneAt", t.wave_id as "waveId",
+        case when t.status = 'in_progress' then ${lastTouchSql('t')} end as "lastTouchedAt",
         p.id as "projectId", p.key as "projectKey", p.name as "projectName",
         pt.number as "parentNumber", pt.key_suffix as "parentKeySuffix",
         rv.actor_id as "reviewActorId", rv.on_behalf_of_id as "reviewOnBehalfOfId",
@@ -481,7 +517,7 @@ async function rankedRows(db: Db, params: Params, tab: HomeTab): Promise<Row[]> 
       from (
         select c.*, count(*) over (partition by c.g) as "groupTotal",
           row_number() over (partition by c.g order by ${GROUP_ORDER}) as rn
-        from (${classified(params, tab)}) c) r
+        from (${classified(params, tab, true)}) c) r
       join task t on t.id = r.id
       join project p on p.id = t.project_id
       left join task pt on pt.id = t.parent_id
@@ -497,10 +533,10 @@ async function rankedRows(db: Db, params: Params, tab: HomeTab): Promise<Row[]> 
   );
 }
 
-/** Group totals of a tab by group key, without items. */
+/** Group totals of a tab by group key, without items. For the counts, so without drift. */
 async function groupTotals(db: Db, params: Params, tab: HomeTab): Promise<Map<string, number>> {
   const rows = await db.execute<{ g: string | number; n: string | number }>(
-    sql`select c.g, count(*) as n from (${classified(params, tab)}) c group by c.g`,
+    sql`select c.g, count(*) as n from (${classified(params, tab, false)}) c group by c.g`,
     'objects',
   );
   return new Map(rows.map((row) => [HOME_GROUP_KEYS[Number(row.g)] as string, Number(row.n)]));
@@ -510,8 +546,12 @@ function mineTotal(totals: Map<string, number>): number {
   return MINE_COUNTED.reduce((sum, key) => sum + (totals.get(key) ?? 0), 0);
 }
 
+/** Every group of the tab but drift, which is a hint nobody waits on. */
 function everyoneTotal(totals: Map<string, number>): number {
-  return HOME_GROUPS_BY_TAB.everyone.reduce((sum, key) => sum + (totals.get(key) ?? 0), 0);
+  return HOME_GROUPS_BY_TAB.everyone.reduce(
+    (sum, key) => sum + (key === 'drift' ? 0 : (totals.get(key) ?? 0)),
+    0,
+  );
 }
 
 /** Agents that are members of the workspace. */
@@ -768,7 +808,7 @@ function mergedOpenOfRow(row: Row, details: Details): { openCriteria: number; op
   return open.openCriteria + open.openDoneItems > 0 ? open : null;
 }
 
-function listItemOf(row: Row, details: Details): z.input<typeof TaskListItem> {
+function listItemOf(row: Row, details: Details, params: Params): z.input<typeof TaskListItem> {
   const taskId = String(row.taskId);
   const projectKey = String(row.projectKey);
   const milestoneId = str(row.milestoneId);
@@ -808,6 +848,19 @@ function listItemOf(row: Row, details: Details): z.input<typeof TaskListItem> {
     pullRequest: details.requests.get(taskId)?.newest ?? null,
     pullRequestCount: details.requests.get(taskId)?.count ?? 0,
     wave: taskWaveOf(details.waves, str(row.waveId)),
+    drift: driftOf(
+      {
+        status: row.status as TaskStatus,
+        hiddenAt: null,
+        archivedAt: null,
+        checkAgainOn: calendarDate(row.checkAgainOn),
+        updatedAt: timestamp(row.updatedAt),
+        // The later of both times, which is all the rule needs of the comments.
+        lastCommentAt: row.lastTouchedAt === null ? null : timestamp(row.lastTouchedAt),
+        ...workItems,
+      },
+      params,
+    ),
     createdAt: timestamp(row.createdAt),
     updatedAt: timestamp(row.updatedAt),
   } as z.input<typeof TaskListItem>;
@@ -843,6 +896,7 @@ function mentionReason(row: Row, users: Map<string, UserRow>): z.input<typeof Ho
 function reasonOf(
   row: Row,
   group: HomeGroupKey,
+  item: z.input<typeof TaskListItem>,
   details: Details,
   today: string,
 ): z.input<typeof HomeReason> {
@@ -909,6 +963,12 @@ function reasonOf(
         daysAgo: Math.max(0, calendarDaysBetween(check.on, today)),
       };
     }
+    case 'drift': {
+      // Read again with the row's counts, a moment after the ranking: a change in between (the last
+      // item reopened) leaves no drift, and the row says what the ranking saw.
+      const drift = item.drift ?? { kind: row.drift as DriftKind, since: null };
+      return { kind: 'drift', drift: drift.kind, since: drift.since };
+    }
   }
 }
 
@@ -920,7 +980,7 @@ function pillsOf(
   details: Details,
   today: string,
 ) {
-  const pills: HomePill[] = [];
+  const pills: z.input<typeof HomePill>[] = [];
   const dueDate = calendarDate(row.dueDate);
   // No review pill: review is the first group of every tab that has it.
   if (row.blocked && group !== 'blocked') pills.push({ kind: 'blocked' });
@@ -946,6 +1006,10 @@ function pillsOf(
   const open = (OPEN_TASK_STATUSES as readonly string[]).includes(String(row.status));
   if (check && open && check.on <= today && group !== 'checkAgain')
     pills.push({ kind: 'checkAgain', on: check.on });
+  // M10: an out of date status, outside its own group.
+  if (item.drift && group !== 'drift') {
+    pills.push({ kind: 'drift', drift: item.drift.kind, since: item.drift.since });
+  }
   return pills;
 }
 
@@ -958,11 +1022,11 @@ async function groupsOf(db: Db, params: Params, tab: HomeTab) {
   for (const row of rows) {
     const group = HOME_GROUP_KEYS[Number(row.g)] as HomeGroupKey;
     totals.set(group, Number(row.groupTotal));
-    const task = listItemOf(row, details);
+    const task = listItemOf(row, details, params);
     const list = items.get(group) ?? [];
     list.push({
       task,
-      reason: reasonOf(row, group, details, params.today),
+      reason: reasonOf(row, group, task, details, params.today),
       relation: tab === 'mine' ? ((row.relation as HomeRelation | null) ?? null) : null,
       pills: pillsOf(row, group, task, details, params.today),
     });

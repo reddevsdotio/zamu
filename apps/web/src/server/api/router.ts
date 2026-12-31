@@ -1,7 +1,8 @@
 // /api/v1 procedures. Each one hands the parsed input and the actor to a core service and returns
 // its result; the rules live in @zamu/core. M7: archiving, pull requests and repository settings.
 // M8: the milestone plan, waves and gate results. M9: the Inbox (notifications and their read state),
-// and the notification switches on /me.
+// and the notification switches on /me. M11: usage analytics, what clients send and what readers get.
+import { parseUsageClientHeader, USAGE_CLIENT_HEADER } from '@zamu/contracts';
 import {
   archivePreview,
   archiveTasks,
@@ -12,6 +13,7 @@ import {
   createMilestone,
   createProject,
   createTask,
+  createTasks,
   createWave,
   deleteComment,
   deleteLabel,
@@ -43,15 +45,19 @@ import {
   listTaskActivity,
   listTasks,
   listTaskTimeline,
+  listUsageEvents,
   markAllRead,
   markRead,
   markUnread,
   newRepositoryWebhookSecret,
   putTasksInWave,
+  recordBrowserEvents,
+  recordCliReports,
   recordGateResult,
   requestBacklogRefresh,
   restoreTasks,
   syncRepositoryNow,
+  taskLifecycle,
   unlinkPullRequest,
   updateComment,
   updateCycle,
@@ -62,7 +68,9 @@ import {
   updateRepositorySettings,
   updateTask,
   updateWave,
+  usageSummary,
 } from '@zamu/core';
+import { PAGE_ROUTES } from '../usage-routes';
 import { api } from './base';
 
 export const router = api.router({
@@ -90,6 +98,9 @@ export const router = api.router({
     get: api.tasks.get.handler(({ context, input }) => getTask(context.core, context.actor, input)),
     create: api.tasks.create.handler(({ context, input }) => createTask(context.core, context.actor, input)),
     update: api.tasks.update.handler(({ context, input }) => updateTask(context.core, context.actor, input)),
+    createBatch: api.tasks.createBatch.handler(({ context, input }) =>
+      createTasks(context.core, context.actor, input),
+    ),
     bulkUpdate: api.tasks.bulkUpdate.handler(({ context, input }) =>
       bulkUpdateTasks(context.core, context.actor, input),
     ),
@@ -224,6 +235,26 @@ export const router = api.router({
   },
   members: {
     list: api.members.list.handler(({ context }) => listMembers(context.core, context.actor)),
+  },
+  usage: {
+    listEvents: api.usage.listEvents.handler(({ context, input }) =>
+      listUsageEvents(context.core, context.actor, input),
+    ),
+    recordEvents: api.usage.recordEvents.handler(({ context, input }) =>
+      recordBrowserEvents(context.core, context.actor, input, {
+        routes: PAGE_ROUTES,
+        ...parseUsageClientHeader(context.headers.get(USAGE_CLIENT_HEADER)),
+      }),
+    ),
+    recordCli: api.usage.recordCli.handler(({ context, input }) =>
+      recordCliReports(context.core, context.actor, input),
+    ),
+    lifecycle: api.usage.lifecycle.handler(({ context, input }) =>
+      taskLifecycle(context.core, context.actor, input),
+    ),
+    summary: api.usage.summary.handler(({ context, input }) =>
+      usageSummary(context.core, context.actor, input, { routes: PAGE_ROUTES }),
+    ),
   },
 });
 

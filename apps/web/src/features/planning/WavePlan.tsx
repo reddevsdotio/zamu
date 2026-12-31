@@ -19,6 +19,7 @@ import { describeError } from '~/features/tasks/errors';
 import { atTime, formatAge, formatRelative } from '~/features/tasks/format';
 import { Markdown } from '~/features/tasks/Markdown';
 import { meQuery } from '~/features/tasks/queries';
+import { track } from '~/features/usage/track';
 import { type DisplayOptions, rememberTaskNavigation, useTaskSelection } from '~/features/views';
 import { useApi, useWorkspaceId, useWorkspaceSlug } from '~/lib/workspace';
 import {
@@ -145,6 +146,11 @@ export function WavePlan({
   const setExpanded = useCallback((id: string, expanded: boolean) => {
     setExpandedOverrides((current) => new Map(current).set(id, expanded));
   }, []);
+  /** The header's own fold; a move or a gate also opens waves, which nobody asked for by hand. */
+  const foldByHand = (id: string, expanded: boolean) => {
+    track('milestone.wave.toggle', expanded ? 'open' : 'closed');
+    setExpanded(id, expanded);
+  };
   const [showAll, setShowAll] = useState<ReadonlySet<string>>(new Set());
 
   // Rows in view order, for J / K, the selection and the field keys.
@@ -345,12 +351,9 @@ export function WavePlan({
   const focusedKey = selection.focusedKey;
   useHotkeys({
     Enter: {
-      preventDefault: false,
-      handler: (event) => {
-        if (!focusedKey || isControl(event.target)) return;
-        event.preventDefault();
-        open(focusedKey);
-      },
+      when: (event) => !isControl(event.target),
+      enabled: focusedKey != null,
+      handler: () => focusedKey && open(focusedKey),
     },
     Space: {
       preventDefault: false,
@@ -360,8 +363,8 @@ export function WavePlan({
         togglePeek({ key: focusedKey, keys, from, onMove: (key) => selection.focus(key) });
       },
     },
-    'Alt+ArrowDown': { allowInInputs: false, handler: () => stepMove(1) },
-    'Alt+ArrowUp': { allowInInputs: false, handler: () => stepMove(-1) },
+    'Alt+ArrowDown': { allowInInputs: false, acts: () => focusedKey != null, handler: () => stepMove(1) },
+    'Alt+ArrowUp': { allowInInputs: false, acts: () => focusedKey != null, handler: () => stepMove(-1) },
   });
 
   const age = atTime(formatAge, now);
@@ -462,7 +465,7 @@ export function WavePlan({
                     lockedUntil={firstAfterHold ? (wave.lockedUntil?.number ?? null) : null}
                     openAfterPass={wave.gate.state === 'passed' ? wave.progress.open : 0}
                     expanded={expanded}
-                    onExpandedChange={(value) => setExpanded(wave.id, value)}
+                    onExpandedChange={(value) => foldByHand(wave.id, value)}
                     controls={bodyId}
                     renaming={renaming === wave.id}
                     onRename={(name) => {
@@ -621,7 +624,7 @@ export function WavePlan({
             to={run.to}
             tasks={foldedWaves.reduce((sum, section) => sum + section.wave.progress.total, 0)}
             expanded={isExpanded(FOLDED)}
-            onExpandedChange={(value) => setExpanded(FOLDED, value)}
+            onExpandedChange={(value) => foldByHand(FOLDED, value)}
           />
           {isExpanded(FOLDED) ? foldedWaves.map(renderWave) : null}
         </>
@@ -640,7 +643,7 @@ export function WavePlan({
               <NoWaveHeader
                 tasks={sections.none.length}
                 expanded={isExpanded(NONE)}
-                onExpandedChange={(value) => setExpanded(NONE, value)}
+                onExpandedChange={(value) => foldByHand(NONE, value)}
                 controls="wave-body-none"
               />
               {isExpanded(NONE) ? (

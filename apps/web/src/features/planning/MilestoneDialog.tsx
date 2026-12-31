@@ -65,7 +65,7 @@ export function MilestoneDialog({ isOpen, onClose, ...props }: MilestoneDialogPr
       width={520}
       top={100}
     >
-      <Dialog>
+      <Dialog usage="milestone.form.open">
         <MilestoneForm onCancel={onClose} {...props} />
       </Dialog>
     </Modal>

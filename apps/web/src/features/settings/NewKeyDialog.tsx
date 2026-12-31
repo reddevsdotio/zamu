@@ -77,7 +77,7 @@ function NewKeyForm({
   };
 
   return (
-    <Dialog aria-label={agent ? `New key for ${agent.name}` : 'New key'}>
+    <Dialog aria-label={agent ? `New key for ${agent.name}` : 'New key'} usage="keys.new.open">
       <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
         <DialogHeader title={agent ? `New key for ${agent.name}` : 'New key'} />
         <DialogBody>

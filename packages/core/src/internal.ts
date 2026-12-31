@@ -49,19 +49,22 @@ export type TaskRow = typeof schema.task.$inferSelect;
 /**
  * The project with `key` in the actor's workspace. NotFound when it does not exist; Forbidden
  * when the actor's key does not cover it.
+ * `forUpdate` locks the row. `forNoKeyUpdate` does too, against the same writers, but lets others
+ * insert rows that refer to the project (their history); see createTasks.
  */
 export async function findProjectByKey(
   db: DbOrTx,
   actor: Actor,
   key: string,
-  options: { forUpdate?: boolean } = {},
+  options: { forUpdate?: boolean; forNoKeyUpdate?: boolean } = {},
 ): Promise<ProjectRow> {
   const query = db
     .select()
     .from(schema.project)
     .where(and(eq(schema.project.workspaceId, actor.workspaceId), eq(schema.project.key, key)))
     .limit(1);
-  const [row] = options.forUpdate ? await query.for('update') : await query;
+  const lock = options.forUpdate ? 'update' : options.forNoKeyUpdate ? 'no key update' : null;
+  const [row] = lock ? await query.for(lock) : await query;
   if (!row) throw new NotFound(`Project ${key} not found`);
   authorize(actor, 'project.read', { type: 'project', projectId: row.id });
   return row;

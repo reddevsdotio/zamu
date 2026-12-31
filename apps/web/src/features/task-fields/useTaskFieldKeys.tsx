@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, type RefObject, useCallback, useMemo, useState } from 'react';
+import { type ReactNode, type RefObject, useCallback, useMemo, useRef, useState } from 'react';
 import { type Command, openPalette, useRegisterCommands } from '~/features/palette/registry';
 import { meQuery } from '~/features/tasks/queries';
+import { track } from '~/features/usage/track';
 import { useApi } from '~/lib/workspace';
 import { copyText, localToday, useHotkeys } from '~/ui';
 import { AssigneePicker } from './AssigneePicker';
@@ -152,6 +153,8 @@ export function useTaskFieldKeys({
   const singleProject = projectKeysOf(list).length === 1 ? list[0]?.project.key : undefined;
   const planning = useProjectPlanning(singleProject, active);
   const [open, setOpen] = useState<TaskFieldKey | null>(null);
+  /** The open picker came from a key, not from a button of the selection bar. */
+  const openedByKey = useRef(false);
 
   const anchorFor = useCallback(
     (field: TaskFieldKey): RefObject<Element | null> | undefined =>
@@ -165,7 +168,8 @@ export function useTaskFieldKeys({
   );
 
   const openField = useCallback(
-    (field: TaskFieldKey) => {
+    (field: TaskFieldKey, byKey = false) => {
+      openedByKey.current = byKey;
       if (list.length === 0) return;
       const refusal = fieldRefusal(list, field);
       const readOnly = list.length === 1 && isFieldLocked(list, field);
@@ -206,6 +210,7 @@ export function useTaskFieldKeys({
 
   const copyKeys = useCallback(() => {
     if (list.length === 0) return;
+    if (list.length > 1) track('tasks.bulk', 'copy-keys');
     void copyText(list.map((target) => target.key).join(', ')).then((ok) =>
       showFieldToast(
         ok
@@ -217,6 +222,7 @@ export function useTaskFieldKeys({
 
   const copyLinks = useCallback(() => {
     if (list.length === 0) return;
+    if (list.length > 1) track('tasks.bulk', 'copy-links');
     void copyText(list.map(linkOf).join('\n')).then((ok) =>
       showFieldToast(
         ok
@@ -236,7 +242,7 @@ export function useTaskFieldKeys({
     [planning.isKnown, planning.usesMilestones, planning.usesCycles, list.length],
   );
 
-  const key = (field: TaskFieldKey) => (showsField(field) ? () => openField(field) : null);
+  const key = (field: TaskFieldKey) => (showsField(field) ? () => openField(field, true) : null);
   useHotkeys(
     {
       s: key('status'),
@@ -344,6 +350,7 @@ export function useTaskFieldKeys({
             if (!isOpen) setOpen(null);
           }}
           triggerRef={anchor}
+          {...(open === 'status' ? { openedByKey: openedByKey.current } : {})}
         />
       ) : null}
     </>

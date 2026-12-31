@@ -345,6 +345,16 @@ describe('resolveActor: workspaces', () => {
       ok: false,
       code: 'WORKSPACE_MISMATCH',
       message: `This API key belongs to the workspace "${slugs.acme}", not "${slugs.globex}". Use a key from "${slugs.globex}", or drop the x-zamu-workspace header.`,
+      // M11: the key's own actor, so the refusal can be recorded in the key's workspace.
+      actor: {
+        userId: gus.id,
+        kind: 'person',
+        workspaceId: acme,
+        role: 'member',
+        scope: { projects: 'all', access: 'read' },
+        onBehalfOfId: null,
+        apiKeyId: created.id,
+      },
     });
     expect(await workspaceOf(key, 'no-such-workspace')).toBe('WORKSPACE_MISMATCH');
 
@@ -354,6 +364,17 @@ describe('resolveActor: workspaces', () => {
 
   it('keeps invalid keys UNAUTHORIZED whatever the header says', async () => {
     expect(await workspaceOf({ key: 'zamu_live_not-a-real-key' }, slugs.acme)).toBe('UNAUTHORIZED');
+  });
+
+  it('names no actor with the other failures', async () => {
+    const hal = await signedIn('Hal');
+    await join(hal.id, acme);
+    const failures = await Promise.all([
+      resolveActor({ auth, db }, request({ cookie: hal.cookie }, slugs.globex)),
+      resolveActor({ auth, db }, request({ key: 'zamu_live_not-a-real-key' }, slugs.acme)),
+    ]);
+    expect(failures.map((failure) => !failure.ok && failure.code)).toEqual(['NOT_A_MEMBER', 'UNAUTHORIZED']);
+    for (const failure of failures) expect(failure).not.toHaveProperty('actor');
   });
 });
 

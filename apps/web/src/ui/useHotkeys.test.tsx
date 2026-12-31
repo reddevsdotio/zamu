@@ -1,7 +1,16 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
-import { type HotkeyMap, matchesHotkey, parseHotkey, type UseHotkeysOptions, useHotkeys } from './useHotkeys';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setActiveTracker } from '~/features/usage/track';
+import {
+  type HotkeyMap,
+  matchesHotkey,
+  parseHotkey,
+  shortcutLabel,
+  type UseHotkeysOptions,
+  useHotkeys,
+  useModEnter,
+} from './useHotkeys';
 
 function Harness({ map, options }: { map: HotkeyMap; options?: UseHotkeysOptions }) {
   useHotkeys(map, options);
@@ -27,6 +36,11 @@ function Both({ page, dialog }: { page: () => void; dialog: () => void }) {
       <button type="button">Inside dialog</button>
     </div>
   );
+}
+
+function Confirm() {
+  useModEnter(true, () => undefined);
+  return null;
 }
 
 describe('useHotkeys', () => {
@@ -144,5 +158,118 @@ describe('parseHotkey and matchesHotkey', () => {
     expect(matchesHotkey(key({ key: 'Escape' }), parseHotkey('Esc'), false)).toBe(true);
     expect(matchesHotkey(key({ key: '?', shiftKey: true }), parseHotkey('?'), false)).toBe(true);
     expect(matchesHotkey(key({ key: 'C', shiftKey: true }), parseHotkey('Shift+C'), false)).toBe(true);
+  });
+});
+
+describe('shortcutLabel', () => {
+  it('writes a shortcut as the shortcut list does', () => {
+    const labels = [
+      'c',
+      'Shift+d',
+      'g h',
+      'Mod+k',
+      'Mod+Shift+c',
+      'code:BracketLeft',
+      'Alt+ArrowUp',
+      'Shift+left',
+    ];
+    expect(labels.map(shortcutLabel)).toEqual(['C', '⇧D', 'G H', '⌘K', '⌘⇧C', '[', '⌥↑', '⇧←']);
+    expect(['Enter', 'Space', 'Escape', '?', '/', 'Mod+Enter'].map(shortcutLabel)).toEqual([
+      '↵',
+      'Space',
+      'Esc',
+      '?',
+      '/',
+      '⌘↵',
+    ]);
+  });
+});
+
+describe('usage events', () => {
+  let events: [string, string | null][] = [];
+  beforeEach(() => {
+    events = [];
+    setActiveTracker({
+      page: () => null,
+      trackUi: (name, value) => events.push([name, value]),
+      forget: () => {},
+    });
+  });
+  afterEach(() => setActiveTracker(null));
+
+  it('records each shortcut that fires once, with its keys, before it acts', async () => {
+    const user = userEvent.setup();
+    const seen: number[] = [];
+    render(
+      <Harness map={{ c: () => seen.push(events.length), 'Shift+d': () => seen.push(events.length) }} />,
+    );
+    await user.keyboard('c{Shift>}d{/Shift}');
+    expect(events).toEqual([
+      ['shortcut', 'C'],
+      ['shortcut', '⇧D'],
+    ]);
+    expect(seen).toEqual([1, 2]);
+  });
+
+  it('records nothing for a key that is typed, unbound, off or held down', async () => {
+    const user = userEvent.setup();
+    render(<Harness map={{ c: vi.fn<() => void>(), x: { handler: vi.fn<() => void>(), enabled: false } }} />);
+    await user.click(screen.getByRole('textbox', { name: 'Title' }));
+    await user.keyboard('ccq');
+    await user.click(screen.getByRole('button', { name: 'Plain button' }));
+    await user.keyboard('xq');
+    expect(events).toEqual([]);
+    await user.keyboard('{c>3/}');
+    expect(events).toEqual([['shortcut', 'C']]);
+  });
+
+  it('takes a key with nothing to act on without recording it', async () => {
+    const user = userEvent.setup();
+    let focused = false;
+    const toggle = vi.fn<(event: KeyboardEvent) => void>();
+    render(<Harness map={{ x: { acts: () => focused, handler: toggle } }} />);
+    await user.keyboard('x');
+    expect(toggle.mock.calls[0]?.[0].defaultPrevented).toBe(true);
+    expect(events).toEqual([]);
+    focused = true;
+    await user.keyboard('x');
+    expect(toggle).toHaveBeenCalledTimes(2);
+    expect(events).toEqual([['shortcut', 'X']]);
+  });
+
+  it('records a key only when the binding takes it', async () => {
+    const user = userEvent.setup();
+    let take = false;
+    const open = vi.fn<() => void>();
+    render(
+      <Harness
+        map={{
+          Enter: { when: () => take, handler: open },
+          Escape: {
+            preventDefault: false,
+            handler: (event) => {
+              if (take) event.preventDefault();
+            },
+          },
+        }}
+      />,
+    );
+    await user.keyboard('{Enter}{Escape}');
+    expect(events).toEqual([]);
+    expect(open).not.toHaveBeenCalled();
+    take = true;
+    await user.keyboard('{Enter}{Escape}');
+    expect(events).toEqual([
+      ['shortcut', '↵'],
+      ['shortcut', 'Esc'],
+    ]);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('records ⌘↵ of a confirm dialog', async () => {
+    const user = userEvent.setup();
+    render(<Confirm />);
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    expect(events).toEqual([['shortcut', '⌘↵']]);
   });
 });

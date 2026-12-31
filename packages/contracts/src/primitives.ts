@@ -857,6 +857,24 @@ export const MAX_INBOX_LIMIT = 100;
 export const MAX_MARK_NOTIFICATIONS = 200;
 
 // ---------------------------------------------------------------------------
+// Status drift (M10)
+// ---------------------------------------------------------------------------
+
+/**
+ * How a task's status no longer says what is going on, at most one per task, checked in this order.
+ * settled: it has criteria or done items, none is open, and it is still in Backlog, Todo or In
+ * progress. started: Backlog or Todo with a checked item (a waived one doesn't count). quiet: In
+ * progress, not touched for DRIFT_QUIET_DAYS days, and no check-again day after today explains it.
+ * Archived and hidden tasks never drift. The rule lives in packages/core/src/drift.ts.
+ */
+export const DRIFT_KINDS = ['settled', 'started', 'quiet'] as const;
+export const DriftKind = z.enum(DRIFT_KINDS);
+export type DriftKind = z.infer<typeof DriftKind>;
+
+/** An In progress task is quiet once nobody changed or commented on it for more than this many days. */
+export const DRIFT_QUIET_DAYS = 7;
+
+// ---------------------------------------------------------------------------
 // Theme
 // ---------------------------------------------------------------------------
 

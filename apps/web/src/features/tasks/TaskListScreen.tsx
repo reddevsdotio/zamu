@@ -21,6 +21,7 @@ import { useSearchText } from '~/features/project-header/useSearchText';
 import { usePageSearchRef } from '~/features/shell/page-search';
 import { useOptionalQuickCreate } from '~/features/shell/quick-create';
 import { type FieldAnchors, type TaskFieldKey, useTaskFieldKeys } from '~/features/task-fields';
+import { track } from '~/features/usage/track';
 import {
   activeFilterFields,
   DisplayButton,
@@ -495,13 +496,15 @@ export function TaskListScreen({ projectKey, search }: TaskListScreenProps) {
   }, [rows, placeCursor]);
 
   const toggleGroup = useCallback(
-    (groupKey: string, expand: boolean) =>
+    (groupKey: string, expand: boolean) => {
+      track('tasks.group.toggle', expand ? 'open' : 'closed');
       setCollapsed((previous) => {
         const next = new Set(previous);
         if (expand) next.delete(groupKey);
         else next.add(groupKey);
         return next;
-      }),
+      });
+    },
     [setCollapsed],
   );
 
@@ -602,31 +605,42 @@ export function TaskListScreen({ projectKey, search }: TaskListScreenProps) {
     else peek(row.task.key);
   };
   const keysEnabled = !peekOpen;
-  const guarded = (handler: () => void) => ({
+  // A key without a row to act on is taken all the same, but it is not a shortcut that was used.
+  const hasRows = () => rowsRef.current.length > 0;
+  const onTask = () => rowOf(cursorRef.current)?.type === 'task';
+  const onGroup = () => rowOf(cursorRef.current)?.type === 'group';
+  const canFold = () => {
+    const row = rowOf(cursorRef.current);
+    return row?.type === 'task' ? row.groupRowId != null : row?.type === 'group' && !row.collapsed;
+  };
+  const guarded = (handler: () => void, acts: () => boolean = hasRows) => ({
     enabled: keysEnabled,
-    preventDefault: false,
-    handler: (event: KeyboardEvent) => {
-      if (!onRowsOrPage(event)) return;
-      event.preventDefault();
-      handler();
-    },
+    when: onRowsOrPage,
+    acts,
+    handler,
   });
   useHotkeys({
-    j: { enabled: keysEnabled, handler: () => move(1) },
-    k: { enabled: keysEnabled, handler: () => move(-1) },
+    j: { enabled: keysEnabled, acts: hasRows, handler: () => move(1) },
+    k: { enabled: keysEnabled, acts: hasRows, handler: () => move(-1) },
     ArrowDown: guarded(() => move(1)),
     ArrowUp: guarded(() => move(-1)),
-    ArrowLeft: guarded(fold),
-    ArrowRight: guarded(unfold),
+    ArrowLeft: guarded(fold, canFold),
+    ArrowRight: guarded(unfold, onGroup),
     'Shift+ArrowDown': guarded(() => selection.extend(1)),
     'Shift+ArrowUp': guarded(() => selection.extend(-1)),
-    Enter: guarded(() => activate('open')),
-    Space: guarded(() => activate('peek')),
-    x: () => {
-      const key = taskOfRow(cursorRef.current);
-      if (key) selection.toggle(key);
+    Enter: guarded(
+      () => activate('open'),
+      () => onTask() || onGroup(),
+    ),
+    Space: guarded(() => activate('peek'), onTask),
+    x: {
+      acts: onTask,
+      handler: () => {
+        const key = taskOfRow(cursorRef.current);
+        if (key) selection.toggle(key);
+      },
     },
-    'Mod+a': { allowInInputs: false, handler: () => selection.selectAll() },
+    'Mod+a': { allowInInputs: false, acts: hasRows, handler: () => selection.selectAll() },
     Escape: {
       enabled: keysEnabled,
       preventDefault: false,
@@ -776,6 +790,7 @@ export function TaskListScreen({ projectKey, search }: TaskListScreenProps) {
   const isEmptyProject = !showHidden && !filtered && serverTotal === 0;
   const listError = main.isError && !main.data ? describeError(main.error) : null;
   const clearFilters = () => {
+    track('tasks.filter.clear', 'all');
     resetQuery();
     setFilter({});
   };
@@ -1090,7 +1105,7 @@ function ActionBar({
               <Button variant="quiet" aria-label="More actions">
                 ···
               </Button>
-              <Menu placement="top end">
+              <Menu usage="tasks.bulk.menu" placement="top end">
                 {usesMilestones ? (
                   <MenuItem id="milestone" kbd="⇧M" onAction={() => onField('milestone')}>
                     Milestone
@@ -1131,6 +1146,7 @@ function OpenInBacklogMenu({ keys }: { keys: readonly string[] }) {
       <Menu
         placement="top end"
         aria-label="Backlog.md files"
+        usage="tasks.files.menu"
         items={keys.map((key, index) => ({ key, task: tasks[index] }))}
       >
         {(item) => {

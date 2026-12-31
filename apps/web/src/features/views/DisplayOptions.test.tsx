@@ -9,6 +9,7 @@ import {
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { recordUsage } from '~/ui/usage.testing';
 import { DisplayButton } from './DisplayOptions';
 import { requestDisplayOptions } from './requests';
 import { inWorkspace, newQueryClient, renderWithQuery, VIEWER, viewsWorkspace } from './testing';
@@ -247,5 +248,30 @@ describe('display options', () => {
     await renderWithQuery(<DisplayButton projectKey="HBR" view="board" />);
     act(() => requestDisplayOptions());
     expect(await screen.findByRole('dialog', { name: 'Display options' })).toBeInTheDocument();
+  });
+});
+
+describe('usage events of Display', () => {
+  it('records the open and each option once', async () => {
+    const user = userEvent.setup();
+    await renderWithQuery(<DisplayButton projectKey="HBR" view="list" onLayoutChange={() => undefined} />);
+    const events = recordUsage();
+    await user.click(screen.getByRole('button', { name: 'Display' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Display options' });
+    await user.click(within(dialog).getByRole('button', { name: /Grouping$/ }));
+    await user.click(await screen.findByRole('option', { name: 'Assignee' }));
+    await user.click(within(dialog).getByRole('button', { name: /Order by$/ }));
+    await user.click(await screen.findByRole('option', { name: 'Due date' }));
+    await user.click(within(dialog).getByRole('switch', { name: 'Show empty groups' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Reset to default' }));
+    await user.click(within(dialog).getByRole('radio', { name: 'Board' }));
+    expect(events).toEqual([
+      ['tasks.display', 'open'],
+      ['tasks.group', 'assignee'],
+      ['tasks.sort', 'due'],
+      ['tasks.display', 'empty-groups'],
+      ['tasks.display', 'reset'],
+      ['tasks.view', 'board'],
+    ]);
   });
 });

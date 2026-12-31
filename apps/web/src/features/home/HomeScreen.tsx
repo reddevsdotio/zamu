@@ -10,6 +10,7 @@ import { useTaskFieldKeys } from '~/features/task-fields';
 import { useNow } from '~/features/tasks/clock';
 import { describeError } from '~/features/tasks/errors';
 import { meQuery, projectsQuery } from '~/features/tasks/queries';
+import { track } from '~/features/usage/track';
 import { FilterButton, rememberTaskNavigation, type TaskFilter, useTaskSelection } from '~/features/views';
 import { NewWorkspaceStart } from '~/features/workspaces/NewWorkspaceStart';
 import { useApi, useWorkspaceId, useWorkspaceSlug } from '~/lib/workspace';
@@ -50,10 +51,11 @@ import {
 // Home rows, each task once. Only the first group with rows starts open, and each shows five rows
 // before "Show N more"; the person's opened and collapsed groups are remembered (open-groups.ts).
 // Reviews older than a week (the reviewOlder group) sit behind "Older than a week" at the end of
-// Needs review. Agent cards and "Waiting on a person" on Agents; "All clear" when nothing waits; the
-// first steps (a project, an agent) while the workspace has no projects. Tab and filter live in the
-// URL (?tab=everyone&project=PAY&label=backend); a page search opens every group and shows every
-// match.
+// Needs review. "Status out of date" (the drift group: before Assigned on Mine, last on Everyone) is a
+// hint: no tab count includes it. Agent cards and "Waiting on a person" on Agents; "All clear" when
+// nothing waits; the first steps (a project, an agent) while the workspace has no projects. Tab and
+// filter live in the URL (?tab=everyone&project=PAY&label=backend); a page search opens every group
+// and shows every match.
 //
 // Keys (shortcuts.md "Lists and boards", "A selected or open task"): J / K and ↓ / ↑ move the focus,
 // X selects, Shift+↓ / ↑ extend, ⌘A selects all, Space peeks, Enter opens the task view, and S, P, A,
@@ -169,11 +171,13 @@ export function HomeScreen({ search }: HomeScreenProps) {
   }
 
   const assigned = data?.groups.find((group) => group.key === 'assigned');
+  // counts.mine leaves the drift group out, and All clear would hide its rows.
+  const drifting = data?.groups.some((group) => group.key === 'drift' && group.total > 0) ?? false;
   const isClear =
     data !== undefined &&
     !filtered &&
     (tab === 'mine'
-      ? data.counts.mine === 0 && !showAssigned
+      ? data.counts.mine === 0 && !drifting && !showAssigned
       : tab === 'everyone'
         ? data.groups.every((group) => group.total === 0)
         : false);
@@ -217,7 +221,8 @@ export function HomeScreen({ search }: HomeScreenProps) {
   );
   const olderOpen = searching || (overrides.reviewOlder ?? false);
   const showsAll = useCallback((part: string) => searching || shown.has(part), [searching, shown]);
-  const toggleShown = (part: string) => {
+  const toggleShown = (part: HomeGroupKey) => {
+    track('home.group.more', part);
     const next = new Set(shown);
     if (next.has(part)) next.delete(part);
     else next.add(part);
@@ -314,14 +319,14 @@ export function HomeScreen({ search }: HomeScreenProps) {
     },
     Enter: {
       enabled: focusedKey != null && !peekHere,
-      preventDefault: false,
-      handler: (event) => {
-        // A focused row (a link) opens itself; buttons and fields keep their own Enter.
-        const target = event.target;
-        if (focusedKey && (target === document.body || target === document.documentElement)) {
-          event.preventDefault();
-          openTask(focusedKey);
-        }
+      // From the page or a focused row; buttons and fields keep their own Enter.
+      when: ({ target }) =>
+        target === document.body ||
+        target === document.documentElement ||
+        (target instanceof HTMLElement && target.dataset.taskKey != null),
+      handler: ({ target }) => {
+        const key = (target instanceof HTMLElement && target.dataset.taskKey) || focusedKey;
+        if (key) openTask(key);
       },
     },
   });
@@ -333,7 +338,10 @@ export function HomeScreen({ search }: HomeScreenProps) {
     openTask(key);
   };
 
-  const toggleGroup = (key: HomeGroupKey) => setOpen(key, !isOpen(key));
+  const toggleGroup = (key: HomeGroupKey, open = isOpen(key)) => {
+    track('home.group.toggle', key);
+    setOpen(key, !open);
+  };
 
   // ---- Header ---------------------------------------------------------------------------------------
   const [filterWanted, wantFilter] = useFilterWanted();
@@ -347,6 +355,7 @@ export function HomeScreen({ search }: HomeScreenProps) {
   return (
     <>
       <Tabs
+        usage="home.tab"
         selectedKey={tab}
         onSelectionChange={(key) => setTab(key as HomeTab)}
         className="h-dvh min-w-0 flex-1 bg-bg text-fg"
@@ -374,7 +383,11 @@ export function HomeScreen({ search }: HomeScreenProps) {
           <SearchField
             width={200}
             value={text}
-            onChange={setText}
+            onChange={(value) => {
+              // Once per search, never the text.
+              if (value.trim() && !text.trim()) track('tasks.search');
+              setText(value);
+            }}
             inputRef={searchRef}
             aria-label="Search Home"
             onKeyDown={(event) => {
@@ -438,7 +451,10 @@ export function HomeScreen({ search }: HomeScreenProps) {
               assignedTotal={assigned?.total ?? 0}
               everyoneCount={counts?.everyone ?? 0}
               onShowAssigned={() => setShowAssigned(true)}
-              onEveryone={() => setTab('everyone')}
+              onEveryone={() => {
+                track('home.tab', 'everyone');
+                setTab('everyone');
+              }}
             />
           ) : (
             <div ref={listRef} className="flex flex-col pb-6">
@@ -528,7 +544,7 @@ export function HomeScreen({ search }: HomeScreenProps) {
                               id={`${headerId}-older`}
                               count={searching ? view.older.items.length : view.older.total}
                               expanded={olderOpen}
-                              onToggle={() => setOpen('reviewOlder', !olderOpen)}
+                              onToggle={() => toggleGroup('reviewOlder', olderOpen)}
                             />
                             {olderOpen ? (
                               <>
@@ -571,7 +587,10 @@ export function HomeScreen({ search }: HomeScreenProps) {
                       variant="secondary"
                       onPress={() => {
                         setText('');
-                        if (filtered) void setFilter({});
+                        if (filtered) {
+                          track('tasks.filter.clear', 'all');
+                          void setFilter({});
+                        }
                       }}
                     >
                       Clear {text.trim() && !filtered ? 'search' : 'filters'}

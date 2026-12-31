@@ -26,6 +26,7 @@ import {
   DEFAULT_TIME_ZONE,
   todayIn,
 } from './cycles';
+import { driftClock } from './drift';
 import { Conflict, parseInput, TaskMirrored } from './errors';
 import {
   backlogFilePath,
@@ -127,7 +128,7 @@ async function bulkResult(
     };
   });
   return TaskBulkResult.parse({
-    items: await toTaskListItems(tx, rows, todayIn(ctx), { inTransaction: true }),
+    items: await toTaskListItems(tx, rows, driftClock(ctx), { inTransaction: true }),
   });
 }
 

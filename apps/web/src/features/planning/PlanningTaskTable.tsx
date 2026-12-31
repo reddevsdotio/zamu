@@ -16,6 +16,7 @@ import { useTaskFieldKeys } from '~/features/task-fields';
 import { useNow } from '~/features/tasks/clock';
 import { atTime, formatAge } from '~/features/tasks/format';
 import { meQuery } from '~/features/tasks/queries';
+import { track } from '~/features/usage/track';
 import {
   type DisplayOptions,
   type GroupBy,
@@ -177,12 +178,9 @@ export function PlanningTaskTable({
   const focusedKey = selection.focusedKey;
   useHotkeys({
     Enter: {
-      preventDefault: false,
-      handler: (event) => {
-        if (!focusedKey || isControl(event.target)) return;
-        event.preventDefault();
-        open(focusedKey);
-      },
+      when: (event) => !isControl(event.target),
+      enabled: focusedKey != null,
+      handler: () => focusedKey && open(focusedKey),
     },
     Space: {
       preventDefault: false,
@@ -194,13 +192,15 @@ export function PlanningTaskTable({
     },
   });
 
-  const toggleGroup = (key: string) =>
+  const toggleGroup = (key: string) => {
+    track('tasks.group.toggle', collapsed.has(key) ? 'open' : 'closed');
     setCollapsed((current) => {
       const next = new Set(current);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
+  };
 
   if (isLoading && !tasks.length) {
     return (

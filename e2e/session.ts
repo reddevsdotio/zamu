@@ -127,25 +127,31 @@ export async function openNewProject(page: Page, item: 'New project' | 'New from
   await page.getByRole('menu', { name: 'New project' }).getByRole('menuitem', { name: item }).click();
 }
 
+/**
+ * Console errors that come from the runner, not the app. Chromium drops requests in flight with
+ * ERR_NETWORK_CHANGED when Docker adds or removes a network, which the specs do when they start Forgejo.
+ */
+const runnerNoise = [/net::ERR_NETWORK_CHANGED/];
+
 /** Collects page errors and console errors, so a spec can assert there were none. */
 export function collectPageErrors(page: Page, errors: string[], ignore: RegExp[] = []): void {
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
   page.on('console', (message) => {
     if (message.type() !== 'error') return;
     const text = message.text();
-    if (!ignore.some((pattern) => pattern.test(text))) errors.push(`console: ${text}`);
+    if (![...runnerNoise, ...ignore].some((pattern) => pattern.test(text))) errors.push(`console: ${text}`);
   });
 }
 
 /**
- * Adds an agent in Settings > Members with a read-write key for the given projects and returns the key, read
- * from the clipboard after "Copy API key". The context needs clipboard permissions. `prefix` is the key prefix
+ * Adds an agent in Settings > Members with a read-write key for the given projects, or for the whole workspace
+ * with 'all', and returns the key, read from the clipboard after "Copy API key". The context needs clipboard permissions. `prefix` is the key prefix
  * the server hands out and `membersPath` the Members page: the upgrade spec passes what an older release used.
  */
 export async function addAgent(
   page: Page,
   name: string,
-  projectKeys: string[],
+  projectKeys: string[] | 'all',
   {
     prefix = 'zamu_live_',
     membersPath = w('/settings/members'),
@@ -157,9 +163,13 @@ export async function addAgent(
   const dialog = page.getByRole('dialog', { name: 'Add agent' });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel('Name', { exact: true }).fill(name);
-  await dialog.getByRole('radio', { name: /Selected projects/ }).check({ force: true });
-  for (const key of projectKeys) {
-    await dialog.getByRole('checkbox', { name: new RegExp(`\\b${key}\\b`) }).check({ force: true });
+  if (projectKeys === 'all') {
+    await dialog.getByRole('radio', { name: /Whole workspace/ }).check({ force: true });
+  } else {
+    await dialog.getByRole('radio', { name: /Selected projects/ }).check({ force: true });
+    for (const key of projectKeys) {
+      await dialog.getByRole('checkbox', { name: new RegExp(`\\b${key}\\b`) }).check({ force: true });
+    }
   }
   await dialog.getByRole('radio', { name: /Read and write/ }).check({ force: true });
   await dialog.getByRole('button', { name: /Create agent/ }).click();

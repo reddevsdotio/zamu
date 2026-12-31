@@ -32,6 +32,7 @@ import type { z } from 'zod';
 import { type Actor, authorize } from './authz';
 import type { DbContext } from './context';
 import { addCalendarDays, type ClockContext, calendarDaysBetween, clockNow, todayIn } from './cycles';
+import { lastTouchSql } from './drift';
 import { parseInput } from './errors';
 import { readableProjects, toDate } from './internal';
 import { splitFences, splitInline } from './mentions';
@@ -169,10 +170,8 @@ const TASK_COLUMNS = sql.raw(
     `t.priority as "taskPriority", p.key as "projectKey", p.name as "projectName"`,
 );
 
-/** The later of the task's updated_at and its newest comment (comment(task_id, created_at) index). */
-const LAST_TOUCH = sql.raw(
-  `greatest(t.updated_at, (select max(lc.created_at) from comment lc where lc.task_id = t.id))`,
-);
+/** The later of the task's updated_at and its newest comment (drift.ts). */
+const LAST_TOUCH = lastTouchSql('t');
 
 /** Rows of a group, unordered and uncapped. Items and counts select from it. */
 interface GroupSource {

@@ -73,6 +73,20 @@ const keys = { branch: '', closes: '', hand: '', switchOff: '', missed: '' };
 /** Request numbers on Forgejo. */
 const pulls = { retries: 0, runbook: 0, signing: 0, alerts: 0 };
 
+/**
+ * Waits until the worker's hourly repository.poll (cron `45 * * * *`, UTC) is out of the way. The poll queues
+ * the same check as Check now, so if it fires while the webhook is switched off, it links the request the test
+ * expects to stay unseen. Minutes 44 to 46 cover the run, pg-boss's cron lag and the job queue.
+ */
+async function avoidHourlyPoll(target: Page) {
+  const now = new Date();
+  const minute = now.getUTCMinutes();
+  if (minute < 44 || minute > 46) return;
+  const clear = new Date(now);
+  clear.setUTCMinutes(47, 0, 0);
+  await target.waitForTimeout(clear.getTime() - now.getTime());
+}
+
 async function taskOf(key: string): Promise<TaskShape> {
   return api<TaskShape>(page.request, 'GET', `/tasks/${key}`);
 }
@@ -463,7 +477,8 @@ test('a delivery signed with the wrong secret shows on the status line', async (
 });
 
 test('Check now catches up on the events of a webhook that was switched off', async () => {
-  test.setTimeout(3 * 60_000);
+  test.setTimeout(6 * 60_000);
+  await avoidHourlyPoll(page);
   await forgejo.api('PATCH', `/repos/${forgejo.user}/${repo}/hooks/${hookId}`, { active: false });
 
   keys.missed = startTask('Alert on exhausted retries', 'feat/alerts');

@@ -2,12 +2,13 @@
 import { createHash } from 'node:crypto';
 import { type CliData, type CliResultName, type cliDataSchemas, cliOutput } from '@zamu/contracts';
 import type { z } from 'zod';
-import { type ApiClient, callProcedure, createApiClient, proxyClient } from './client';
+import { type ApiClient, callProcedure, createApiClient, proxyClient, type RequestObserver } from './client';
 import { isKnown, readLogins } from './config';
 import type { CliError } from './errors';
 import { createStyle, type Style } from './format';
 import { type CliIo, useColor } from './io';
 import { type RequestSource, requestSource, withSourceHeaders } from './source';
+import { UsageReporter } from './usage-reports';
 import {
   type ClientFactory,
   forgetClone,
@@ -48,6 +49,12 @@ export interface CommandContext {
    * uses it to name the task's file branch and what is still allowed (see describeFailure).
    */
   target?: CommandTarget;
+  /** The machine and branch of this invocation, read once. */
+  source: () => Promise<RequestSource>;
+  /** Watches the command for the usage report (M11). Commands themselves have no use for it. */
+  usage: UsageReporter;
+  /** The exit code of a command that worked, when it is not 0 (backlog export --check). */
+  exitCode?: number;
 }
 
 export interface LoginTarget {
@@ -73,12 +80,14 @@ export async function apiClient(
   io: CliIo,
   credentials: { url: string; key: string; workspace?: string | null },
   source: Promise<RequestSource> = requestSource(io),
+  observer?: RequestObserver,
 ): Promise<ApiClient> {
   return createApiClient({
     url: credentials.url,
     key: credentials.key,
     workspace: credentials.workspace ?? null,
     fetch: withSourceHeaders(await source, io.fetch),
+    ...(observer ? { observer } : {}),
   });
 }
 
@@ -88,12 +97,20 @@ export function keyFingerprint(key: string): string {
 }
 
 export function createContext(io: CliIo, json: boolean): CommandContext {
-  let source: Promise<RequestSource> | undefined;
+  let sourceRead: Promise<RequestSource> | undefined;
+  const source = () => {
+    sourceRead ??= requestSource(io);
+    return sourceRead;
+  };
+  const usage = new UsageReporter(io);
   let picking: Promise<PickedLogin> | undefined;
   const makeClient: ClientFactory = (login) => {
-    source ??= requestSource(io);
     const header = login.header === undefined ? (login.workspace?.slug ?? null) : login.header;
-    return apiClient(io, { url: login.url, key: login.key, workspace: header }, source);
+    const credentials = { url: login.url, key: login.key, workspace: header };
+    const observer = usage.watch({ url: login.url, keyId: keyFingerprint(login.key) }, (answers) =>
+      apiClient(io, credentials, source(), answers),
+    );
+    return apiClient(io, credentials, source(), observer);
   };
   const use = (login: PickedLogin) => {
     context.login = login;
@@ -138,6 +155,8 @@ export function createContext(io: CliIo, json: boolean): CommandContext {
     io,
     json,
     style: createStyle(useColor(io)),
+    source,
+    usage,
     makeClient,
     client: async () => {
       picking ??= pick();

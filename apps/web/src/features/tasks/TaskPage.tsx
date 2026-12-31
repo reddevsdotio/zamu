@@ -23,6 +23,7 @@ import {
   useProjectPlanning,
   useTaskFieldKeys,
 } from '~/features/task-fields';
+import { track } from '~/features/usage/track';
 import { useTaskNavigation } from '~/features/views';
 import { FileNotes, PlanSection, TaskSummary, WorkItemSection } from '~/features/work-record';
 import { useApi, useWorkspaceId, useWorkspaceSlug } from '~/lib/workspace';
@@ -170,16 +171,38 @@ export function TaskPage({ projectKey, taskKey, n, comment }: TaskPageProps) {
           <>
             {nav.label ? (
               <span className="flex items-center gap-1 text-sm text-fg-3 tabular-nums">
-                <NavButton label="Previous task" kbd="K" isDisabled={!nav.prev} onPress={() => go(nav.prev)}>
+                <NavButton
+                  label="Previous task"
+                  kbd="K"
+                  isDisabled={!nav.prev}
+                  onPress={() => {
+                    track('task.header', 'previous');
+                    go(nav.prev);
+                  }}
+                >
                   ‹
                 </NavButton>
-                <NavButton label="Next task" kbd="J" isDisabled={!nav.next} onPress={() => go(nav.next)}>
+                <NavButton
+                  label="Next task"
+                  kbd="J"
+                  isDisabled={!nav.next}
+                  onPress={() => {
+                    track('task.header', 'next');
+                    go(nav.next);
+                  }}
+                >
                   ›
                 </NavButton>
                 <span className="ml-0.5 whitespace-nowrap">{nav.label}</span>
               </span>
             ) : null}
-            <Button variant="secondary" onPress={() => void copy(window.location.href)}>
+            <Button
+              variant="secondary"
+              onPress={() => {
+                track('task.header', 'copy-link');
+                void copy(window.location.href);
+              }}
+            >
               {copied ? 'Copied' : 'Copy link'}
             </Button>
             <MoreMenu
@@ -316,6 +339,7 @@ function MoreMenu({
       </Button>
       <Menu
         aria-label="More"
+        usage="task.menu"
         onAction={(id) => {
           if (id === 'copy-key') onCopyKey();
           else if (id === 'open-in-app') onOpenInApp?.();
@@ -475,6 +499,15 @@ function TaskView({
     else setEditing(part);
   };
 
+  const openLinking = (open: boolean) => {
+    if (open) track('task.section', 'pull-requests');
+    setLinking(open);
+  };
+  const openDescription = (open: boolean) => {
+    if (open) track('task.section', 'description');
+    setDescriptionOpen(open);
+  };
+
   // ⇧P: the link field, when the project has a repository to link from.
   const startLinking = () => {
     if (archived) showFieldToast({ text: ARCHIVED_TEXT, tone: 'error' });
@@ -483,7 +516,7 @@ function TaskView({
         text: `${task.project.name} has no repository. Link one in the project settings first.`,
         tone: 'error',
       });
-    } else setLinking(true);
+    } else openLinking(true);
   };
 
   const isNative = locked.size === 0 && !archived;
@@ -494,7 +527,7 @@ function TaskView({
       k: onPrev,
       e: () => startEditing('title'),
       d: () => {
-        if (hasSummary && !descriptionOpen && task.description?.trim()) setDescriptionOpen(true);
+        if (hasSummary && !descriptionOpen && task.description?.trim()) openDescription(true);
         else startEditing('description');
       },
       'Shift+a': isNative ? () => criteriaList.current?.startAdding() : null,
@@ -583,7 +616,7 @@ function TaskView({
             archived={archived}
             isEditing={editing === 'description'}
             clipped={hasSummary && !descriptionOpen}
-            onExpand={setDescriptionOpen}
+            onExpand={openDescription}
             onEdit={() => startEditing('description')}
             onDone={() => setEditing(null)}
             onSave={(description) => apply([task], { description })}
@@ -600,7 +633,7 @@ function TaskView({
             task={task}
             projectName={task.project.name}
             isLinking={linking}
-            onLinkingChange={setLinking}
+            onLinkingChange={openLinking}
             readOnly={archived}
             branchBy={branchBy}
           />

@@ -541,6 +541,7 @@ export const homeMineFixture = {
         },
       ],
     },
+    { key: 'drift', total: 0, items: [] },
     { key: 'assigned', total: 0, items: [] },
   ],
   agents: [],

@@ -98,7 +98,8 @@ when the project uses them. A **milestone** is a goal with an optional target da
 numbered, dated period of work, usually two weeks.
 
 The "+" next to Projects creates a project or a project from Backlog.md (see
-[Projects that mirror Backlog.md](#projects-that-mirror-backlogmd)).
+[Projects that mirror Backlog.md](#projects-that-mirror-backlogmd)). From a clone, `zamu projects create` does
+the same and links the repository (see [agents.md](agents.md#create-the-project-from-the-clone)).
 
 Home's count is a filled pill: things that wait on you now. The Inbox count is a plain number, 99+ above 99,
 and it counts what you haven't read yet. In the collapsed sidebar the Inbox icon gets a small dot instead.
@@ -115,8 +116,8 @@ sits under the reason it needs someone. "All clear" means nothing waits.
 
 Home has three tabs:
 - **Mine** shows what waits on you. Its groups are listed below.
-- **Everyone** shows tasks in review, merged with open criteria, blocked, overdue and due this week, across
-  the workspace.
+- **Everyone** shows tasks in review, merged with open criteria, blocked, overdue, due this week and with a
+  status out of date, across the workspace.
 - **Agents** shows one card per agent: working or idle, its current task, what it did today and its last
   actions. It also has "Waiting on a person", the questions and review requests from agents that nobody
   answered yet.
@@ -126,8 +127,8 @@ are one line each, with their count. Zamu remembers the groups you open and coll
 in this browser. Typing in Home's search opens every group and shows every match.
 
 A row shows the task's key, its title, one pill and how long it has waited. The pill is the most pressing
-of: the group's own marker, blocked, overdue, open criteria, and how many tasks it blocks. Hover a row to
-see its project.
+of: the group's own marker, blocked, overdue, open criteria, how many tasks it blocks, and a status out of
+date. Hover a row to see its project.
 
 Mine and Everyone start with a deadlines strip. It holds milestones and cycles that end within 2 days, and
 tasks due within 2 days or overdue.
@@ -147,6 +148,7 @@ On each tab a task shows once, in the first group it fits. Mine's groups come in
 | Mentions                  | Unanswered comments that mention you                                                       |
 | Blocked                   | Your open tasks that are blocked                                                           |
 | Overdue                   | Your open tasks that are overdue                                                           |
+| Status out of date        | Your tasks and your agents' whose status has fallen behind the work                        |
 | Assigned to you           | The rest of your open tasks                                                                |
 
 Criteria and done items are the checklists of a task's [work record](#the-work-record), and
@@ -167,10 +169,29 @@ oldest first. The week counts from the task's last move to In review.
 The count after Home in the sidebar adds up Mine's review, merged with open criteria, check again, mentions,
 blocked and overdue items.
 
+### Status out of date
+
+Status out of date lists tasks whose status no longer says what is going on. The pill on each row says why:
+
+| Pill                | Why the task is there                                                                  |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| All items settled   | Every criterion and done item is checked or waived, and the task is not In review yet  |
+| Started, still Todo | At least one item is checked, and the task is still in Todo (or "still Backlog")       |
+| Quiet for 12 days   | The task is In progress, and nobody changed it or commented on it for more than 7 days |
+
+A task In progress that waits on something is not quiet while its check-again day lies ahead. So set a day
+(Shift+W) when you know it will take a while.
+
+On Mine the group holds your tasks, your agents' tasks, and tasks nobody holds that you or your agents
+created. On Everyone it comes last and holds the tasks no group above it has.
+
+The group is a hint, and nobody waits on it. The counts on the tabs and in the sidebar leave it out.
+`zamu tasks list --drift` lists the same kinds of task in the terminal.
+
 ### When items leave
 
 Items leave on their own when the reason clears: answer the comment, finish the review, close the blocker,
-settle the open items, clear or move the check-again day.
+settle the open items, clear or move the check-again day, move the task to the status it is really in.
 
 A task leaves Merged with open criteria once every item is checked or waived, or when the task is reopened.
 
@@ -586,6 +607,10 @@ Home under Check again when it is yours. The chip never uses the overdue colour.
 
 The Waiting and Ready to check filters list the tasks on either side of the day.
 
+Whoever looks on the day may not know the task, so say how to check it in a note headed "How to check".
+Agents read that note when they go through the tasks whose day has come (see
+[agents.md](agents.md#the-sweep)).
+
 The day stays until someone changes or clears it, or the task moves to Done or Canceled. That move clears
 the day and adds a line to the history.
 
@@ -848,3 +873,6 @@ page for [people without a workspace](#without-a-workspace).
 Appearance holds your theme, and it is yours in every workspace. Notifications holds a switch for each kind
 of [notification](#notification-settings), also yours in every workspace. Your API keys lists your keys for
 the workspace you are in.
+
+On a server that records how it is used, the foot of every settings page says so and links to
+[what is recorded](usage.md#what-is-recorded).

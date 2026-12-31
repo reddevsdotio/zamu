@@ -105,7 +105,12 @@ export function MembersPage() {
           ) : null
         }
       />
-      <Tabs selectedKey={tab} onSelectionChange={(key) => setTab(key as TabId)} className="min-h-0 flex-1">
+      <Tabs
+        usage="members.tab"
+        selectedKey={tab}
+        onSelectionChange={(key) => setTab(key as TabId)}
+        className="min-h-0 flex-1"
+      >
         <div className="flex h-9 shrink-0 items-center border-b border-line px-6">
           <TabList aria-label="Members">
             <Tab id="all" count={members.data ? rows.length : undefined}>

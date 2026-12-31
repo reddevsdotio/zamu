@@ -261,7 +261,7 @@ test('the Everyone tab counts the whole workspace; the sidebar keeps the Mine co
   await page.getByRole('tab', { name: /^Everyone/ }).click();
   await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe('everyone');
   const everyone = await home('everyone');
-  // M7 put "Merged with open criteria" after review.
+  // M7 put "Merged with open criteria" after review, and M10 "Status out of date" last.
   expect(everyone.groups.map((item) => item.key)).toEqual([
     'review',
     'reviewOlder',
@@ -269,6 +269,7 @@ test('the Everyone tab counts the whole workspace; the sidebar keeps the Mine co
     'blocked',
     'overdue',
     'dueThisWeek',
+    'drift',
   ]);
   // Needs review counts the recent and the older reviews.
   const reviews = everyone.groups

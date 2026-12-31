@@ -3,12 +3,14 @@
 // command writes them under the Backlog.md folder and removes the task and milestone files the
 // export no longer has. It touches only the folders the export owns (tasks/, archive/tasks/ for
 // archived tasks, completed/, milestones/): documents, decisions, drafts and config.yml are never written or removed.
+// --check (M10) compares the same way, writes nothing and answers with the exit code, for a scheduled job.
 import { execFile } from 'node:child_process';
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import {
   BACKLOG_EXPORT_FOLDERS,
   BacklogExport,
+  CLI_EXIT_BACKLOG_BEHIND,
   type CliBacklogExportFile,
   ExportBacklogInput,
 } from '@zamu/contracts';
@@ -23,6 +25,7 @@ export interface ExportOptions {
   dir?: string;
   dryRun?: boolean;
   force?: boolean;
+  check?: boolean;
 }
 
 /** --dir from the working directory, else backlog/ at the repository root (or here outside one). */
@@ -140,6 +143,36 @@ async function configWarnings(dir: string, shown: string, paths: readonly string
   ];
 }
 
+/** The text of an owned file, or null when there is none. One that can't be read is an error, not a change. */
+async function currentText(path: string): Promise<string | null> {
+  return readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
+    throw usageError(`Cannot read ${path}: ${error.message}`);
+  });
+}
+
+/** --check next to a flag about writing. Both would leave open which exit code counts. */
+function checkAlone(options: ExportOptions): void {
+  const other = options.dryRun ? '--dry-run' : options.force ? '--force' : null;
+  if (!options.check || !other) return;
+  throw usageError(`Use either --check or ${other}, not both.`, undefined, [
+    '--check writes nothing and answers with its exit code: 0 up to date, 8 behind.',
+  ]);
+}
+
+/** A check without a folder fails (exit code 1): 8 would tell a script to write one somewhere unexpected. */
+async function assertFolder(dir: string, shown: string): Promise<void> {
+  if ((await stat(dir).catch(() => null))?.isDirectory()) return;
+  throw usageError(`There is no folder ${shown} to check.`, undefined, [
+    'Pass --dir with the Backlog.md folder. A first zamu backlog export creates it.',
+  ]);
+}
+
+/** "3 files to write, 1 to remove". */
+function behindText(write: number, remove: number): string {
+  return `${write} ${write === 1 ? 'file' : 'files'} to write, ${remove} to remove`;
+}
+
 const ACTION_LABELS: Record<CliBacklogExportFile['action'], [string, string]> = {
   created: ['Created', 'Would create'],
   updated: ['Updated', 'Would update'],
@@ -149,15 +182,19 @@ const ACTION_LABELS: Record<CliBacklogExportFile['action'], [string, string]> = 
 
 export async function backlogExport(context: CommandContext, options: ExportOptions): Promise<void> {
   const { io } = context;
+  checkAlone(options);
   const project = await requireProject(context, options.project);
   context.target = { ...context.target, project };
   const input = parseInput(ExportBacklogInput, { project });
   const dir = await exportDir(context, options.dir);
   const shown = relative(io.cwd, dir) || '.';
-  const dryRun = options.dryRun === true;
+  const check = options.check === true;
+  if (check) await assertFolder(dir, shown);
+  const dryRun = options.dryRun === true || check;
 
-  // Refuse before reading anything from the server: the check is local and cheap.
-  const changes = await ownedChanges(dir);
+  // Refuse before reading anything from the server: the check is local and cheap. --check writes nothing
+  // and compares the files as they are, so it doesn't look.
+  const changes = check ? [] : await ownedChanges(dir);
   if (changes?.length && !options.force && !dryRun) {
     const listed = changes.slice(0, 10);
     if (changes.length > 10) listed.push(`... ${changes.length - 10} more`);
@@ -174,7 +211,7 @@ export async function backlogExport(context: CommandContext, options: ExportOpti
   const files: CliBacklogExportFile[] = [];
   const writes: { path: string; content: string }[] = [];
   for (const file of exported.files) {
-    const current = await readFile(join(dir, file.path), 'utf8').catch(() => null);
+    const current = await currentText(join(dir, file.path));
     const action = current === null ? 'created' : current === file.content ? 'unchanged' : 'updated';
     files.push({ path: file.path, action });
     if (action !== 'unchanged') writes.push(file);
@@ -198,7 +235,11 @@ export async function backlogExport(context: CommandContext, options: ExportOpti
     for (const path of stale) await rm(join(dir, path), { force: true });
   }
 
-  const warnings = await configWarnings(dir, shown, [...kept]);
+  const counts = { write: writes.length, remove: stale.length };
+  const behind = counts.write + counts.remove > 0;
+  if (check && behind) context.exitCode = CLI_EXIT_BACKLOG_BEHIND;
+
+  const warnings = check ? [] : await configWarnings(dir, shown, [...kept]);
   if (changes === null)
     warnings.push(`${shown} is not in a git repository, so nothing here can undo the export.`);
   if (dryRun && changes?.length && !options.force) {
@@ -211,9 +252,16 @@ export async function backlogExport(context: CommandContext, options: ExportOpti
   emit(
     context,
     'backlog.export',
-    { project: exported.project, dir, dryRun, format: exported.format, files },
+    { project: exported.project, dir, dryRun, check, counts, format: exported.format, files },
     (data) => {
       const { style } = context;
+      if (check) {
+        const project = style.bold(data.project);
+        return behind
+          ? `${shown} is behind ${project}: ${behindText(counts.write, counts.remove)}.\n` +
+              '  zamu backlog export --dry-run lists them, and zamu backlog export writes them.\n'
+          : `${shown} is up to date with ${project}.\n`;
+      }
       const changed = data.files.filter((file) => file.action !== 'unchanged');
       const count = (action: CliBacklogExportFile['action']) =>
         data.files.filter((file) => file.action === action).length;

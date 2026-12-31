@@ -5,6 +5,7 @@ import { Forbidden, Invalid } from './errors';
 import { getMe, updateMe } from './me';
 import { createProject } from './projects';
 import { createWorld, keyActor, type TestContext, testContext, type World } from './testing/fixtures';
+import { createUsageRecorder } from './usage';
 
 describe('me', () => {
   let ctx: TestContext;
@@ -73,6 +74,16 @@ describe('me', () => {
     const { scope: _scope, apiKeyId: _key, ...agentSession } = world.agentActor;
     await expect(updateMe(ctx, agentSession, { theme: 'dark' })).rejects.toThrow(Forbidden);
     await expect(getMe(ctx, world.agentActor)).resolves.toMatchObject({ user: { theme: 'system' } });
+  });
+
+  it('M11: says whether the server records usage', async () => {
+    await expect(getMe(ctx, world.memberActor)).resolves.toMatchObject({ usageAnalytics: false });
+    for (const enabled of [true, false]) {
+      const usage = createUsageRecorder(ctx.db, { enabled });
+      await expect(getMe({ ...ctx, usage }, world.memberActor)).resolves.toMatchObject({
+        usageAnalytics: enabled,
+      });
+    }
   });
 
   it('M9: reads every notification switch on by default, and all on for agents', async () => {

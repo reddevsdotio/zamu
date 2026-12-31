@@ -38,6 +38,7 @@ export interface ServerEnv {
   GIT_ALLOW_PRIVATE_HOSTS?: string | undefined;
   GIT_HTTP_HOSTS?: string | undefined;
   WORKSPACE_CREATION?: string | undefined;
+  USAGE_ANALYTICS?: string | undefined;
 }
 
 export interface ServerConfig {
@@ -59,6 +60,8 @@ export interface ServerConfig {
   gitHosts: { allowPrivate: boolean; httpHosts: string[] };
   /** WORKSPACE_CREATION: who may create a workspace, `everyone` (default) or `owners`. */
   workspaceCreation: WorkspaceCreationPolicy;
+  /** USAGE_ANALYTICS: whether the server records usage events, `on` or `off` (default). */
+  usageAnalytics: boolean;
 }
 
 export class ServerConfigError extends Error {
@@ -141,6 +144,11 @@ export function readServerConfig(env: ServerEnv = process.env): ServerConfig {
     problems.push(`WORKSPACE_CREATION must be "everyone" or "owners" (got "${env.WORKSPACE_CREATION}").`);
   }
 
+  const usageValue = env.USAGE_ANALYTICS?.trim().toLowerCase() || 'off';
+  if (usageValue !== 'on' && usageValue !== 'off') {
+    problems.push(`USAGE_ANALYTICS must be "on" or "off" (got "${env.USAGE_ANALYTICS}").`);
+  }
+
   if (problems.length > 0 || !workspaceCreation) throw new ServerConfigError(problems);
   return {
     databaseUrl,
@@ -152,6 +160,7 @@ export function readServerConfig(env: ServerEnv = process.env): ServerConfig {
     encryptionKey,
     gitHosts,
     workspaceCreation,
+    usageAnalytics: usageValue === 'on',
   };
 }
 

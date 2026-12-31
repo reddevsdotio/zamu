@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import {
   CLI_BACKLOG_REFRESH_WAIT_MS,
+  CLI_EXIT_BACKLOG_BEHIND,
+  CLI_EXIT_QUEUED,
   CLI_RESULT_NAMES,
+  CliUsageFile,
   cliOutput,
   cliOutputSchemas,
   cliSchemaId,
@@ -20,10 +23,12 @@ import {
   meFixture,
   milestoneWithProgressFixture,
   projectWithCountsFixture,
+  repositorySettingsFixture,
   taskFixture,
   taskListPageFixture,
   timelineFixture,
 } from './testing/fixtures';
+import { CliCommandReport } from './usage';
 
 describe('CLI output', () => {
   it('names schemas zamu.v1.<name>', () => {
@@ -36,9 +41,11 @@ describe('CLI output', () => {
       'projects.list',
       'projects.delete',
       'projects.show',
+      'projects.create',
       'tasks.list',
       'tasks.show',
       'tasks.create',
+      'tasks.batch',
       'tasks.update',
       'tasks.archive',
       'tasks.restore',
@@ -77,6 +84,9 @@ describe('CLI output', () => {
       'inbox',
       'inbox.read',
       'open',
+      'usage.events',
+      'usage.lifecycle',
+      'usage.summary',
       'error',
     ]);
   });
@@ -230,6 +240,64 @@ describe('CLI output', () => {
       data: { deleted: 'PAY' },
     });
     expect(() => cliOutput('projects.delete', { deleted: 'pay' })).toThrow();
+  });
+
+  it('describes zamu projects create: the project, its settings, the page and the file', () => {
+    const project = { ...projectWithCountsFixture, repository: repositorySettingsFixture.repository };
+    const full = cliOutput('projects.create', {
+      project,
+      repository: repositorySettingsFixture,
+      settingsUrl: 'https://zamu.example.com/w/acme/p/PAY/settings/repository',
+      agents: { file: '/repo/AGENTS.md', action: 'created' },
+    });
+    expect(full.schema).toBe('zamu.v1.projects.create');
+    expect(full.data.repository?.webhook?.secretSet).toBe(true);
+    const bare = { project: projectWithCountsFixture, repository: null, settingsUrl: null, agents: null };
+    expect(cliOutput('projects.create', bare).data.agents).toBeNull();
+    expect(() =>
+      cliOutput('projects.create', { ...bare, agents: { file: null, action: 'printed' } } as never),
+    ).toThrow();
+  });
+
+  it('describes zamu backlog export with the counts of --check, and still without them', () => {
+    const data = { project: 'PAY', dir: '/repo/backlog', dryRun: true, format: 'backlog.md 1.57', files: [] };
+    expect(cliOutput('backlog.export', data).data).toEqual(data);
+    const checked = { ...data, check: true, counts: { write: 3, remove: 1 } };
+    expect(cliOutput('backlog.export', checked).data).toEqual(checked);
+    expect(() => cliOutput('backlog.export', { ...checked, counts: { write: -1, remove: 0 } })).toThrow();
+    expect([CLI_EXIT_QUEUED, CLI_EXIT_BACKLOG_BEHIND]).toEqual([7, 8]);
+  });
+
+  it('reads the file of command reports, each a report the server takes plus an id (M11)', () => {
+    const report = {
+      command: 'tasks update',
+      flags: ['--status', '--json'],
+      unknown: null,
+      task: 'PAY-142',
+      exitCode: 1,
+      code: 'OPEN_ITEMS',
+      durationMs: 412,
+      attempts: 1,
+      queued: false,
+      timedOut: false,
+      at: '2026-12-30T12:31:24.000Z',
+      version: '0.17.0',
+      machine: 'build-1',
+      branch: 'feat/payouts',
+    };
+    const login = { url: 'https://projects.example.com', keyId: '0123456789abcdef', on: true };
+    const file = { version: 1, logins: [{ ...login, reports: [{ ...report, id: '0a1b2c3d4e5f' }] }] };
+    // Reading it changes nothing, so a file can be read and written back as often as needed.
+    expect(CliUsageFile.parse(file)).toEqual(file);
+    const { id, ...sent } = CliUsageFile.parse(file).logins[0]?.reports[0] ?? {};
+    expect(id).toBe('0a1b2c3d4e5f');
+    expect(CliCommandReport.parse(sent)).toEqual(report);
+    const withFlag = (flag: string) => ({
+      version: 1,
+      logins: [{ ...login, reports: [{ ...report, id: '0a1b2c3d4e5f', flags: [flag] }] }],
+    });
+    expect(CliUsageFile.safeParse(withFlag('--title=Secret plan')).success).toBe(false);
+    expect(CliUsageFile.safeParse({ ...file, version: 2 }).success).toBe(false);
   });
 
   it('prints a TASK_MIRRORED error with its extensions', () => {

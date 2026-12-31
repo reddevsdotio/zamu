@@ -68,6 +68,13 @@ export const NOTIFICATIONS_DATES = 'notifications.dates';
  */
 export const NOTIFICATIONS_PRUNE = 'notifications.prune';
 
+/**
+ * M11: daily at 03:30 in APP_TIME_ZONE, deletes usage events older than the retention period
+ * (usage.ts pruneUsageEvents). It runs with the switch off too, so events recorded before it was
+ * turned off still go. Payload: `{}` (`now` overrides the clock).
+ */
+export const USAGE_PRUNE = 'usage.prune';
+
 /** Payload of jobs that only take an optional clock override. */
 const ClockPayload = z.object({
   /** ISO timestamp to treat as "now". Omitted in production: the worker uses the current time. */
@@ -121,6 +128,7 @@ export const jobPayloadSchemas = {
   [TASKS_ARCHIVE_DUE]: ClockPayload,
   [NOTIFICATIONS_DATES]: ClockPayload,
   [NOTIFICATIONS_PRUNE]: ClockPayload,
+  [USAGE_PRUNE]: ClockPayload,
 } as const;
 
 export type JobName = keyof typeof jobPayloadSchemas;
@@ -149,7 +157,7 @@ export const REPOSITORY_POLL_CRON_MINUTE = 45;
 
 /**
  * Recurring jobs with the archive job at 02:30, M9's date notifications at 07:00 and pruning at
- * 03:00, all in `timeZone` (APP_TIME_ZONE; default UTC). The worker passes each to
+ * 03:00 (notifications) and 03:30 (usage events), all in `timeZone` (APP_TIME_ZONE; default UTC). The worker passes each to
  * boss.schedule(name, cron, data, { tz }).
  */
 export function jobSchedules(timeZone = 'UTC'): Partial<Record<JobName, JobSchedule>> {
@@ -170,6 +178,8 @@ export function jobSchedules(timeZone = 'UTC'): Partial<Record<JobName, JobSched
     [NOTIFICATIONS_DATES]: { cron: '0 7 * * *', tz: timeZone, data: {} },
     // M9: notifications past the retention period, daily at 03:00 server time.
     [NOTIFICATIONS_PRUNE]: { cron: '0 3 * * *', tz: timeZone, data: {} },
+    // M11: usage events past the retention period, daily at 03:30 server time.
+    [USAGE_PRUNE]: { cron: '30 3 * * *', tz: timeZone, data: {} },
   };
 }
 

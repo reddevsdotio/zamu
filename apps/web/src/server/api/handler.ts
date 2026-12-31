@@ -4,11 +4,21 @@
 //   GET /api/v1/openapi.json   generated OpenAPI document
 //   /api/v1/rpc/*              oRPC RPC protocol, used by the web app's browser client (lib/orpc.ts)
 //   /api/v1/*                  REST routes from the contract (OpenAPI handler)
+//
+// M11: while the server records usage, every answer carries `x-zamu-usage: on`, which is what lets the
+// CLI send its command reports.
 import { OpenAPIHandler } from '@orpc/openapi/fetch';
 import { ORPCError } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
 import { bearerApiKey } from '@zamu/auth';
-import { API_PREFIX, encodeProblem, type Problem, problem } from '@zamu/contracts';
+import {
+  API_PREFIX,
+  encodeProblem,
+  type Problem,
+  problem,
+  USAGE_HEADER,
+  USAGE_HEADER_ON,
+} from '@zamu/contracts';
 import type { CoreContext } from '@zamu/core';
 import type { ApiContext } from './base';
 import { getOpenApiDocument, OPENAPI_PATH } from './openapi';
@@ -52,26 +62,33 @@ function isCrossSiteWrite(request: Request, trustedOrigins: Set<string>): boolea
   return request.headers.get('sec-fetch-site') === 'cross-site';
 }
 
-function finish(response: Response, requestId: string): Response {
-  const headers = new Headers(response.headers);
-  headers.set(REQUEST_ID_HEADER, requestId);
-  headers.set('cache-control', 'no-store');
-  if (response.status === 401) headers.set('www-authenticate', 'Bearer realm="api"');
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
-}
-
 /** Builds the /api/v1 handler around one CoreContext (the process's, or a test database's). */
 export function createApiFetchHandler(core: CoreContext): ApiFetchHandler {
   const openapi = new OpenAPIHandler<ApiContext>(router, {
     customErrorResponseBodyEncoder: (error) => encodeProblem(error),
   });
   const rpc = new RPCHandler<ApiContext>(router);
+  const usageOn = core.usage?.enabled ?? false;
+  const finish = (response: Response, requestId: string): Response => {
+    const headers = new Headers(response.headers);
+    headers.set(REQUEST_ID_HEADER, requestId);
+    headers.set('cache-control', 'no-store');
+    if (usageOn) headers.set(USAGE_HEADER, USAGE_HEADER_ON);
+    if (response.status === 401) headers.set('www-authenticate', 'Bearer realm="api"');
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  };
   const trustedOrigins = new Set([originOf(core.publicUrl)].filter((o): o is string => o !== null));
 
   return async (request) => {
     const requestId = requestIdOf(request);
     const { pathname } = new URL(request.url);
-    const context: ApiContext = { core, headers: request.headers, requestId };
+    const isRpc = pathname === RPC_PREFIX || pathname.startsWith(`${RPC_PREFIX}/`);
+    const context: ApiContext = {
+      core,
+      headers: request.headers,
+      requestId,
+      via: { transport: isRpc ? 'rpc' : 'rest', method: request.method },
+    };
 
     try {
       if (pathname === OPENAPI_PATH) {
@@ -91,9 +108,9 @@ export function createApiFetchHandler(core: CoreContext): ApiFetchHandler {
         );
       }
 
-      const handler = pathname === RPC_PREFIX || pathname.startsWith(`${RPC_PREFIX}/`) ? rpc : openapi;
-      const options = handler === rpc ? { context, prefix: RPC_PREFIX } : { context };
-      const result = await handler.handle(request, options);
+      const result = isRpc
+        ? await rpc.handle(request, { context, prefix: RPC_PREFIX })
+        : await openapi.handle(request, { context });
       if (result.matched) return finish(result.response, requestId);
       return finish(
         problemResponse(

@@ -43,6 +43,9 @@ state, tasks linked by branch, by a `Closes:` line and by hand, a task merged wi
 tasks and check-again days. Its hourly check then fails, as that repository doesn't exist. It also has
 milestones planned in waves, with a plan link and gates that passed, failed or are still open.
 
+Three more `PAY` tasks have a status that is out of date, one of each kind, for Home's Status out of date
+group and `zamu tasks list --drift`.
+
 Two variables trim the seed:
 - `SEED_SECOND_WORKSPACE=0` leaves Globex out.
 - `SEED_PLANNING=0` leaves out the waves, pull request, archive and check-again data, and the planning and

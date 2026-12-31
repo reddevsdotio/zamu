@@ -89,6 +89,10 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   the desktop packages into the GitHub release, update the `zamu-desktop` cask and open a winget pull
   request; `X.Y.Z-rc.N` tags build only the image and the desktop app. [apps/desktop/README.md](apps/desktop/README.md) covers the release
   jobs and the Mac signing secrets.
+- `pnpm store:screenshots` takes the desktop app's store screenshots (1440 × 860, light and dark) on a seeded
+  server of its own, and with `INTAKE_PASS` pushes them to Capture Intake. The slots live in
+  `apps/desktop/store/intake-definitions.json`; after changing them, run `intake project sync`. See
+  `e2e/README.md`.
 - The upgrade spec builds older releases from git tags. Each step from 0.8.0 to 0.11.0 runs only when its
   tag exists (`0.8.0` to `0.11.0`), or `E2E_0_<minor>_IMAGE` or `E2E_0_<minor>_REF` points at a build;
   otherwise it is skipped with a message.
@@ -121,13 +125,31 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   `OPEN_ITEMS`, and moves from `setStatusFromSource` are never refused. A task's wave changes go through
   `applyTaskPatch`, and changing its milestone clears its wave. Wave writes that touch tasks lock the task
   rows (id order) before the milestone row.
+- Whether a task's status is out of date (drift) is decided in `packages/core/src/drift.ts`, for the list
+  filter, the list rows and Home. The rule is there twice, as a function for loaded rows and in SQL; change
+  both, `drift.test.ts` compares them. `POST /tasks/batch` is `createTasks` in `tasks.ts`: one transaction
+  that shares the steps of `createTask` and locks the project `for no key update`, so it can't deadlock with
+  wave writes.
 - Notifications are written only through `packages/core/src/notifications.ts`, inside the transaction of
   the change that causes them: `notifyMentions` from `comments.ts`, `notifyTaskChange` and
-  `notifyTaskChanges` from `createTask`, `applyTaskPatch` and `setStatusFromSource` in `tasks.ts`. No job or
-  outbox sits in between, so a rolled-back change leaves none. Nobody is notified about their own change,
-  agents get only `mention` and `assigned`, and Backlog.md refreshes write none. The jobs
-  `notifications.dates` (07:00) and `notifications.prune` (03:00, rows past 90 days) run in `APP_TIME_ZONE`.
-  Every Inbox query filters by recipient as well as `actor.workspaceId`.
+  `notifyTaskChanges` from `createTask`, `createTasks`, `applyTaskPatch` and `setStatusFromSource` in
+  `tasks.ts`. No job or outbox sits in between, so a rolled-back change leaves none. Nobody is notified
+  about their own change, agents get only `mention` and `assigned`, and Backlog.md refreshes write none.
+  The jobs `notifications.dates` (07:00) and `notifications.prune` (03:00, rows past 90 days) run in
+  `APP_TIME_ZONE`. Every Inbox query filters by recipient as well as `actor.workspaceId`.
+- Usage events (`usage_event`, only with `USAGE_ANALYTICS=on`) are written only through the recorder in
+  `packages/core/src/usage.ts` (the dev seed is the one exception). It buffers them and writes in the
+  background, so recording never fails or slows a request. `apps/web/src/server/api/base.ts` and
+  `runForRequest` hand it every API call and server function, new ones included. An event never holds content:
+  only names from fixed lists, keys, ids, numbers, codes, and the machine and branch the CLI sent. Leave out a
+  value that might be content. Every query on the table filters by `actor.workspaceId`, except the prune. The
+  job `usage.prune` (03:30 in `APP_TIME_ZONE`, rows past 180 days) runs with the switch off too. The rule that
+  turns a task's history into status intervals lives once, in `packages/core/src/lifecycle.ts`; the usage
+  summary reads it from there.
+- The CLI reports each command it runs to a server that sends `x-zamu-usage: on` (`usage-reports.ts` and
+  `invocation.ts` in `apps/cli/src`). New commands and flags are covered without extra work. A report never
+  holds a flag's value or an argument, except a task key: name that argument `<TASK-KEY>`, as the report reads
+  the key from there. Reporting never prints, never fails a command and holds it up for at most 300 ms.
 - Backlog.md has one owner at a time. A mirrored project reads its files and refuses writes to what they
   own; a project owned by Zamu (imported, or switched in its settings) can be written back out as a copy with
   `zamu backlog export`. The server never writes to a repository.
@@ -154,7 +176,8 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   header, and its query helpers, whose keys start with `['w', slug]`. Query builders take that set as an
   argument (`taskQuery(api, key)`); features import only types from `~/lib/orpc`.
 - Server functions take `{ workspace, input }`: validate with `inWorkspace(Schema)` and resolve the actor
-  with `runInWorkspace(data.workspace, …)` from `~/lib/server-fn`.
+  with `runInWorkspace('<name>', data, …)` from `~/lib/server-fn`. The name is the function's own without `Fn`;
+  usage events record the call as `fn.<name>`.
 - Test screens with `testWorkspace(fakeClient)` and `renderInWorkspace()` from `~/lib/testing` instead of
   mocking `~/lib/orpc`: they render under the Acme workspace with keys under `['w', 'acme']`.
 - Build screens from the kit in `apps/web/src/ui` and import it from `~/ui`. Run `pnpm dev` and open
@@ -164,6 +187,12 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   hand-set sizes such as `text-[13px]`.
 - Use the React Aria state variants (`hover:`, `focus-visible:`, `pressed:`, `selected:`, `disabled:`).
 - Every screen works in light and dark. A `.light` or `.dark` class forces a theme for its subtree.
+- A new part of a screen gets a usage name in `USAGE_UI_EVENTS` (`packages/contracts/src/usage.ts`), unless an API
+  call or a page view already shows its use. New `Tabs` and `SegmentedControl` need a `usage` prop, and `Menu` and
+  `Dialog` take one. A new shortcut or palette command goes in the same list; `ui/usage-lists.test.ts` fails until
+  it does. Everything else calls `track(name, value)` from `~/features/usage/track`, before an action that
+  navigates, or the event lands on the next page. A value is never text a person typed or the name of something
+  they made. Page views need no work. Add the event to the tables in [docs/usage.md](docs/usage.md).
 - The app is keyboard-first. A new shortcut goes in `features/shell/shortcut-list.ts` and
   [docs/keyboard.md](docs/keyboard.md).
 - Render relative and local times only once `useNow()` from `features/tasks/clock.ts` returns a value.

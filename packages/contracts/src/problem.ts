@@ -85,6 +85,9 @@ export const PROBLEM_CODES = [
   'WAVE_LOCKED',
   /** Passing a gate while a task of the wave is neither Done nor Canceled (409). The body lists `openKeys`. */
   'GATE_TASKS_OPEN',
+  // M11: usage analytics.
+  /** Reading usage events or the summary on a server that does not record usage (409). */
+  'USAGE_OFF',
 ] as const;
 export const ProblemCode = z.enum(PROBLEM_CODES);
 export type ProblemCode = z.infer<typeof ProblemCode>;
@@ -122,6 +125,7 @@ export const PROBLEM_STATUS: Record<ProblemCode, number> = {
   REQUEST_NOT_FOUND: 404,
   WAVE_LOCKED: 409,
   GATE_TASKS_OPEN: 409,
+  USAGE_OFF: 409,
 };
 
 export const PROBLEM_TITLES: Record<ProblemCode, string> = {
@@ -157,6 +161,7 @@ export const PROBLEM_TITLES: Record<ProblemCode, string> = {
   REQUEST_NOT_FOUND: 'Request not found',
   WAVE_LOCKED: 'Wave is locked',
   GATE_TASKS_OPEN: 'Wave has open tasks',
+  USAGE_OFF: 'Usage analytics is off',
 };
 
 /** The codes of the Backlog.md mirror rules, for clients that treat them alike. */
@@ -304,15 +309,25 @@ export function problem(
   };
 }
 
+/**
+ * A path as problems write it: dotted. M10: an entry of POST /tasks/batch reads tasks[3].parent
+ * (batchIssuePath), like the paths core gives that route.
+ */
+function issuePath(segments: string[]): string {
+  const [list, index, ...rest] = segments;
+  return list === 'tasks' && index !== undefined && /^\d+$/.test(index)
+    ? [`tasks[${index}]`, ...rest].join('.')
+    : segments.join('.');
+}
+
 /** Converts Zod (or Standard Schema) issues into Problem issues. */
 export function toProblemIssues(
   issues: readonly { path?: readonly (PropertyKey | { key: PropertyKey })[]; message: string }[],
 ): ProblemIssue[] {
   return issues.map((issue) => ({
-    path: (issue.path ?? [])
-      .map((segment) => (typeof segment === 'object' ? segment.key : segment))
-      .map(String)
-      .join('.'),
+    path: issuePath(
+      (issue.path ?? []).map((segment) => String(typeof segment === 'object' ? segment.key : segment)),
+    ),
     message: issue.message,
   }));
 }

@@ -10,6 +10,8 @@ const isLocalhost = origin.hostname === 'localhost' || origin.hostname === '127.
 const backlogSpecs = /backlog-.*\.spec\.ts$/;
 /** Zamu for desktop (e2e/desktop.spec.ts): it stops the stack's web container for a while, so it runs last. */
 const desktopSpecs = /desktop\.spec\.ts$/;
+/** The store screenshots (e2e/store) run with their own config and server: `pnpm store:screenshots`. */
+const storeSpecs = /[\\/]store[\\/]/;
 
 const browser = {
   ...devices['Desktop Chrome'],
@@ -51,7 +53,7 @@ export default defineConfig({
   // Backlog.md specs live in a second project, which runs after the first one (one worker, config order). The
   // desktop app's smoke test comes last in a third.
   projects: [
-    { name: 'chromium', testIgnore: [backlogSpecs, desktopSpecs], use: browser },
+    { name: 'chromium', testIgnore: [backlogSpecs, desktopSpecs, storeSpecs], use: browser },
     { name: 'backlog-md', testMatch: backlogSpecs, use: browser },
     { name: 'desktop', testMatch: desktopSpecs, use: browser },
   ],

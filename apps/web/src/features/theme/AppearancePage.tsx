@@ -1,6 +1,7 @@
 // Settings › Appearance: the theme as three cards (Light, Dark, System), saved to the account.
 import { THEME_LABELS, type Theme } from '@zamu/contracts';
 import { Radio, RadioGroup } from 'react-aria-components';
+import { track } from '~/features/usage/track';
 import { Banner, Button, cn, FieldDescription, Label, PageHeader, RadioDot } from '~/ui';
 import { useThemeChoice } from './ThemeChoice';
 import { useSystemTheme } from './theme';
@@ -16,7 +17,10 @@ export function AppearancePage() {
       <div className="flex min-h-0 flex-1 flex-col gap-5.5 overflow-y-auto px-10 py-7">
         <RadioGroup
           value={theme.value}
-          onChange={(value) => theme.change(value as Theme)}
+          onChange={(value) => {
+            track('theme.choice', value as Theme);
+            theme.change(value as Theme);
+          }}
           className="flex max-w-190 flex-col gap-3.5"
         >
           <div className="flex flex-col gap-1">

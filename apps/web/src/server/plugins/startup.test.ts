@@ -1,10 +1,15 @@
 // Starts the built server (.output/server/index.mjs, as `pnpm --filter web start` and the Docker image do)
 // and checks that config-check.ts refuses to start it without a usable BETTER_AUTH_SECRET, or with an
-// OIDC_WORKSPACE that names no workspace once setup is done. Needs `pnpm --filter web build` first;
+// OIDC_WORKSPACE that names no workspace once setup is done, and that a server told to stop writes the
+// usage events it still holds (M11). Needs `pnpm --filter web build` first;
 // skipped otherwise.
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { createAuth } from '@zamu/auth';
+import { createApiKey } from '@zamu/core';
+import { createWorld } from '@zamu/core/testing/fixtures';
+import { usageEventsOf } from '@zamu/core/testing/usage';
 import { schema } from '@zamu/db';
 import { createTestDatabase } from '@zamu/db/test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -25,6 +30,7 @@ const ENV = {
 };
 
 interface Run {
+  child: ChildProcess;
   exit: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
   output: () => string;
   /** Resolves with the output once it contains `text`. */
@@ -60,6 +66,7 @@ function startServer(env: Record<string, string>): Run {
     child.on('exit', (code, signal) => resolve({ code, signal }));
   });
   return {
+    child,
     exit,
     output: () => output,
     waitFor: (text) =>
@@ -93,6 +100,52 @@ describe('built web server startup', () => {
     await expect(run.exit).resolves.toEqual({ code: 1, signal: null });
     expect(run.output()).toContain('BETTER_AUTH_SECRET is not set.');
   });
+
+  it('exits 1 before listening when USAGE_ANALYTICS is neither on nor off', async () => {
+    const run = startServer({ ...ENV, BETTER_AUTH_SECRET: 'a'.repeat(32), USAGE_ANALYTICS: 'yes' });
+
+    await expect(run.exit).resolves.toEqual({ code: 1, signal: null });
+    expect(run.output()).toContain('USAGE_ANALYTICS must be "on" or "off" (got "yes").');
+  });
+
+  it.each(['on', 'off'])(
+    'writes the last usage events on SIGTERM with USAGE_ANALYTICS=%s',
+    async (value) => {
+      const database = await createTestDatabase({ prefix: 'pm_startup_usage' });
+      try {
+        const secret = 'a'.repeat(32);
+        const world = await createWorld(database.db, 'Northwind');
+        const auth = createAuth({ db: database.db, secret, baseUrl: ENV.BETTER_AUTH_URL });
+        const { key } = await createApiKey({ db: database.db, auth }, world.ownerActor, {
+          name: 'owner',
+          scope: { projects: 'all', access: 'read' },
+        });
+        const run = startServer({
+          ...ENV,
+          DATABASE_URL: database.url,
+          BETTER_AUTH_SECRET: secret,
+          USAGE_ANALYTICS: value,
+        });
+        const output = await run.waitFor('Listening on');
+        const url = /https?:\/\/[^\s/]+/.exec(output.slice(output.indexOf('Listening on')))?.[0];
+        const answer = await fetch(`${url}/api/v1/me`, { headers: { authorization: `Bearer ${key}` } });
+        expect(answer.status).toBe(200);
+        expect(answer.headers.get('x-zamu-usage')).toBe(value === 'on' ? 'on' : null);
+        await answer.text();
+        // Stopped at once: the recorder's own timer has not run yet.
+        expect(await usageEventsOf(database.db, world.workspaceId)).toEqual([]);
+        run.child.kill('SIGTERM');
+        // The server says so once it is closed, which includes the last write.
+        await run.waitFor('Server closed successfully');
+        const names = (await usageEventsOf(database.db, world.workspaceId)).map((event) => event.name);
+        expect(names).toEqual(value === 'on' ? ['me.get'] : []);
+      } finally {
+        for (const child of children.splice(0)) if (child.exitCode === null) child.kill('SIGKILL');
+        await database.drop();
+      }
+    },
+    30_000,
+  );
 
   it('listens with a valid secret', async () => {
     const run = startServer({ ...ENV, BETTER_AUTH_SECRET: 'a'.repeat(32) });
@@ -130,5 +183,6 @@ describe('built web server startup', () => {
       for (const child of children.splice(0)) if (child.exitCode === null) child.kill('SIGKILL');
       await database.drop();
     }
-  });
+    // Migrates a database and starts the server twice, which takes over 5 s when the whole suite runs.
+  }, 30_000);
 });
