@@ -89,16 +89,16 @@ member can't opt out alone. The operator has to inform members, and ask for cons
 
 ## How long data is kept
 
-| Data                                  | Kept until                                                                       |
-| ------------------------------------- | -------------------------------------------------------------------------------- |
-| Projects, tasks, comments and history | The project or the workspace is deleted. Archiving a task keeps it.              |
-| A deleted comment                     | Its text goes at once. An entry that says a comment was deleted stays.           |
-| Accounts                              | The operator deletes or anonymizes them                                          |
+| Data                                  | Kept until                                                                        |
+| ------------------------------------- | --------------------------------------------------------------------------------- |
+| Projects, tasks, comments and history | The project or the workspace is deleted. Archiving a task keeps it.               |
+| A deleted comment                     | Its text goes at once. An entry that says a comment was deleted stays.            |
+| Accounts                              | The operator deletes or anonymizes them                                           |
 | Sessions                              | You sign out. A session ends after 7 days without use, but its record can remain. |
-| Notifications                         | 90 days                                                                          |
-| Usage events                          | 180 days, or until the workspace is deleted                                      |
-| Finished background jobs              | About 7 days. They can hold the text of a pull request.                          |
-| Backups and server logs               | The operator decides                                                             |
+| Notifications                         | 90 days                                                                           |
+| Usage events                          | 180 days, or until the workspace is deleted                                       |
+| Finished background jobs              | About 7 days. They can hold the text of a pull request.                           |
+| Backups and server logs               | The operator decides                                                              |
 
 ## Your choices
 
