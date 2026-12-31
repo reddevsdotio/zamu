@@ -6,8 +6,8 @@ the person it acts for. People use the web app; agents use the `zamu` CLI over a
 work on the task: acceptance criteria, a definition of done, a plan, work notes and a final summary. The
 server ships as one Docker image, and Postgres is the only stateful service. The CLI is published to npm
 (`@reddevs/zamu`) and Homebrew (`reddevsdotio/tap/zamu`). Zamu for desktop, an Electron window onto a server's
-own pages with OS notifications and `zamu://` links, ships as installers on the GitHub release and as the
-`reddevsdotio/tap/zamu-desktop` cask.
+own pages with OS notifications and `zamu://` links, ships as installers on the GitHub release, as the
+`reddevsdotio/tap/zamu-desktop` cask and as `Reddevs.Zamu` on winget.
 
 This file is for contributors and their coding agents. [README.md](README.md) covers features and
 self-hosting, [CONTRIBUTING.md](CONTRIBUTING.md) walks through the local setup and the demo data, and
@@ -86,8 +86,8 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
 - Zamu for desktop: `pnpm --filter zamu-desktop build`, then `start` opens it (add `localhost:3000` against
   `pnpm dev`). `test`, `typecheck`, `pack` (unpacked app) and `dist` (this OS's installers) work the same way,
   and `icons` renders `apps/desktop/build` again after a drawing in `build/svg` changes. `X.Y.Z` tags build
-  the desktop packages into the GitHub release and update the `zamu-desktop` cask; `X.Y.Z-rc.N` tags build
-  only the image and the desktop app. [apps/desktop/README.md](apps/desktop/README.md) covers the release
+  the desktop packages into the GitHub release, update the `zamu-desktop` cask and open a winget pull
+  request; `X.Y.Z-rc.N` tags build only the image and the desktop app. [apps/desktop/README.md](apps/desktop/README.md) covers the release
   jobs and the Mac signing secrets.
 - `pnpm store:screenshots` takes the desktop app's store screenshots (1440 × 860, light and dark) on a seeded
   server of its own, and with `INTAKE_PASS` pushes them to Capture Intake. The slots live in

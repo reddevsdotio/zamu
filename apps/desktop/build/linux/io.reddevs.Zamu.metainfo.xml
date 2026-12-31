@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata for Zamu for desktop, for Flathub and Linux software centres. Add a <release> for each
+     X.Y.Z release, newest first. Screenshots point at a release tag, never a branch. -->
+<component type="desktop-application">
+  <id>io.reddevs.Zamu</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Zamu</name>
+  <summary>Your Zamu server in its own window</summary>
+  <developer id="io.reddevs">
+    <name>Reddevs</name>
+  </developer>
+  <description>
+    <p>
+      Zamu is self-hosted project management for teams where AI coding agents work next to people. Zamu for
+      desktop opens your Zamu server in its own window and adds what a browser tab can't do.
+    </p>
+    <ul>
+      <li>Desktop notifications for new Inbox items: mentions, assignments, reviews and finished agent work</li>
+      <li>A tray icon with the unread count, the latest items and a pause switch</li>
+      <li>zamu:// links that open a task straight in the app, from the browser or the zamu command line tool</li>
+      <li>Several servers side by side, each with its own sign-in</li>
+      <li>Open at login, starting quietly in the tray</li>
+    </ul>
+    <p>
+      The app needs a server running Zamu 0.14.0 or later. It shows the server's own pages, so it stays in step
+      with the server it connects to.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.reddevs.Zamu.desktop</launchable>
+  <url type="homepage">https://github.com/reddevsdotio/zamu</url>
+  <url type="bugtracker">https://github.com/reddevsdotio/zamu/issues</url>
+  <url type="help">https://github.com/reddevsdotio/zamu/blob/main/docs/desktop.md</url>
+  <url type="vcs-browser">https://github.com/reddevsdotio/zamu</url>
+  <url type="contribute">https://github.com/reddevsdotio/zamu/blob/main/CONTRIBUTING.md</url>
+  <branding>
+    <color type="primary" scheme_preference="light">#a4beef</color>
+    <color type="primary" scheme_preference="dark">#314c7e</color>
+  </branding>
+  <screenshots>
+    <screenshot type="default">
+      <caption>A project's tasks with labels, due dates and nested subtasks</caption>
+      <image>https://raw.githubusercontent.com/reddevsdotio/zamu/0.15.0/docs/images/task-list-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A task with its plan, acceptance criteria and the agent's notes</caption>
+      <image>https://raw.githubusercontent.com/reddevsdotio/zamu/0.15.0/docs/images/task-view-light.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+  </content_rating>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <provides>
+    <binary>zamu-desktop</binary>
+  </provides>
+  <releases>
+    <release version="0.15.0" date="2026-11-30">
+      <url type="details">https://github.com/reddevsdotio/zamu/releases/tag/0.15.0</url>
+      <description>
+        <p>A quieter Home page on the server: five tasks per group, shorter rows, and older reviews behind one line.</p>
+      </description>
+    </release>
+    <release version="0.14.0" date="2026-11-29">
+      <url type="details">https://github.com/reddevsdotio/zamu/releases/tag/0.14.0</url>
+      <description>
+        <p>
+          The first release of Zamu for desktop: desktop notifications for the Inbox, a tray with the unread count,
+          zamu:// links and several saved servers.
+        </p>
+      </description>
+    </release>
+  </releases>
+</component>

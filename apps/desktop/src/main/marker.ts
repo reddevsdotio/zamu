@@ -1,8 +1,9 @@
 // Tells the zamu CLI that the desktop app is installed: on each launch the app writes
 // $XDG_STATE_HOME/zamu/desktop.json (~/.local/state/zamu/desktop.json without it, on every OS) with its
 // version and the zamu:// scheme, and `zamu open` then opens zamu:// links instead of the browser. The
-// folder rule is the CLI's (apps/cli/src/files.ts). Inside Flatpak, XDG_STATE_HOME points into the
-// sandbox, so the host's folder comes from HOST_XDG_STATE_HOME.
+// folder rule is the CLI's (apps/cli/src/files.ts). Inside Flatpak, XDG_STATE_HOME is the app's own
+// ~/.var/app/io.reddevs.Zamu/.local/state, which the sandbox may write without extra permissions; the CLI
+// looks there as well.
 
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
@@ -20,7 +21,7 @@ export interface MarkerEnv {
 
 /** The folder the CLI reads state from, as the CLI computes it. */
 export function stateBase({ env, homeDir }: MarkerEnv): string {
-  const xdg = env.FLATPAK_ID ? env.HOST_XDG_STATE_HOME : env.XDG_STATE_HOME;
+  const xdg = env.XDG_STATE_HOME;
   return xdg && isAbsolute(xdg) ? xdg : join(homeDir, '.local', 'state');
 }
 

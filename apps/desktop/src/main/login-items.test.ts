@@ -7,16 +7,12 @@ import {
   autostartPath,
   launchCommand,
   launchedAtLogin,
-  linuxIconName,
   linuxPackaging,
   quoteExecArg,
   setLinuxAutostart,
 } from './login-items';
 
-const flatpakEnv = {
-  FLATPAK_ID: 'io.reddevs.Zamu',
-  XDG_CONFIG_HOME: '/home/ana/.var/app/io.reddevs.Zamu/config',
-};
+const flatpakEnv = { FLATPAK_ID: 'io.reddevs.Zamu' };
 
 describe('open at login on Linux', () => {
   it('writes to the autostart folder', () => {
@@ -28,15 +24,10 @@ describe('open at login on Linux', () => {
     );
   });
 
-  it('starts the AppImage, the Flatpak or the binary, hidden', () => {
+  it('starts the AppImage or the binary, hidden', () => {
     expect(
       launchCommand({ env: { APPIMAGE: '/home/ana/Apps/Zamu.AppImage' }, execPath: '/tmp/.mount/zamu' }),
     ).toEqual(['/home/ana/Apps/Zamu.AppImage']);
-    expect(launchCommand({ env: { FLATPAK_ID: 'io.reddevs.Zamu' }, execPath: '/app/zamu' })).toEqual([
-      'flatpak',
-      'run',
-      'io.reddevs.Zamu',
-    ]);
     const entry = autostartEntry({ env: {}, execPath: '/opt/Zamu/zamu' });
     expect(entry).toContain('Exec=/opt/Zamu/zamu --hidden\n');
     expect(entry.startsWith('[Desktop Entry]\n')).toBe(true);
@@ -54,33 +45,19 @@ describe('open at login on Linux', () => {
     expect(entry).toContain('Exec="/home/ana/\\\\$Apps/Zamu.AppImage" --hidden\n');
   });
 
-  it('tells the packages apart and names the icon each one installs', () => {
+  it('tells the packages apart', () => {
     expect(linuxPackaging(flatpakEnv)).toBe('flatpak');
     expect(linuxPackaging({ APPIMAGE: '/home/ana/Zamu.AppImage' })).toBe('appimage');
     expect(linuxPackaging({})).toBe('deb');
-    expect(linuxIconName(flatpakEnv)).toBe('io.reddevs.Zamu');
-    expect(linuxIconName({ APPIMAGE: '/home/ana/Zamu.AppImage' })).toBe('zamu-desktop');
     expect(autostartEntry({ env: {}, execPath: '/opt/Zamu/zamu-desktop' })).toContain(
       '\nIcon=zamu-desktop\n',
     );
-    expect(autostartEntry({ env: flatpakEnv, execPath: '/app/zamu/zamu-desktop' })).toContain(
-      '\nExec=flatpak run io.reddevs.Zamu --hidden\nIcon=io.reddevs.Zamu\n',
-    );
-  });
-
-  it("writes the host's autostart folder from inside Flatpak", () => {
-    expect(autostartPath({ env: flatpakEnv, homeDir: '/home/ana' })).toBe(
-      '/home/ana/.config/autostart/io.reddevs.Zamu.desktop',
-    );
-    expect(
-      autostartPath({ env: { ...flatpakEnv, HOST_XDG_CONFIG_HOME: '/home/ana/cfg' }, homeDir: '/home/ana' }),
-    ).toBe('/home/ana/cfg/autostart/io.reddevs.Zamu.desktop');
   });
 
   it('adds and removes the entry', async () => {
     const home = mkdtempSync(join(tmpdir(), 'zamu-autostart-'));
     try {
-      const input = { env: flatpakEnv, homeDir: home, execPath: '/app/zamu/zamu-desktop' };
+      const input = { env: {}, homeDir: home, execPath: '/opt/Zamu/zamu-desktop' };
       const path = join(home, '.config', 'autostart', 'io.reddevs.Zamu.desktop');
       await setLinuxAutostart(true, input);
       expect(readFileSync(path, 'utf8')).toBe(autostartEntry(input));

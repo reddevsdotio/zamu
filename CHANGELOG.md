@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Zamu for desktop on winget: `winget install Reddevs.Zamu` installs the Windows app, and each release opens
+  the winget pull request for its version.
+
+### Changed
+
+- The Flatpak asks for fewer permissions, the ones Flathub accepts. Open at login goes through the desktop's
+  Background portal, which may ask you first, and the switch goes back off if the desktop says no.
+  Notifications use the notification portal. The marker file for `zamu open` stays in the Flatpak's own
+  folder, `~/.var/app/io.reddevs.Zamu/.local/state`, where `zamu open` now looks too.
+- Windows lists the app as "Zamu" in Installed apps, without the version.
+
 ## 0.17.0
 
 Usage analytics. With `USAGE_ANALYTICS=on` a server records which screens, shortcuts, API calls and `zamu`

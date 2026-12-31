@@ -17,28 +17,31 @@ on npm.
 | `src/shared`            | The IPC channel names and the `ZamuAppApi` type, shared by main and preloads     |
 | `renderer`              | The app's own pages (first launch, App settings, the link prompt, offline)       |
 | `build`                 | Icons (generated), tray icons and the macOS entitlements                         |
+| `build/linux`           | The AppStream metainfo and desktop file a Flathub build installs                 |
 | `scripts`               | `icons.ts` renders the icons; `homebrew-cask.ts` writes the cask                 |
 | `electron-builder.yml`  | Packages, fuses, the `zamu` scheme and the GitHub publish target                 |
 
 The main process modules:
 
-| Module            | What it does                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------ |
-| `servers.ts`      | Saved servers in `userData/servers.json`, address normalising, one session each      |
-| `server-check.ts` | The address check: `/api/healthz` must say `app: 'zamu'` and version 0.14.0 or later |
-| `window.ts`       | The window, one view per server plus one for app pages, and the navigation guard     |
-| `poller.ts`       | Polls `/inbox/count` and `/inbox` with the server session's cookie; diff and batch   |
-| `notify.ts`       | OS notifications and what a click opens                                              |
-| `tray.ts`         | The tray menu and icon, the dock and taskbar badges                                  |
-| `menu.ts`         | The app menu and its keys (⌘1 to ⌘9, ⌘, ⌘W, ⌘Q)                                      |
-| `links.ts`        | `zamu://` links from `open-url` and the command line, and the unsaved-server prompt  |
-| `updates.ts`      | electron-updater, off for Flatpak, `.deb` and development builds                     |
-| `marker.ts`       | Writes `$XDG_STATE_HOME/zamu/desktop.json`, which `zamu open` looks for              |
-| `login-items.ts`  | Open at login, and the Linux autostart entry                                         |
-| `appimage.ts`     | AppImage self-integration: desktop entry, icon, `zamu://` handler                    |
-| `settings.ts`     | The app's settings in `userData/settings.json`                                       |
-| `app-protocol.ts` | Serves `renderer/dist` at `app://zamu`                                               |
-| `ipc.ts`          | Handlers for both preloads, with every argument validated again                      |
+| Module                 | What it does                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| `servers.ts`           | Saved servers in `userData/servers.json`, address normalising, one session each      |
+| `server-check.ts`      | The address check: `/api/healthz` must say `app: 'zamu'` and version 0.14.0 or later |
+| `window.ts`            | The window, one view per server plus one for app pages, and the navigation guard     |
+| `poller.ts`            | Polls `/inbox/count` and `/inbox` with the server session's cookie; diff and batch   |
+| `notify.ts`            | OS notifications and what a click opens                                              |
+| `tray.ts`              | The tray menu and icon, the dock and taskbar badges                                  |
+| `menu.ts`              | The app menu and its keys (⌘1 to ⌘9, ⌘, ⌘W, ⌘Q)                                      |
+| `links.ts`             | `zamu://` links from `open-url` and the command line, and the unsaved-server prompt  |
+| `updates.ts`           | electron-updater, off for Flatpak, `.deb` and development builds                     |
+| `marker.ts`            | Writes `$XDG_STATE_HOME/zamu/desktop.json`, which `zamu open` looks for              |
+| `login-items.ts`       | Open at login, and the Linux autostart entry of the AppImage and the `.deb`          |
+| `background-portal.ts` | Open at login inside Flatpak, through the Background portal                          |
+| `dbus.ts`              | A small session-bus client for the portals: EXTERNAL auth, calls, signals            |
+| `appimage.ts`          | AppImage self-integration: desktop entry, icon, `zamu://` handler                    |
+| `settings.ts`          | The app's settings in `userData/settings.json`                                       |
+| `app-protocol.ts`      | Serves `renderer/dist` at `app://zamu`                                               |
+| `ipc.ts`               | Handlers for both preloads, with every argument validated again                      |
 
 The bridge to the server's pages, `ZamuDesktopBridge`, is typed in
 [packages/contracts/src/desktop.ts](../../packages/contracts/src/desktop.ts), and the web app's side of it is
@@ -95,10 +98,10 @@ skip it.
 
 The release workflow (`.github/workflows/release.yml`) builds the app for every tag it accepts:
 
-| Tag          | Image                  | CLI on npm, tap | Desktop                                 | Cask |
-| ------------ | ---------------------- | --------------- | --------------------------------------- | ---- |
-| `X.Y.Z`      | `:X.Y.Z` and `:latest` | Yes             | Into the GitHub release, then published | Yes  |
-| `X.Y.Z-rc.N` | `:X.Y.Z-rc.N` only     | No              | Into a GitHub pre-release               | No   |
+| Tag          | Image                  | CLI on npm, tap | Desktop                                 | Cask, winget |
+| ------------ | ---------------------- | --------------- | --------------------------------------- | ------------ |
+| `X.Y.Z`      | `:X.Y.Z` and `:latest` | Yes             | Into the GitHub release, then published | Yes          |
+| `X.Y.Z-rc.N` | `:X.Y.Z-rc.N` only     | No              | Into a GitHub pre-release               | No           |
 
 The jobs, in order:
 1. `github-release` creates the release for the tag as a draft (a pre-release for `-rc.N`).
@@ -111,6 +114,12 @@ The jobs, in order:
    `X.Y.Z` newer than every published release.
 5. `update-cask` writes `Casks/zamu-desktop.rb` in `reddevsdotio/homebrew-tap` from
    `docker/homebrew/zamu-desktop.rb.template` and the two dmgs' sha256, with `HOMEBREW_TAP_TOKEN`.
+6. `update-winget` runs Komac (pinned by version and sha256) to open a pull request in
+   `microsoft/winget-pkgs` that adds the version to `Reddevs.Zamu`, with `WINGET_TOKEN`: a classic token with
+   `public_repo` whose account has a fork named `winget-pkgs` and has signed Microsoft's CLA. It does nothing,
+   with a note in the job summary, while the secret is missing or winget-pkgs has no `Reddevs.Zamu` yet (the
+   first version went in by hand), and it never adds a version older than the newest one there. winget-pkgs
+   reviews the pull request; updates usually merge within hours.
 
 The Mac build reads five repository secrets:
 
@@ -126,7 +135,22 @@ With the first two the app is signed, and with all five it is notarized too. Wit
 signed ad hoc, the job summary says so, and the cask is not updated: Homebrew only gets notarized dmgs.
 Gatekeeper blocks an ad-hoc build until it is allowed in System Settings.
 
-The Windows installer is unsigned for now, so SmartScreen warns on first run.
+The Windows installer is unsigned for now, so SmartScreen warns on first run. winget accepts unsigned
+installers.
+
+### Flathub
+
+Zamu isn't on Flathub yet. Flathub builds from source on its own servers, from a manifest a person writes in
+`flathub/flathub` (its policy refuses AI-written manifests and pull requests), and it turns away apps with a
+short history. What the app needs for it is ready here: the Flatpak's permissions are the ones Flathub
+accepts (`electron-builder.yml`), and `build/linux` has the metainfo and the desktop file to install with
+the SVG icon `build/svg/app-linux.svg`. Each `X.Y.Z` release adds a `<release>` to the metainfo, newest
+first. Check both files with:
+
+```sh
+appstreamcli validate --pedantic apps/desktop/build/linux/io.reddevs.Zamu.metainfo.xml
+desktop-file-validate apps/desktop/build/linux/io.reddevs.Zamu.desktop
+```
 
 To retry one piece, run the workflow by hand (workflow_dispatch) with the tag. The desktop jobs replace the
 files already on the release.

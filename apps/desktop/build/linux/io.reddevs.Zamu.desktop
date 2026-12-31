@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Zamu
+GenericName=Project Management
+Comment=Inbox notifications, zamu:// links and your Zamu servers in one window
+Exec=zamu-desktop %U
+Icon=io.reddevs.Zamu
+Terminal=false
+Categories=Office;ProjectManagement;
+Keywords=zamu;tasks;projects;inbox;
+MimeType=x-scheme-handler/zamu;
+StartupWMClass=io.reddevs.Zamu
+StartupNotify=true

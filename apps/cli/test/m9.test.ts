@@ -18,7 +18,7 @@ import {
 import { inboxPageFixture, meFixture, notificationIds, taskFixture } from '@zamu/contracts/testing/fixtures';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { notificationText, notificationWhat, notificationWho } from '../src/commands/inbox';
-import { desktopMarkerPath } from '../src/commands/open';
+import { desktopMarkerPath, flatpakDesktopMarkerPath } from '../src/commands/open';
 import { INSTRUCTIONS } from '../src/instructions';
 import type { CliIo } from '../src/io';
 import { main } from '../src/main';
@@ -161,8 +161,9 @@ function failed(result: RunResult, exitCode: number, code: string) {
   return error;
 }
 
-async function writeMarker(contents: string) {
-  const path = desktopMarkerPath({ env: { XDG_STATE_HOME: join(home, 'state') }, homeDir: home });
+async function writeMarker(contents: string, where: 'host' | 'flatpak' = 'host') {
+  const io = { env: { XDG_STATE_HOME: join(home, 'state') }, homeDir: home };
+  const path = where === 'host' ? desktopMarkerPath(io) : flatpakDesktopMarkerPath(io);
   await mkdir(join(path, '..'), { recursive: true });
   await writeFile(path, contents);
 }
@@ -377,6 +378,15 @@ describe('zamu open', () => {
     expect(result.code, result.stderr).toBe(0);
     expect(opened).toEqual(['zamu://zamu.test/w/acme/p/PAY/PAY-142']);
     expect(result.stdout).toBe('Opened PAY-142 in the desktop app: zamu://zamu.test/w/acme/p/PAY/PAY-142\n');
+  });
+
+  it("finds the Flatpak's marker in its sandbox folder", async () => {
+    await writeMarker(JSON.stringify({ version: '0.16.0', scheme: 'zamu' }), 'flatpak');
+    expect(flatpakDesktopMarkerPath({ env: {}, homeDir: home })).toBe(
+      join(home, '.var', 'app', 'io.reddevs.Zamu', '.local', 'state', 'zamu', 'desktop.json'),
+    );
+    const data = ok(await zamu(['open', 'PAY-142', '--json']), 'open');
+    expect(data).toEqual({ url: 'zamu://zamu.test/w/acme/p/PAY/PAY-142', opened: 'app' });
   });
 
   it('--browser skips the app, and a broken marker means no app', async () => {

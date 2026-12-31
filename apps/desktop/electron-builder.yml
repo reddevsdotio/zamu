@@ -96,6 +96,8 @@ nsis:
   perMachine: false
   artifactName: Zamu-Setup-${version}.${ext}
   shortcutName: Zamu
+  # "Zamu" in Installed apps, as winget's PackageName, instead of "Zamu 0.15.0".
+  uninstallDisplayName: ${productName}
   deleteAppDataOnUninstall: false
 
 linux:
@@ -127,18 +129,14 @@ flatpak:
   sdk: org.freedesktop.Sdk
   base: org.electronjs.Electron2.BaseApp
   baseVersion: "26.08"
+  # Only what Flathub accepts. Notifications go through the notification portal (libnotify picks it
+  # inside the sandbox), open at login through the Background portal, and the CLI's marker file stays in
+  # the sandbox's own folder, so none of them needs a grant. Electron 45 registers the tray under the
+  # connection's unique name, so it needs only the watcher, not --own-name=org.kde.*.
   finishArgs:
     - --share=network
     - --share=ipc
-    - --socket=x11
     - --socket=wayland
+    - --socket=fallback-x11
     - --device=dri
-    # Notifications, and the tray through the StatusNotifierItem protocol.
-    - --talk-name=org.freedesktop.Notifications
     - --talk-name=org.kde.StatusNotifierWatcher
-    - --own-name=org.kde.*
-    # The marker file that tells the zamu CLI the app is installed (~/.local/state/zamu/desktop.json).
-    # Spelled as a home path: the flatpak 1.14 on Debian 12 and Ubuntu 24.04 doesn't know xdg-state.
-    - --filesystem=~/.local/state/zamu:create
-    # Open at login writes ~/.config/autostart/io.reddevs.Zamu.desktop.
-    - --filesystem=xdg-config/autostart:create
