@@ -147,6 +147,7 @@ updates.
 | [Repositories](docs/repositories.md)   | Linking a repository, webhooks, how pull requests move tasks         |
 | [Backlog.md](docs/backlog-md.md)       | Mirrors and imports, mappings, the switch to Zamu, the export        |
 | [Self-hosting](docs/self-hosting.md)   | Configuration, first run, Kubernetes, ports, backups and upgrades    |
+| [Privacy policy](docs/privacy.md)      | What a server stores, who is responsible for it, how long it is kept |
 | [Architecture](docs/architecture.md)   | How the pieces fit together                                          |
 
 ## Contributing

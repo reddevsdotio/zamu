@@ -227,7 +227,7 @@ The marker file for `zamu open` is `$XDG_STATE_HOME/zamu/desktop.json`, or
 and the `zamu` scheme.
 
 Your tasks and notifications stay on the server. The app keeps no copy of them beyond the browser cache of
-each server's pages.
+each server's pages. The [privacy policy](privacy.md) covers the app and the server.
 
 ## Uninstall
 
