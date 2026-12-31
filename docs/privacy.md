@@ -2,12 +2,12 @@
 
 Last updated: 31 December 2026.
 
-This policy covers the Zamu server, Zamu for desktop and the `zamu` command-line tool (CLI), which Reddevs
+This policy covers the Zamu server, Zamu for desktop and the `zamu` command-line tool (CLI), which RedDevs
 publishes as open source at https://github.com/reddevsdotio/zamu.
 
 Zamu is self-hosted. The person or organization that runs a Zamu server is its **operator**. Everything people
-and agents enter goes to the operator's server and is stored in the operator's own Postgres database. Reddevs
-receives none of it, unless Reddevs itself runs that server. The software sends Reddevs no usage data,
+and agents enter goes to the operator's server and is stored in the operator's own Postgres database. RedDevs
+receives none of it, unless RedDevs itself runs that server. The software sends RedDevs no usage data,
 crash reports or license checks.
 
 ## Who is responsible
@@ -19,8 +19,8 @@ of the personal data on the server. The operator has to:
 - answer requests to see, correct, export or delete personal data
 - secure the server, its database and its backups
 
-Reddevs writes and publishes the software. It has no access to operators' servers. When Reddevs runs the
-server you use, Reddevs is its operator.
+RedDevs writes and publishes the software. It has no access to operators' servers. When RedDevs runs the
+server you use, RedDevs is its operator.
 
 For questions about your data, ask the operator first. That is usually the person who invited you.
 
@@ -131,5 +131,5 @@ Changes to this policy are published on this page with a new date. The [history 
 file](https://github.com/reddevsdotio/zamu/commits/main/docs/privacy.md) shows each one.
 
 For questions about this policy, open an issue at https://github.com/reddevsdotio/zamu/issues. Issues are
-public, so leave out personal data. Reddevs can't see, change or delete data on a server that somebody else
+public, so leave out personal data. RedDevs can't see, change or delete data on a server that somebody else
 runs.
