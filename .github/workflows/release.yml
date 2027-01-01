@@ -15,12 +15,14 @@
 #   complete release;
 # - update-cask writes Casks/zamu-desktop.rb in the tap for the release's dmgs, when they are notarized;
 # - update-winget opens a pull request in microsoft/winget-pkgs for the Windows installer, with the WINGET_TOKEN
-#   secret, once winget-pkgs has the package.
-# Deploying an instance is up to whoever runs it; this workflow deploys nothing.
+#   secret, once winget-pkgs has the package;
+# - start-site starts site.yml on main once the release is published, because zamu.dev shows the newest version
+#   and links to its installers.
+# Deploying an instance is up to whoever runs it; this workflow deploys none.
 #
 # An X.Y.Z-rc.N tag is a release candidate: it pushes the image as :<tag> only and builds the desktop app into a
 # GitHub pre-release, which gets a compose.yaml for that image too. It doesn't publish the CLI, touch the tap or
-# winget, or update the chart.
+# winget, update the chart or start the site's deploy.
 #
 # The Mac app is signed when the CSC_LINK and CSC_KEY_PASSWORD secrets are set (a Developer ID Application
 # certificate as base64 .p12, and its password), and notarized when APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and
@@ -683,6 +685,25 @@ jobs:
           fi
           gh release edit "$TAG" --repo "$REPOSITORY" --draft=false --latest="$latest"
           echo "Published the release ${TAG} (latest: ${latest})." >> "$GITHUB_STEP_SUMMARY"
+
+  # Starts site.yml, which builds zamu.dev again with the new version. It runs on main and not on the tag, because
+  # the github-pages environment accepts deploys from main only. The job ends once the run is requested, so a
+  # failed site deploy shows on that run and not on the release.
+  start-site:
+    needs: [meta, publish-release]
+    if: needs.meta.outputs.latest == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      TAG: ${{ needs.meta.outputs.tag }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Start the site workflow on main
+        run: |
+          gh workflow run site.yml --repo "$REPOSITORY" --ref main
+          echo "Started site.yml on main for ${TAG}." >> "$GITHUB_STEP_SUMMARY"
 
   # Writes Casks/zamu-desktop.rb in the tap for the two dmgs on the release, then pushes, as update-tap does for
   # the formula: on a rejected push it pulls and writes again, and it never replaces a newer version with an
