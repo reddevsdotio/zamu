@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.18.0
+
+Project priority and task links in the desktop app. Owners and admins set a project to High, Normal or Low, and
+Home and the task lists sort by it. Each person can have the task links they click open in Zamu for desktop. The
+migration adds two columns to projects, and every existing project starts at Normal.
 
 ### Added
 
