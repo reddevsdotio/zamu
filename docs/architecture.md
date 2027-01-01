@@ -125,8 +125,11 @@ One Docker image holds all three apps. `docker/entrypoint.sh` picks a role from 
 | `migrate`           | Applies the migrations and exits |
 | `zamu`              | Runs the CLI                     |
 
-`docker-compose.yml` runs Postgres, then `migrate`, then `web` and `worker`.
-[Self-hosting](self-hosting.md) covers configuration.
+`docker-compose.yml` runs Postgres, then `migrate`, then `web` and `worker`. It builds the image from the
+checkout. Each release also carries the file as `compose.yaml`, which runs the image the release published
+and builds nothing. `apps/cli/scripts/compose-file.ts` generates it from `docker-compose.yml`, so the two
+cannot drift, and CI starts a server from the generated file. [Self-hosting](self-hosting.md) covers
+configuration.
 
 The desktop app is not in the image. The release workflow builds it on macOS, Windows and Linux runners
 and attaches the packages to the GitHub release.

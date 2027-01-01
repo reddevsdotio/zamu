@@ -120,7 +120,9 @@ jobs:
           test -f dist/release/linux-unpacked/resources/tray/tray.png
           test -f dist/release/latest-linux.yml
 
-  # Builds the image, starts the self-hosting stack with docker compose and waits for /api/healthz.
+  # Builds the image, starts the self-hosting stack with docker compose and waits for /api/healthz. Then does the
+  # same from the compose file a release carries (apps/cli/scripts/compose-file.ts), written for the image just
+  # built and started in an empty directory the way the quick start does, with nothing but that file and .env.
   docker-build:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -147,6 +149,43 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose down -v --remove-orphans
+      # The script only needs Node: it imports nothing outside the standard library.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      # Compose must read the release file as docker-compose.yml without the build: the same services,
+      # environment, health checks and volumes.
+      - name: Write the release compose file for the image
+        run: |
+          dir="${RUNNER_TEMP}/quick-start"
+          node apps/cli/scripts/compose-file.ts --image "$ZAMU_IMAGE" --out "${dir}/compose.yaml"
+          docker compose config --format json \
+            | jq -S 'walk(if type == "object" then del(.build, .pull_policy) else . end)' > "${RUNNER_TEMP}/source.json"
+          docker compose -f "${dir}/compose.yaml" config --format json | jq -S . > "${RUNNER_TEMP}/release.json"
+          diff "${RUNNER_TEMP}/source.json" "${RUNNER_TEMP}/release.json"
+      # The secret comes from .env alone, as on a new server, so the job's own variables are left out.
+      - name: Start a server from the release compose file
+        working-directory: ${{ runner.temp }}/quick-start
+        run: |
+          echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" > .env
+          env -u BETTER_AUTH_SECRET -u ZAMU_IMAGE docker compose up -d
+      - name: Wait for its /api/healthz
+        working-directory: ${{ runner.temp }}/quick-start
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://localhost:3000/api/healthz; then echo; echo "healthy after ${attempt} attempts"; exit 0; fi
+            sleep 2
+          done
+          echo "web did not become healthy"
+          docker compose ps -a
+          docker compose logs
+          exit 1
+      - name: Stop the server
+        if: always()
+        run: |
+          file="${RUNNER_TEMP}/quick-start/compose.yaml"
+          [[ -f "$file" ]] || exit 0
+          docker compose -f "$file" down -v --remove-orphans
 
   # End-to-end tests: Playwright against the docker compose stack on the runner's Docker (see e2e/stack.ts), at
   # http://localhost:3100. Runs after docker-build, so a broken image fails fast and cheap.

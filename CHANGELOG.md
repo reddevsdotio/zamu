@@ -11,11 +11,19 @@
   [docs/guide.md](docs/guide.md#rank-the-projects).
 - `GET /projects/ranking` returns the projects in that order, and `PUT /projects/ranking` sets every level and
   position in one call. `PUT` needs an owner or admin, and a key that covers every project. Agents get 403.
+- A quick start from the published image. Each release carries a `compose.yaml` that runs its image,
+  `ghcr.io/reddevsdotio/zamu:<version>`. A new server takes three commands, with no clone and no build: download
+  https://github.com/reddevsdotio/zamu/releases/latest/download/compose.yaml, write `BETTER_AUTH_SECRET` to `.env`
+  and run `docker compose up -d`. To upgrade, back up the database, download the file again and run
+  `docker compose up -d`. [docs/self-hosting.md](docs/self-hosting.md) leads with it.
 
 ### Changed
 
 - The position of a project breaks ties on Home and in `zamu tasks list` across projects: two tasks of equal
   priority in projects of one level follow the projects' positions. Projects nobody has ranked tie as before.
+- Building the image from a checkout is now one section of the self-hosting guide,
+  [Build from source](docs/self-hosting.md#build-from-source). `docker-compose.yml` and servers that run from it
+  work as before.
 - The docs install Zamu for desktop with `winget install Reddevs.Zamu --source winget`. Without `--source`, the
   winget version on a fresh Windows 11 can stop at the Microsoft Store source and install nothing.
 - App settings mentions Flathub and the `.deb` on Linux only.
