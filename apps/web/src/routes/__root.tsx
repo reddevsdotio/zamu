@@ -2,6 +2,7 @@
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { DesktopChrome, useDesktop } from '../features/desktop';
+import { TaskLinks } from '../features/shell/task-links';
 import { colorSchemeFor, themeClass, useUrlWorkspaceSlug, useUserTheme } from '../features/theme/theme';
 import { requireSetUp } from '../lib/session';
 import type { RouterContext } from '../router';
@@ -33,6 +34,7 @@ function RootComponent() {
     <RootDocument>
       <UIProvider>
         <Outlet />
+        <TaskLinks />
       </UIProvider>
     </RootDocument>
   );

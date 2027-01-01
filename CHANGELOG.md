@@ -4,11 +4,17 @@
 
 ### Added
 
+- Open task links in the desktop app, a switch in Settings > You > Notifications, off by default and kept per
+  browser. With it on, a task address you click in chat, on a git host or in email opens in Zamu for desktop.
+  Chrome opens one such link and then waits for a click in the browser.
+  [docs/desktop.md](docs/desktop.md#open-web-links-in-the-app) has the details.
 - Zamu for desktop on winget: `winget install Reddevs.Zamu` installs the Windows app, and each release opens
   the winget pull request for its version.
 
 ### Changed
 
+- `zamu open --browser`, and Open in browser instead and Open link in browser in the desktop app, add
+  `?open=browser` to a task's address, so it stays in the browser with that switch on.
 - The Flatpak asks for fewer permissions, the ones Flathub accepts. Open at login goes through the desktop's
   Background portal, which may ask you first, and the switch goes back off if the desktop says no.
   Notifications use the notification portal. The marker file for `zamu open` stays in the Flatpak's own

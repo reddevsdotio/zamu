@@ -279,6 +279,10 @@ when nothing has opened after 2 seconds, a toast offers the download.
 Settings > You > Notifications links to the download too. From the terminal, `zamu open PAY-142` opens a
 task in the app when it is installed, else in the browser.
 
+To open the task links you click in chat or email in the app, turn on Open task links in the desktop app in
+Settings > You > Notifications. It counts for the browser you turn it on in.
+[desktop.md](desktop.md#open-web-links-in-the-app) says what stays in the browser and where Chrome needs a click.
+
 Inside the desktop app, Open in desktop app and Shift+O are gone: the task is already there. Settings > You >
 Notifications then links to App settings, where the app's own notifications have their switch.
 

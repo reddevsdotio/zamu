@@ -745,7 +745,8 @@ Access follows the key:
 - A key scoped to some projects sees only the notifications about tasks in those projects.
 
 `zamu open PAY-142` opens a task's page for a person at the terminal: in Zamu for desktop when it is
-installed, else in the browser. `--browser` skips the app and `--print` only prints the address.
+installed, else in the browser. `--browser` skips the app, also when the web app is set to
+[open task links in it](desktop.md#open-web-links-in-the-app). `--print` only prints the address.
 
 ## Milestones and cycles
 

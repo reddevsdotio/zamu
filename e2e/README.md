@@ -70,6 +70,10 @@ Set the project name, the ports and the image tag when another checkout runs the
   dimmed card, Display options' "Waiting tasks: Hidden" with the column footer, a day that has come on the
   board and in Home's Check again group, and `zamu tasks update --check-again`, `--no-check-again`,
   `tasks list --waiting` and `--ready-to-check`.
+- `task-links.spec.ts`: Open task links in the desktop app, switched on in Settings > You > Notifications. A task
+  address opened in a new tab hands its `zamu://` link over once, with its query, also from the sign-in page; a
+  reload, a task opened from the list, a new tab opened from Zamu and `?open=browser` don't. The links are
+  caught in the page, since headless Chromium has no app to open.
 - `notifications.spec.ts`: the Inbox. A person mentions a second, invited person from the comment box; the
   second sees the sidebar count, opens the Inbox with G then I and lands on the comment (`?n=` and
   `&comment=`, the marked comment, "Back to Inbox"), the count drops and Esc goes back. An agent's key moves a

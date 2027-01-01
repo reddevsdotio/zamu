@@ -4,6 +4,8 @@ import {
   type DueFilter,
   type FILTER_NONE,
   type ListTasksInput,
+  OPEN_IN_BROWSER,
+  OPEN_PARAM,
   type Priority,
   safeParseTaskKey,
   type TaskStatus,
@@ -294,16 +296,19 @@ export const BOARD_FOLDED: readonly TaskStatus[] = ['done', 'canceled'];
 export interface TaskPageSearch {
   n?: string;
   comment?: string;
+  /** The person asked for the browser: the page isn't handed to the desktop app, and drops the parameter. */
+  open?: typeof OPEN_IN_BROWSER;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** validateSearch for the task view: keeps ?n= and ?comment= when they are ids, drops the rest. */
+/** validateSearch for the task view: keeps ?n= and ?comment= when they are ids, and ?open=browser; drops the rest. */
 export function parseTaskPageSearch(search: Record<string, unknown>): TaskPageSearch {
   const result: TaskPageSearch = {};
   if (typeof search.n === 'string' && UUID.test(search.n)) result.n = search.n.toLowerCase();
   if (typeof search.comment === 'string' && UUID.test(search.comment)) {
     result.comment = search.comment.toLowerCase();
   }
+  if (search[OPEN_PARAM] === OPEN_IN_BROWSER) result.open = OPEN_IN_BROWSER;
   return result;
 }

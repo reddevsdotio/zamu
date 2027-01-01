@@ -74,7 +74,13 @@ const components: Components = {
     }
     if (!href) return <>{children}</>;
     return (
-      <a href={inWorkspaceHref(href, origin, workspace)} target="_blank" rel="noopener noreferrer nofollow">
+      <a
+        href={inWorkspaceHref(href, origin, workspace)}
+        target="_blank"
+        // The referrer stays within this server, as in features/tasks/Markdown.tsx.
+        rel="noopener nofollow"
+        referrerPolicy="same-origin"
+      >
         {children}
       </a>
     );

@@ -180,12 +180,45 @@ Three things open them:
   [agents.md](agents.md#the-inbox).
 - Any `zamu://` link you click elsewhere, such as in chat.
 
+With [Open task links in the desktop app](#open-web-links-in-the-app) on, a task's https address opens in the
+app too.
+
 A link to a saved server switches to it and opens the task. A link to a server you haven't saved asks
 first, "Open a link from another server?", before anything of that server loads. Add and open checks the
 server as the add page does, saves it and opens the task, by way of the sign-in page when you need it. Open
 in browser instead hands the https address to your browser, and Cancel goes back.
 
 Links to other sites always open in your browser, never in the app's window.
+
+### Open web links in the app
+
+Chat apps, git hosts and email show a task's https address, and some of them remove `zamu://` links. To have
+those addresses open in the app, turn on Open task links in the desktop app in your browser, in Settings > You >
+Notifications under Desktop app. It is off by default. The browser keeps the choice, so turn it on in each browser
+you use on a computer that has the app.
+
+With it on, you click a task's https address anywhere outside Zamu. A browser tab opens, and the page hands the
+task to the app, with the comment or notification the address names. The first time, the browser asks whether the
+site may open Zamu. Choose to always allow it. The tab keeps the task page and shows "Sent to the desktop app",
+with Open again and Close tab. Close tab is missing when the link opened in a tab you had already used.
+
+These stay in the browser:
+- Moving between tasks in the web app, and a task you open in a new tab from there
+- A reload, back and forward, and a tab you reopen
+- `zamu open PAY-142 --browser`, and Open in browser instead and Open link in browser in the app. They add
+  `?open=browser` to the address, and the page removes it. This needs an app and a CLI newer than 0.17.0.
+
+When you are signed out, the task goes to the app from the sign-in page. The app has its own sign-in, so you can
+leave the browser signed out. A tab that opens in the background hands its task over when you switch to it.
+
+When nothing takes the link, the page says "Nothing opened? Your browser may need a click first." after 2 seconds
+and offers Open in desktop app and the download.
+
+Browsers differ:
+- Firefox and browsers built on it open every link once you have allowed the site.
+- Chrome and browsers built on it open one link, then ignore the next ones until you click or press a key in the
+  browser. So the second of two links you click in chat stays in its tab. Click Open in desktop app there.
+- Chrome on Linux asks to open `xdg-open` when the app isn't installed. Choose Cancel.
 
 ## When the server can't be reached
 
