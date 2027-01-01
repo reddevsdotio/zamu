@@ -666,8 +666,10 @@ describe('Home', () => {
         expect(screen.queryByRole('img', { name: /^Priority/ })?.getAttribute('aria-label') ?? null).toBe(
           mark,
         );
-        // No empty slot either: the title follows the key or the status glyph.
-        expect(container.querySelectorAll('[data-priority]')).toHaveLength(mark ? 1 : 0);
+        // The other rows keep an empty slot of the mark's size, hidden from assistive tech, so titles line up.
+        const slots = container.querySelectorAll('[data-priority]');
+        expect(slots).toHaveLength(1);
+        expect(slots[0]?.getAttribute('aria-hidden')).toBe(mark ? null : 'true');
         unmount();
       }
     },
