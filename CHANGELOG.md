@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.19.0
+
+A Projects page and a quick start from the published image. Owners and admins rank the projects of a workspace by
+dragging them, and Home and the task lists follow the positions. A new server starts from a `compose.yaml` that
+each release carries, with no clone and no build. There is no migration.
 
 ### Added
 
