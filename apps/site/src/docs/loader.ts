@@ -1,5 +1,6 @@
 // The loader of the docs collection. It reads docs/*.md and CONTRIBUTING.md where they are, so the same files serve
 // GitHub and the site. They have no front matter: the title and the description come from the text.
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,7 +9,7 @@ import { GITHUB_URL } from '../lib/links';
 import { codeCards } from './code-cards';
 import { DOCS_PAGES, type DocsPage } from './pages';
 import { parseDoc } from './parse-doc';
-import { rewriteLinks } from './rewrite-links';
+import { linkedRepositoryFiles, rewriteLinks } from './rewrite-links';
 import { tableLabels } from './table-labels';
 
 export function repositoryDocsLoader(): Loader {
@@ -34,6 +35,11 @@ async function loadPage({ file, id }: DocsPage, root: URL, context: LoaderContex
   const fileURL = new URL(file, root);
   const filePath = fileURLToPath(fileURL);
   const { title, description, body } = parseDoc(await readFile(fileURL, 'utf8'), file);
+
+  const missing = linkedRepositoryFiles(body, file).filter((linked) => !existsSync(new URL(linked, root)));
+  if (missing.length > 0) {
+    throw new Error(`${file} links to ${missing.join(', ')}, which the repository does not have.`);
+  }
 
   const data = await context.parseData({
     id,

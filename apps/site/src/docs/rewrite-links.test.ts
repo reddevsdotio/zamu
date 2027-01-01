@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rewriteLinks } from './rewrite-links';
+import { linkedRepositoryFiles, rewriteLinks } from './rewrite-links';
 
 const GITHUB = 'https://github.com/reddevsdotio/zamu';
 const site = (markdown: string, file = 'docs/guide.md') => rewriteLinks(markdown, file, 'site');
@@ -57,5 +57,22 @@ describe('in a Markdown copy', () => {
       `[a](https://zamu.dev/docs/agents/#keys) [b](https://zamu.dev/docs/guide/#inbox) [c](${GITHUB}/blob/main/AGENTS.md)`,
     );
     expect(copy('![A task](images/task.png)')).toBe(`![A task](${GITHUB}/raw/main/docs/images/task.png)`);
+  });
+});
+
+describe('the files a docs file links to outside the site', () => {
+  it('lists each file once, without its anchor, and leaves out pages, addresses, images and code', () => {
+    const markdown = [
+      '[the CLI](../apps/cli/README.md#install) and [again](../apps/cli/README.md)',
+      '[a page](self-hosting.md#upgrades) [up](#top) [out](https://example.com/a.md)',
+      '![A task](images/task.png)',
+      '`[code](../gone.md)`',
+      '[ref]: ../AGENTS.md',
+    ].join('\n\n');
+    expect(linkedRepositoryFiles(markdown, 'docs/guide.md')).toEqual(['apps/cli/README.md', 'AGENTS.md']);
+  });
+
+  it('names a docs file that is not a page, such as one that was renamed', () => {
+    expect(linkedRepositoryFiles('[old](gone.md)', 'docs/guide.md')).toEqual(['docs/gone.md']);
   });
 });

@@ -35,6 +35,24 @@ export function rewriteLinks(markdown: string, file: string, style: LinkStyle): 
   });
 }
 
+/**
+ * The files of the repository that a docs file links to and that are not pages of the site. Such a link becomes
+ * an address on GitHub, which the link check of the built site never opens, so the loader looks for each file in
+ * the checkout and a link to a missing or renamed file fails the build.
+ */
+export function linkedRepositoryFiles(markdown: string, file: string): string[] {
+  const files = new Set<string>();
+  for (const match of markdown.matchAll(PARTS)) {
+    const target = match.groups?.link ?? match.groups?.definition;
+    if (!target || isAbsolute(target)) continue;
+    const [path = ''] = target.split('#', 1);
+    if (!path) continue;
+    const linked = repositoryPath(path, file);
+    if (!idByFile.has(linked)) files.add(linked);
+  }
+  return [...files];
+}
+
 function linkAddress(target: string, file: string, style: LinkStyle): string {
   if (isAbsolute(target)) return target;
   const [path = '', anchor] = target.split('#', 2);

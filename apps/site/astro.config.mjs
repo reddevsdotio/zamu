@@ -11,6 +11,8 @@ export default defineConfig({
     '/docs': '/docs/guide/',
     '/docs/privacy': '/privacy/',
   },
+  // Starlight turns this on. Off, a page loads only the scripts for the theme, copy and search.
+  prefetch: false,
   markdown: {
     // The docs write flags such as --json and straight quotes, and the command card has one text colour.
     smartypants: false,
