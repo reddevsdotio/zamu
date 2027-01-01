@@ -9,15 +9,18 @@
 #   pass. It never moves the chart back to an older version.
 # - github-release creates the GitHub release for the tag as a draft (unless it exists), desktop builds Zamu for
 #   desktop on macOS, Windows and Linux and uploads the packages and electron-updater's latest*.yml files to it,
-#   flatpak adds the .flatpak (allowed to fail), and publish-release publishes the draft once every desktop
-#   build is in, so the apps' updaters only ever see a complete release;
+#   flatpak adds the .flatpak (allowed to fail), compose-file adds compose.yaml, which starts a server from the
+#   image release-image pushed, and publish-release publishes the draft once every desktop build and
+#   compose.yaml are in, so the apps' updaters and releases/latest/download/compose.yaml only ever see a
+#   complete release;
 # - update-cask writes Casks/zamu-desktop.rb in the tap for the release's dmgs, when they are notarized;
 # - update-winget opens a pull request in microsoft/winget-pkgs for the Windows installer, with the WINGET_TOKEN
 #   secret, once winget-pkgs has the package.
 # Deploying an instance is up to whoever runs it; this workflow deploys nothing.
 #
 # An X.Y.Z-rc.N tag is a release candidate: it pushes the image as :<tag> only and builds the desktop app into a
-# GitHub pre-release. It doesn't publish the CLI, touch the tap or winget, or update the chart.
+# GitHub pre-release, which gets a compose.yaml for that image too. It doesn't publish the CLI, touch the tap or
+# winget, or update the chart.
 #
 # The Mac app is signed when the CSC_LINK and CSC_KEY_PASSWORD secrets are set (a Developer ID Application
 # certificate as base64 .p12, and its password), and notarized when APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and
@@ -27,9 +30,9 @@
 # workflow_dispatch builds and pushes an existing tag by hand, for example the first push that creates the ghcr
 # package. It moves :latest only for an X.Y.Z tag. For an X.Y.Z tag it also runs publish-cli and update-tap,
 # which is how a failed tap update is retried: npm already has the version, so only the tap is written. The
-# desktop jobs run again for X.Y.Z and X.Y.Z-rc.N tags and replace the files already on the release. A re-run of
-# publish-chart reuses the branch and pull request of the first run, and update-winget skips a version winget-pkgs
-# already has.
+# desktop jobs and compose-file run again for X.Y.Z and X.Y.Z-rc.N tags and replace the files already on the
+# release. A re-run of publish-chart reuses the branch and pull request of the first run, and update-winget skips
+# a version winget-pkgs already has.
 name: Release
 
 on:
@@ -606,10 +609,55 @@ jobs:
           echo "::warning::the flatpak build failed; the release ${TAG} has no .flatpak. Re-run this job to add it."
           echo "The flatpak build **failed**, so the release ${TAG} has no .flatpak; the other packages are not affected. Re-run this job to add it." >> "$GITHUB_STEP_SUMMARY"
 
-  # Publishes the draft once every desktop build is in. GitHub's "latest" release (what the apps' updaters read)
-  # moves only for an X.Y.Z tag newer than every published release, so a patch on an older line can't take it.
+  # Adds compose.yaml to the release: docker-compose.yml of the tag without the build, with the image set to the
+  # one release-image pushed for this tag (apps/cli/scripts/compose-file.ts). CI has started a server from the
+  # same file for the image it built. The name is the same on every release, so
+  # https://github.com/reddevsdotio/zamu/releases/latest/download/compose.yaml is always the file of the newest
+  # X.Y.Z release, and the quick start in the README needs no version. A tag from before the script gets no
+  # file: the job says so and passes, so a dispatch for an older tag still reaches publish-release.
+  compose-file:
+    needs: [meta, release-image, github-release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.meta.outputs.tag }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      # Only the scripts. Cone mode keeps the files at the root, docker-compose.yml and .nvmrc among them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.meta.outputs.tag }}
+          persist-credentials: false
+          sparse-checkout: |
+            apps/cli/scripts
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Write and upload compose.yaml
+        run: |
+          if [[ ! -f apps/cli/scripts/compose-file.ts ]]; then
+            echo "::notice::the tag ${TAG} is from before releases carried a compose file; none was added"
+            echo "The tag ${TAG} is from before releases carried a compose file, so none was added." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          file="${RUNNER_TEMP}/compose.yaml"
+          node apps/cli/scripts/compose-file.ts --image "${IMAGE}:${TAG}" --out "$file"
+          # Compose reads the file, and it runs the image of this tag.
+          BETTER_AUTH_SECRET=only-to-read-the-file docker compose -f "$file" config --images | tee "${RUNNER_TEMP}/images"
+          if ! grep -qxF "${IMAGE}:${TAG}" "${RUNNER_TEMP}/images"; then
+            echo "::error::compose.yaml does not run ${IMAGE}:${TAG}"
+            exit 1
+          fi
+          gh release upload "$TAG" "$file" --repo "$REPOSITORY" --clobber
+          echo "Added compose.yaml for ${IMAGE}:${TAG} to the release ${TAG}." >> "$GITHUB_STEP_SUMMARY"
+
+  # Publishes the draft once every desktop build and compose.yaml are in. GitHub's "latest" release (what the
+  # apps' updaters and the quick start read) moves only for an X.Y.Z tag newer than every published release, so
+  # a patch on an older line can't take it.
   publish-release:
-    needs: [meta, desktop]
+    needs: [meta, desktop, compose-file]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

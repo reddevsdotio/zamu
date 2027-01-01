@@ -1,13 +1,15 @@
 # Self-hosting
 
-This page is for the person who installs and runs a Zamu server. The first four sections take you from a
-clone to a running server on one machine, with an admin account and a workspace. [Backups](#backups) and
+This page is for the person who installs and runs a Zamu server. The first four sections take you from an
+empty directory to a running server on one machine, with an admin account and a workspace. The server runs
+the image that each release publishes, so you clone and build nothing. [Backups](#backups) and
 [Upgrades](#upgrades) come next, because every server needs them.
 
 The other sections are optional:
 
 | Section                                                          | Read it when                                                                 |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [Build from source](#build-from-source)                          | You want to run a commit that has no release yet, or your own changes.       |
 | [Workspaces](#workspaces)                                        | You want to limit who may create a workspace.                                |
 | [Time zone and cycle ends](#time-zone-and-cycle-ends)            | The server should count days in a zone other than UTC.                       |
 | [Usage analytics](#usage-analytics)                              | You want to know how people and agents use the server.                       |
@@ -22,26 +24,28 @@ The other sections are optional:
 ## Requirements
 
 - Docker Engine with the Compose plugin. `docker compose version` prints v2 or later.
-- Git, to get the source. Compose builds the image from the checkout. Each release is also published as
-  `ghcr.io/reddevsdotio/zamu`, which the [Kubernetes](#kubernetes) chart runs.
-- About 1.5 GB of disk for the image and its build cache, plus room for your data.
+- `curl` and `openssl`, for the two commands under [Configure](#configure).
+- About 1.2 GB of disk for the Zamu and Postgres images, plus room for your data.
 - A free TCP port for the web app. That is 3000 unless you change `PORT`.
+
+Each release publishes the image as `ghcr.io/reddevsdotio/zamu:<version>`. It pulls without a login, and the
+[Kubernetes](#kubernetes) chart runs the same image.
 
 ## Configure
 
-1. Get the source and create `.env`:
+Run these two commands in a new directory. The second one replaces a `.env` that is already there.
 
-   ```sh
-   git clone https://github.com/reddevsdotio/zamu.git
-   cd zamu
-   cp .env.example .env
-   ```
+```sh
+curl -fsSLO https://github.com/reddevsdotio/zamu/releases/latest/download/compose.yaml
+echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" > .env
+```
 
-2. Generate a secret and set it as `BETTER_AUTH_SECRET` in `.env`:
+The first command downloads `compose.yaml` from the newest release. The file names the image of that
+release, so the server stays on one version until you [upgrade](#upgrades). To install another release,
+replace `latest/download` in the address with `download/<version>`. Releases after 0.18.0 have the file.
 
-   ```sh
-   openssl rand -base64 32
-   ```
+The second command generates the secret that signs sessions and writes it to `.env`. Compose reads the
+variables on this page from that file.
 
 That is enough for a server on `http://localhost:3000`. `BETTER_AUTH_SECRET` is the only variable you must
 set. The others have defaults:
@@ -55,7 +59,7 @@ set. The others have defaults:
 | `POSTGRES_USER`           | no       | `postgres`              | Database user.                                                                                                                        |
 | `POSTGRES_PASSWORD`       | no       | `postgres`              | Database password. Set it before the first start, because Postgres reads it only when it creates the volume.                          |
 | `POSTGRES_DB`             | no       | `zamu`                  | Database name.                                                                                                                        |
-| `ZAMU_IMAGE`              | no       | `zamu:local`            | Tag of the image compose builds and runs.                                                                                             |
+| `ZAMU_IMAGE`              | no       | `zamu:local`            | Only when you [build from source](#build-from-source). The tag of the image compose builds and runs.                                  |
 | `APP_TIME_ZONE`           | no       | `UTC`                   | IANA time zone, such as `Europe/Brussels`. Decides when "today" starts for cycles.                                                    |
 | `APP_ENCRYPTION_KEY`      | no       | none                    | Encrypts git tokens. Without it, git connections and Backlog.md mirrors are off.                                                      |
 | `GIT_ALLOW_PRIVATE_HOSTS` | no       | `false`                 | `true` lets git connections reach hosts on private networks.                                                                          |
@@ -71,35 +75,40 @@ A **git connection** is an access token for a git host that an admin saves in th
 project that follows the task files a repository keeps in a Backlog.md folder. Both are optional. See
 [Git connections and Backlog.md](#git-connections-and-backlogmd).
 
-Three more things to know about `.env`:
-- `DATABASE_URL` and `TEST_DATABASE_URL` are for local development. Compose ignores them, because the
-  containers reach Postgres as `db` on their own network.
+Four more things to know about `.env`:
+- Each variable is a line of its own, such as `APP_TIME_ZONE=Europe/Brussels`. Run `docker compose up -d`
+  after a change. [.env.example](../.env.example) shows every variable with a comment.
+- A `.env` copied from `.env.example` also sets `DATABASE_URL` and `TEST_DATABASE_URL`. They are for local
+  development. Compose ignores them, because the containers reach Postgres as `db` on their own network.
 - If you change `PORT`, change the port in `BETTER_AUTH_URL` and `PUBLIC_URL` too.
 - Single sign-on has its own variables, listed under [Single sign-on (OIDC)](#single-sign-on-oidc).
   `TRUSTED_IP_HEADERS` is described under [Client IP behind a proxy](#client-ip-behind-a-proxy).
 
+Don't edit `compose.yaml`, because an upgrade replaces it. Changes to the services go in a
+`compose.override.yaml` next to it, which compose reads on its own.
+[Custom certificate authorities](#custom-certificate-authorities-node_extra_ca_certs) has an example.
+
 ## Start
 
-Build the image, start the stack and check that it answers:
+Start the stack and check that it answers:
 
 ```sh
-docker compose up -d --build
+docker compose up -d
 docker compose ps
 curl http://localhost:3000/api/healthz
 ```
 
 What to expect:
-- The first build takes a few minutes.
+- The first start downloads the two images.
 - `docker compose ps` lists `migrate` as exited (code 0). That is expected.
-- `/api/healthz` answers `{"status":"ok","version":"0.0.0-dev","app":"zamu"}` once the web app can reach
-  Postgres. A released image reports its release instead of `0.0.0-dev`.
+- `/api/healthz` answers `{"status":"ok","version":"0.19.0","app":"zamu"}` once the web app can reach
+  Postgres. `version` is the release you run.
 
 To follow the logs, run `docker compose logs -f web worker`.
 
 ### What compose starts
 
-`docker-compose.yml` starts four services. `migrate`, `web` and `worker` are three roles of the one Zamu
-image.
+`compose.yaml` starts four services. `migrate`, `web` and `worker` are three roles of the one Zamu image.
 
 | Service   | What it does                                                                               |
 | --------- | ------------------------------------------------------------------------------------------ |
@@ -173,7 +182,8 @@ docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -
 This works while the app runs.
 
 Look after the dumps:
-- Keep them outside the checkout. Anything in the checkout ends up in the image build context.
+- On a server [built from source](#build-from-source), keep them outside the checkout. Anything in the
+  checkout ends up in the image build context.
 - Copy them to another machine.
 - Back up `APP_ENCRYPTION_KEY` as well, and store it apart from the dumps. Without the key, a restored
   database cannot read its git tokens. See [APP_ENCRYPTION_KEY](#app_encryption_key).
@@ -199,22 +209,31 @@ and `--clean` fails on them.
 
 ### Restore on a new machine
 
-1. Configure `.env` as in [Configure](#configure).
+1. Follow [Configure](#configure).
 2. Start only the database with `docker compose up -d db`.
 3. Run the two `docker compose exec` lines from the restore above.
-4. Run `docker compose up -d --build`.
+4. Run `docker compose up -d`. Add `--build` on a server [built from source](#build-from-source).
 
 ## Upgrades
 
-Back up the database, pull the new source and rebuild:
+Back up the database, download the compose file of the newest release over the old one and start it:
+
+```sh
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > ~/zamu-backups/zamu-before-upgrade.dump
+curl -fsSLO https://github.com/reddevsdotio/zamu/releases/latest/download/compose.yaml
+docker compose up -d
+```
+
+Compose pulls the new image, runs `migrate` against the existing database, then restarts `web` and `worker`.
+`.env`, the data volume and a `compose.override.yaml` stay as they are.
+
+On a server [built from source](#build-from-source), pull the new source and rebuild instead:
 
 ```sh
 docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > ~/zamu-backups/zamu-before-upgrade.dump
 git pull
 docker compose up -d --build
 ```
-
-Compose rebuilds the image, runs `migrate` against the existing database, then restarts `web` and `worker`.
 
 If a migration fails, `web` and `worker` do not start. `docker compose logs migrate` shows why.
 
@@ -296,6 +315,50 @@ docker compose down -v     # also deletes the data volume: everything is gone
 The second command deletes the `pgdata` volume and all data with it. Take a [backup](#backups) first if you
 want to keep the data.
 
+## Build from source
+
+Build the image yourself to run a commit that has no release yet, or your own changes. On top of the
+[requirements](#requirements) you need Git, and about 1.5 GB of disk for the image and its build cache.
+1. Get the source and create `.env`:
+
+   ```sh
+   git clone https://github.com/reddevsdotio/zamu.git
+   cd zamu
+   cp .env.example .env
+   ```
+
+2. Generate a secret and set it as `BETTER_AUTH_SECRET` in `.env`:
+
+   ```sh
+   openssl rand -base64 32
+   ```
+
+3. Build the image and start the stack:
+
+   ```sh
+   docker compose up -d --build
+   ```
+
+The first build takes a few minutes. `/api/healthz` reports the version `0.0.0-dev`.
+
+The checkout's `docker-compose.yml` builds the image as `zamu:local`, or under the tag in `ZAMU_IMAGE`.
+Everything else is the same. Each release generates its `compose.yaml` from `docker-compose.yml`, so both
+start the same four services with the same variables. The rest of this page applies to both, and
+[Upgrades](#upgrades) has the commands for a checkout.
+
+### Move to the published image
+
+Both files name the compose project `zamu`, so a server built from source can move to a release and keep
+its data. Pick a release at least as new as the commit you built, because migrations only go forward.
+1. Back up the database as in [Backups](#backups).
+2. Copy `.env` from the checkout to a new directory.
+3. In that directory, download `compose.yaml` with the first command under [Configure](#configure).
+4. Run `docker compose up -d` there.
+
+Compose keeps the `db` container and its `pgdata` volume, and replaces `migrate`, `web` and `worker` with
+the published image. Don't download `compose.yaml` into the checkout. Compose would read it there in place
+of `docker-compose.yml`.
+
 ## Workspaces
 
 A **workspace** has its own projects, members, agents and API keys. One server holds as many workspaces as
@@ -350,7 +413,7 @@ never hold what people write. Owners, admins and their agents read them with `za
 | `off` (the default) | Records nothing. Reading usage events answers `409 USAGE_OFF`.                         |
 | `on`                | Records usage for every workspace, and sends `x-zamu-usage: on` with every API answer. |
 - Any other value stops the web server at start with a message.
-- `docker-compose.yml` passes the variable to all three Zamu containers, but only `web` reads it. On
+- The compose file passes the variable to all three Zamu containers, but only `web` reads it. On
   Kubernetes, add it to the chart's `extraEnv`.
 - The worker deletes events older than 180 days every night at 03:30 in `APP_TIME_ZONE`. It does so with the
   switch off too, so events from before you turned it off still go. To keep them longer, run the
@@ -627,9 +690,9 @@ The token travels in clear text on those connections. Do not list a production g
 ### Custom certificate authorities: NODE_EXTRA_CA_CERTS
 
 If your git host's certificate comes from an internal CA, give Node the CA certificate in PEM format.
-1. Keep the certificate outside the checkout and readable by everyone. The containers run as UID 1000. See
-   [Container user](#container-user).
-2. Add a `docker-compose.override.yml` next to `docker-compose.yml`. Compose reads that file on its own.
+1. Keep the certificate readable by everyone, and outside the checkout if you build from source. The
+   containers run as UID 1000. See [Container user](#container-user).
+2. Add a `compose.override.yaml` next to the compose file. Compose reads that file on its own.
 
    ```yaml
    services:
