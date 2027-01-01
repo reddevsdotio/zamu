@@ -437,8 +437,13 @@ History has four entry types for these changes: `task.archived`, `task.unarchive
 | `checkAgain` | `waiting` (the day is after today), `ready` (today or earlier), `set`, `none`.              |
 
 Without `sort`, the `order` parameter decides:
-- `order=list` (the default) groups by status, then priority, then last update.
+- `order=list` (the default) groups by status, then sorts by priority, then by last update.
 - `order=board` groups by status, then board rank.
+
+Across projects, "priority" in `order=list` and in `sort=priority` is the
+[order by project priority](guide.md#project-priority): Urgent and High tasks of any project first, then the
+other tasks by their project's priority and their own. `order=list` applies it inside each status,
+`sort=priority` to the whole list. A list of one project sorts by task priority alone.
 
 "Today" is the server's day in `APP_TIME_ZONE`.
 
@@ -447,6 +452,9 @@ key and the Backlog.md ID, but not the description. The web app uses it while yo
 
 The answer is `{ items, nextCursor, counts }`. Send `nextCursor` as `cursor` to get the next page. It is
 null on the last page.
+
+A cursor of the default order or of `sort=priority` from a server before 0.18.0 is refused with `400` and "The
+cursor is not valid". Start again from the first page.
 
 ### Status drift
 
@@ -637,6 +645,39 @@ never refused, and neither is a move by a pull request or a Backlog.md refresh.
 }
 ```
 
+## Projects
+
+| Method and path             | What it does                                                                              |
+| --------------------------- | ----------------------------------------------------------------------------------------- |
+| `GET /projects`             | The projects the caller can read, with open task counts per status and the current cycle. |
+| `GET /projects/{project}`   | One project by its key, without the open task counts (0.18.0).                            |
+| `POST /projects`            | Create one: `{ name, key, description?, repository?, priority? }`.                        |
+| `PATCH /projects/{project}` | Change a project. Send only the fields to change. Answers with the project.               |
+
+### Project priority
+
+Projects return two fields for it (0.18.0):
+- `priority` is `high`, `normal` or `low`. A new project is `normal`.
+- `priorityPosition` is the project's place among those of the same priority, 0 first, or null without one.
+  It is read-only, and null on every project for now.
+
+The `project` object on tasks, milestones and cycles carries `priority` too. [Project
+priority](guide.md#project-priority) says how it sorts tasks.
+
+`POST /projects` and `PATCH /projects/{project}` take `priority` from owners and admins only:
+
+```sh
+curl -X PATCH -H "Authorization: Bearer $ZAMU_KEY" -H "Content-Type: application/json" \
+  -d '{ "priority": "high" }' https://projects.example.com/api/v1/projects/PAY
+```
+
+- A member's session or key gets `403` with "Only owners and admins set a project's priority". So does every
+  agent's key, also when the agent acts for an owner.
+- The refusal covers the whole request: none of its fields is saved, and no project is created. It applies to
+  any request that has the field, even with the value the project already has.
+- Creating a project with a `priority` needs a key that can write to the whole workspace.
+- A new `priority` sets `priorityPosition` to null. A mirrored project can have a priority too.
+
 ## Repositories
 
 These routes read and change a project's repository settings. [repositories.md](repositories.md) explains
@@ -782,6 +823,9 @@ Each tab has its own groups:
   - The `reason` of its items is `{ kind: "drift", drift, since }`, with `drift` the kind.
   - A drifting task that sits in another group has the same three fields as one of its `pills`.
 - Each group has `total` and up to 50 `items`: `{ task, reason, relation, pills }`.
+- `assigned`, `blocked`, `mentions` and `mergedOpen` sort by the [order by project
+  priority](guide.md#project-priority) first. `overdue`, `dueThisWeek`, `checkAgain` and `drift` use it after
+  their date or kind.
 - A task shows once, in its first group.
 - Archived tasks are never on Home.
 

@@ -130,6 +130,11 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   both, `drift.test.ts` compares them. `POST /tasks/batch` is `createTasks` in `tasks.ts`: one transaction
   that shares the steps of `createTask` and locks the project `for no key update`, so it can't deadlock with
   wave writes.
+- The order of tasks across projects lives once, as SQL, in `packages/core/src/priority-order.ts`: Urgent and High
+  tasks of any project, then the project's level, the task's priority and the project's position. Home
+  (`GROUP_ORDER` in `home.ts`) and the task list (`tasks.ts`) both sort with `priorityOrder()`, so never write its
+  keys a second time. Only owners and admins set a project's level, through the action `project.prioritize` in
+  `authz.ts`. It refuses every agent key, whoever the agent acts for.
 - Notifications are written only through `packages/core/src/notifications.ts`, inside the transaction of
   the change that causes them: `notifyMentions` from `comments.ts`, `notifyTaskChange` and
   `notifyTaskChanges` from `createTask`, `createTasks`, `applyTaskPatch` and `setStatusFromSource` in
