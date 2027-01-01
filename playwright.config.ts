@@ -10,8 +10,11 @@ const isLocalhost = origin.hostname === 'localhost' || origin.hostname === '127.
 const backlogSpecs = /backlog-.*\.spec\.ts$/;
 /** Zamu for desktop (e2e/desktop.spec.ts): it stops the stack's web container for a while, so it runs last. */
 const desktopSpecs = /desktop\.spec\.ts$/;
-/** The store screenshots (e2e/store) run with their own config and server: `pnpm store:screenshots`. */
-const storeSpecs = /[\\/]store[\\/]/;
+/**
+ * The store screenshots (e2e/store) and the site's (e2e/site) run with their own config and server:
+ * `pnpm store:screenshots` and `pnpm site:screenshots`.
+ */
+const storeSpecs = /[\\/](store|site)[\\/]/;
 
 const browser = {
   ...devices['Desktop Chrome'],

@@ -215,6 +215,38 @@ The image has no `intake`, so push the folder from the host afterwards:
 node e2e/store/intake.ts 0.15.0/linux/store test-results/store-screenshots/linux
 ```
 
+## Site screenshots
+
+`e2e/site/` takes the screenshots on the landing page of zamu.dev. Like the store screenshots, it is not part of
+`pnpm e2e`:
+
+```sh
+pnpm site:screenshots
+```
+
+It writes ten files over the ones in `apps/site/src/assets/shots`, or to `SITE_SHOTS_DIR`. Commit them with the
+change that made them differ. Each of the five screens is taken from the web app in headless Chromium, in light and
+dark, at 1440 × 900 and scale 1:
+
+| File                 | Screen                                                                |
+| -------------------- | --------------------------------------------------------------------- |
+| `task-<theme>.webp`  | PAY-142 with its summary, criteria and done items                     |
+| `pr-<theme>.webp`    | PAY-13, scrolled to its pull request and the move to In review        |
+| `waves-<theme>.webp` | The Payouts v2 milestone: two gates passed, W3 open, W4 and W5 locked |
+| `home-<theme>.webp`  | Home, with tasks of three projects to review                          |
+| `inbox-<theme>.webp` | The Inbox with eight unread notifications                             |
+
+It needs Docker and Playwright's Chromium. `server.ts` starts the server of the store screenshots with the same
+seed. `story.ts` then moves the seeded data to one fixed time, Wednesday 18 November 2026 at 9:53 UTC, and adds
+what the seed lacks. It renames PAY-120 to PAY-142 and writes its work record, gives PAY-13 a description and a
+note, and moves a task of Mobile app and one of Help center to In review. A second web server on that database
+serves the pictures. Its clock and the browser's stand still at that time, so a run on the same code writes the
+same bytes. Both servers and the container are removed at the end. `E2E_SKIP_BUILD=1` reuses the web build.
+
+Run it again when one of the five screens changes, or when a change to the dev seed touches a task they show. The
+landing page crops the pictures at fixed offsets, so check the page after a run. Don't run it at the same time as
+`pnpm store:screenshots`: it stops with a message when it finds two new store containers.
+
 ## The upgrade spec
 
 `upgrade.spec.ts` starts a second stack (`zamu-e2e-upgrade`, port 3101) and moves it through these steps,
