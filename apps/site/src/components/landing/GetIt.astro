@@ -1,0 +1,96 @@
+---
+// "Get it": a card for each reader, with the server, the CLI and the desktop app. "Self-host it" in the bar and in
+// the hero comes here. The download buttons link to the files of the newest release.
+import type { Release } from '../../lib/release';
+import { terminalText } from '../../lib/terminal';
+import Commands from './Commands.astro';
+import { QUICK_START } from './quick-start';
+
+interface Props {
+  release: Release;
+}
+
+const { installers } = Astro.props.release;
+const downloads = [
+  {
+    system: 'macOS',
+    files: [
+      { label: 'Apple silicon', href: installers.macArm },
+      { label: 'Intel', href: installers.macIntel },
+    ],
+  },
+  { system: 'Windows', files: [{ label: 'Installer', href: installers.windows }] },
+  {
+    system: 'Linux',
+    files: [
+      { label: 'AppImage', href: installers.appImage },
+      { label: 'deb', href: installers.deb },
+    ],
+  },
+];
+---
+
+<section class="c-get" id="get">
+  <h2 class="c-h2">Get it</h2>
+  <div class="z-get">
+    <div class="z-getc">
+      <div>
+        <div class="who">For whoever runs it</div>
+        <h3>The server</h3>
+      </div>
+      <p>One Docker image and a compose file. Postgres is the only stateful service.</p>
+      <Commands label="Docker Compose" commands={QUICK_START.map((command) => terminalText([command]))} />
+      <Commands
+        label="Kubernetes, with a Postgres for trials"
+        commands={[
+          'helm repo add reddevs https://charts.reddevs.io',
+          'helm install zamu reddevs/zamu \\\n--set publicUrl=https://zamu.example.com \\\n--set postgres.enabled=true',
+        ]}
+      />
+      <a class="more" href="/docs/self-hosting/">Backups, upgrades and single sign-on</a>
+    </div>
+    <div class="z-getc">
+      <div>
+        <div class="who">For agents</div>
+        <h3>The zamu CLI</h3>
+      </div>
+      <p>
+        Install it where the agent runs. It prints <code>--json</code> on request, keeps stable exit codes and
+        tells the agent how to work with <code>zamu instructions</code>.
+      </p>
+      <Commands label="npm, Node 24 or later" commands={['npm install --global @reddevs/zamu']} />
+      <Commands label="Homebrew" commands={['brew install reddevsdotio/tap/zamu']} />
+      <a class="more" href="/docs/agents/">Set up an agent and its key</a>
+    </div>
+    <div class="z-getc">
+      <div>
+        <div class="who">For people</div>
+        <h3>Zamu for desktop</h3>
+      </div>
+      <p>
+        Your server in its own window, with OS notifications for new Inbox items and <code>zamu://</code> task
+        links. The browser works too, with nothing to install.
+      </p>
+      <ul class="z-dl">
+        {downloads.map(({ system, files }) => (
+          <li>
+            <span>{system}</span>
+            {files.map(({ label, href }) => (
+              <a class="z-btn sec sm" href={href} aria-label={`${label}, Zamu for ${system}`}>
+                {label}
+              </a>
+            ))}
+          </li>
+        ))}
+      </ul>
+      <Commands
+        label="Or with a package manager"
+        commands={[
+          'brew install --cask reddevsdotio/tap/zamu-desktop',
+          'winget install Reddevs.Zamu --source winget',
+        ]}
+      />
+      <a class="more" href="/docs/desktop/">Every installer and what it needs</a>
+    </div>
+  </div>
+</section>

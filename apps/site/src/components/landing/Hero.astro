@@ -1,0 +1,43 @@
+---
+// The top of the landing page: what Zamu is, and the three commands that start a server.
+import { GITHUB_URL } from '../../lib/links';
+import type { Release } from '../../lib/release';
+import Terminal from '../Terminal.astro';
+import { QUICK_START } from './quick-start';
+
+interface Props {
+  release: Release;
+}
+
+const { release } = Astro.props;
+---
+
+<header class="c-hero">
+  <div>
+    <div class="c-tag">Self-hosted and MIT-licensed</div>
+    <h1 class="c-h1">Project management for teams where AI coding agents work next to people.</h1>
+    <p class="c-sub">
+      An agent is a member of the workspace with its own scoped key. Every change it makes reads "claude-dev
+      for Ana Ruiz": the agent, and the person it acts for.
+    </p>
+    <div class="z-cta">
+      <a class="z-btn go" href="#get">Self-host it</a>
+      <a class="z-btn sec" href={GITHUB_URL}>View on GitHub</a>
+    </div>
+  </div>
+  <div class="c-start">
+    <Terminal title="Start a server in three commands" lines={QUICK_START} class="c-qs">
+      <Fragment slot="after-title">
+        {release.version && (
+          <a class="c-ver" href={release.url}>
+            Zamu {release.version}
+          </a>
+        )}
+      </Fragment>
+    </Terminal>
+    <p class="z-qs-note">
+      This starts the newest release. Then open localhost:3000 and create the first account. It needs Docker
+      and nothing else. On Kubernetes, <a href="/docs/self-hosting/#kubernetes">use the Helm chart</a>.
+    </p>
+  </div>
+</header>

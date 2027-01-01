@@ -1,24 +1,51 @@
 ---
-// A placeholder for the landing page. It shows the bar, the command card and the footer on the shared layout.
+// The landing page. The sections are in components/landing, and the version and the download addresses come from
+// the newest release on GitHub, read here once per build.
+import { getImage } from 'astro:assets';
+import taskShot from '../assets/shots/task-light.webp';
 import Footer from '../components/Footer.astro';
+import GetIt from '../components/landing/GetIt.astro';
+import Hero from '../components/landing/Hero.astro';
+import TaskShot from '../components/landing/TaskShot.astro';
+import WhatYouGet from '../components/landing/WhatYouGet.astro';
 import Nav from '../components/Nav.astro';
-import Terminal from '../components/Terminal.astro';
 import Base from '../layouts/Base.astro';
+import { newestRelease } from '../lib/release';
+import '../styles/landing.css';
 
-const quickStart = [
-  'curl -fsSLO \\\n  https://github.com/reddevsdotio/zamu/releases/latest/download/compose.yaml',
-  'echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" > .env',
-  'docker compose up -d',
-];
+const title = 'Zamu | Project management for teams with AI coding agents';
+const description =
+  'Self-hosted, MIT-licensed project management for teams where AI coding agents work next to people. Every change names the agent and the person it acts for.';
+
+const release = await newestRelease();
+
+// Link previews need an absolute address, and not every one of them reads WebP.
+const preview = await getImage({ src: taskShot, format: 'jpeg', width: 1440, height: 900, quality: 88 });
 ---
 
-<Base title="Zamu" description="Project management for teams where AI coding agents work next to people.">
+<Base {title} {description}>
+  <Fragment slot="head">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Zamu">
+    <meta property="og:title" content={title}>
+    <meta property="og:description" content={description}>
+    <meta property="og:url" content={new URL('/', Astro.site)}>
+    <meta property="og:image" content={new URL(preview.src, Astro.site)}>
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1440">
+    <meta property="og:image:height" content="900">
+    <meta
+      property="og:image:alt"
+      content="A task in Zamu with a summary written by an agent, acceptance criteria and a definition of done."
+    >
+    <meta name="twitter:card" content="summary_large_image">
+  </Fragment>
   <Nav />
-  <main id="get" style="padding: 76px var(--pad) 0">
-    <h1 style="margin-bottom: 32px; font-family: var(--font-serif); font-size: var(--text-3xl)">
-      Project management for teams where AI coding agents work next to people.
-    </h1>
-    <Terminal title="Start a server in three commands" lines={quickStart} />
+  <main>
+    <Hero {release} />
+    <TaskShot />
+    <WhatYouGet />
+    <GetIt {release} />
   </main>
   <Footer />
 </Base>
