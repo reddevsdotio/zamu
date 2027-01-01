@@ -24,6 +24,7 @@ export * from './members';
 export * from './mentions';
 export * from './milestones';
 export * from './notifications';
+export * from './project-ranking';
 export * from './projects';
 export * from './pull-requests';
 export * from './relations';

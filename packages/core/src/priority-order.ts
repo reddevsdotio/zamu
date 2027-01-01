@@ -1,5 +1,7 @@
 // The order of tasks across projects (M12), as SQL. Home (home.ts) and the task list (tasks.ts) sort
-// with these keys, so the order is written down once. First to last:
+// with these keys, so the SQL is written down once. comparePriorityOrder in @zamu/contracts is the
+// same rule as a function, for the preview of the project ranking: change both, and
+// priority-order.test.ts compares them. First to last:
 // 1. Urgent tasks, then High tasks, from any project.
 // 2. Every other task by its project's level: High, Normal, Low.
 // 3. Inside a level by the task's priority: Medium, Low, none.

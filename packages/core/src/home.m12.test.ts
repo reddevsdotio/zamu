@@ -180,6 +180,24 @@ describe('projects with levels and positions', () => {
   });
 });
 
+describe('two High projects', () => {
+  it('follow their positions inside a task priority, and not before it', async () => {
+    const world = await createWorld(ctx.db);
+    // The second project is older and its task newer, so neither age can pass for the position.
+    const second = await newProject(world, 'high', 1);
+    const first = await newProject(world, 'high', 0);
+    const me = { assigneeId: world.member.id };
+    await newTask(world, first, 'first project, low', 'low', { ...me, updatedAt: daysAgo(0) });
+    await newTask(world, first, 'first project, medium', 'medium', { ...me, updatedAt: daysAgo(5) });
+    await newTask(world, second, 'second project, medium', 'medium', { ...me, updatedAt: daysAgo(1) });
+    expect(titles(await getHome(clocked, world.memberActor, { tab: 'mine' }), 'assigned')).toEqual([
+      'first project, medium',
+      'second project, medium',
+      'first project, low',
+    ]);
+  });
+});
+
 describe('every other group, before and after projects get a level', () => {
   const TABS = ['mine', 'everyone', 'agents'] as const satisfies readonly HomeTab[];
   let world: World;

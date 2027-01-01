@@ -1,7 +1,16 @@
 // The order of tasks across projects against Postgres: tasks of every priority in projects of every
 // level, with and without a position, compared with an order written by hand, and paged through with
-// a keyset comparison built from the same keys.
-import { type ProjectPriority, projectPriorityToValue } from '@zamu/contracts';
+// a keyset comparison built from the same keys. comparePriorityOrder of @zamu/contracts, the same rule
+// as a function, is compared with the SQL over the same rows, whole and pair by pair.
+import {
+  comparePriorityOrder,
+  type Priority,
+  type PriorityOrderRow,
+  type ProjectPriority,
+  priorityFromValue,
+  projectPriorityFromValue,
+  projectPriorityToValue,
+} from '@zamu/contracts';
 import { schema } from '@zamu/db';
 import { and, eq, or, type SQL, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -127,6 +136,42 @@ describe('priorityOrder', () => {
     }
     expect(pages.flat()).toEqual(EXPECTED);
     expect(pages).toHaveLength(6);
+  });
+
+  it('is the order of comparePriorityOrder, for every two tasks', async () => {
+    // tail by title, so it agrees with no other key, and the same last key for both sides.
+    const result = await ctx.db.execute<{
+      title: string;
+      task: number;
+      project: number;
+      position: number | null;
+      tail: number;
+    }>(sql`
+      select x.* from (
+        select t.title, t.priority as task, p.priority as project, p.priority_position as position,
+          (row_number() over (order by t.title))::integer as tail, t.id as task_id, p.id as project_id
+        from task t join project p on p.id = t.project_id
+        where p.workspace_id = ${world.workspaceId}::uuid) x
+      join task t on t.id = x.task_id join project p on p.id = x.project_id
+      order by ${sql.join(
+        KEYS.map((key) => sql`${key.column} ${sql.raw(key.dir)}`),
+        sql`, `,
+      )}, x.tail`);
+    const rows = result.rows.map((row) => ({
+      title: row.title,
+      priority: priorityFromValue(row.task) as Priority,
+      projectPriority: projectPriorityFromValue(row.project),
+      projectPosition: row.position,
+      tail: row.tail,
+    })) satisfies (PriorityOrderRow & { title: string })[];
+    expect(rows).toHaveLength(EXPECTED.length);
+    const byTitle = [...rows].sort((a, b) => a.title.localeCompare(b.title));
+    expect(byTitle.sort(comparePriorityOrder).map((row) => row.title)).toEqual(rows.map((row) => row.title));
+    for (const [i, a] of rows.entries()) {
+      for (const [j, b] of rows.entries()) {
+        expect(Math.sign(comparePriorityOrder(a, b)), `${a.title} and ${b.title}`).toBe(Math.sign(i - j));
+      }
+    }
   });
 
   it('names the Postgres type of each key', async () => {

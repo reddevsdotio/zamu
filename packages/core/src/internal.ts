@@ -11,6 +11,7 @@ import {
   splitTaskKey,
   type TaskKeyParts,
   TaskRefInput,
+  type TaskStatus,
   type UserRef,
 } from '@zamu/contracts';
 import { type DbOrTx, schema } from '@zamu/db';
@@ -47,6 +48,15 @@ export function toDate(value: Date | string): Date {
 
 export type ProjectRow = typeof schema.project.$inferSelect;
 export type TaskRow = typeof schema.task.$inferSelect;
+
+/**
+ * How many tasks of a group have one of these statuses, for a query grouped by project that left joins
+ * task. Hidden tasks count nowhere, nor (M7) do archived ones.
+ */
+export const openTaskCount = (...statuses: TaskStatus[]) =>
+  sql<number>`count(${schema.task.id}) filter (where ${inArray(schema.task.status, statuses)} and ${schema.task.hiddenAt} is null and ${schema.task.archivedAt} is null)`.mapWith(
+    Number,
+  );
 
 /** The project columns toProjectRef reads. */
 export type ProjectRefRow = Pick<ProjectRow, 'id' | 'key' | 'name' | 'priority'>;

@@ -91,6 +91,7 @@ import {
   UpdateWaveInput,
 } from './inputs';
 import { PROBLEM_STATUS, ProblemData } from './problem';
+import { ProjectRanking, SetProjectRankingInput } from './project-ranking';
 import { CreateTasksBatchInput, CreateTasksBatchResult } from './tasks-batch';
 import {
   GetTaskLifecycleInput,
@@ -234,6 +235,37 @@ export const contract = base.prefix(API_PREFIX).router({
       })
       .input(GetProjectInput)
       .output(Project),
+    getRanking: base
+      .route({
+        method: 'GET',
+        path: '/projects/ranking',
+        tags: ['projects'],
+        summary: 'Get the project ranking',
+        description:
+          'Every project the caller can read with its level (priority), its place inside the level ' +
+          '(priorityPosition, null while unranked) and its open task count. The most important project ' +
+          'comes first, and the unranked projects of a level come last, by name. canEdit says whether ' +
+          'the caller may send PUT /projects/ranking. preview holds up to 8 tasks per project from ' +
+          "the caller's Assigned group on Home. Sort them by the order across projects and then by " +
+          'tail, and the first 8 are the first 8 rows of that group.',
+      })
+      .output(ProjectRanking),
+    setRanking: base
+      .route({
+        method: 'PUT',
+        path: '/projects/ranking',
+        tags: ['projects'],
+        summary: 'Rank the projects',
+        description:
+          'high, normal and low each list the keys of the ranked projects of that level, in order. ' +
+          'All three are required and may be empty. Each listed project gets the level of its list and ' +
+          'its place in it, counted from 0. A project in no list keeps its level and becomes unranked. ' +
+          'A key that is named twice or that no project has fails with 400. Owners and admins only, ' +
+          'with a session or a write key that covers every project: everyone else gets 403, agents ' +
+          'included. A refused request saves nothing. Returns what GET /projects/ranking returns.',
+      })
+      .input(SetProjectRankingInput)
+      .output(ProjectRanking),
     create: base
       .route({
         method: 'POST',

@@ -40,6 +40,7 @@ import {
   listMilestones,
   updateMilestone,
 } from './milestones';
+import { getProjectRanking, setProjectRanking } from './project-ranking';
 import { createProject, deleteProject, listProjects, updateProject } from './projects';
 import {
   handleRepositoryEvent,
@@ -390,6 +391,15 @@ describe('workspace isolation', () => {
     await expectRefused(updateProject(ctx, acme.ownerActor, { project: 'GLX', name: 'Taken over' }));
     await expectRefused(deleteProject(ctx, acme.ownerActor, { project: 'GLX', confirmKey: 'GLX' }));
     await expectRefused(createTask(ctx, patA, { project: 'GLX', title: 'Into Globex' }));
+    // M12: the ranking holds Acme's PAY, moves only that one, and doesn't know GLX.
+    expect((await getProjectRanking(ctx, patA)).projects.map((p) => p.id)).toEqual([acmePay.id]);
+    const ranked = await setProjectRanking(ctx, acme.ownerActor, { high: ['PAY'], normal: [], low: [] });
+    expect(ranked.projects.map((p) => p.id)).toEqual([acmePay.id]);
+    expectNoLeak(ranked);
+    expectNoLeak(await getProjectRanking(ctx, patA));
+    await expectRefused(
+      setProjectRanking(ctx, acme.ownerActor, { high: ['PAY', 'GLX'], normal: [], low: [] }),
+    );
     await deleteProject(ctx, globex.ownerActor, { project: 'GLX', confirmKey: 'GLX' });
   });
 

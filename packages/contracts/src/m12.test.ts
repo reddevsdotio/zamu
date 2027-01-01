@@ -1,5 +1,6 @@
 // M12 contracts: the priority level of a project in the project shapes, the inputs and the CLI's
-// output, and what a client reads from a server that doesn't send it yet.
+// output, and what a client reads from a server that doesn't send it yet. The input of the project
+// ranking and its preview.
 import { describe, expect, it } from 'vitest';
 import { cliOutput } from './cli';
 import { Project, ProjectRef } from './entities';
@@ -11,6 +12,7 @@ import {
   projectPriorityFromValue,
   projectPriorityToValue,
 } from './primitives';
+import { comparePriorityOrder, rankingPreview, SetProjectRankingInput } from './project-ranking';
 import { projectFixture, projectId, repositorySettingsFixture } from './testing/fixtures';
 
 describe('project priority', () => {
@@ -61,5 +63,69 @@ describe('project priority', () => {
       cliOutput('projects.update', { ...data, repository: repositorySettingsFixture } as never).data
         .repository?.project.priority,
     ).toBe('normal');
+  });
+});
+
+describe('project ranking', () => {
+  it('takes three lists of keys in any case, and refuses a missing list, another one and a repeated key', () => {
+    expect(SetProjectRankingInput.parse({ high: ['pay'], normal: [], low: [' OPS '] })).toEqual({
+      high: ['PAY'],
+      normal: [],
+      low: ['OPS'],
+    });
+    expect(SetProjectRankingInput.safeParse({ high: ['PAY'], normal: [] }).success).toBe(false);
+    expect(SetProjectRankingInput.safeParse({ high: [], normal: [], low: [], none: [] }).success).toBe(false);
+    const twice = SetProjectRankingInput.safeParse({ high: ['PAY'], normal: ['OPS', 'pay'], low: [] });
+    expect(twice.error?.issues).toMatchObject([{ path: ['normal', 1], message: 'PAY is named twice' }]);
+  });
+
+  it('sorts the preview by the order across projects, then by tail, and keeps the first rows', () => {
+    const task = (projectKey: string, priority: 'none' | 'medium' | 'high', tail: number) => ({
+      key: `${projectKey}-${tail}`,
+      title: 'Ledger',
+      priority,
+      projectKey,
+      tail,
+    });
+    const tasks = [
+      task('PAY', 'medium', 1),
+      task('OPS', 'medium', 2),
+      task('GONE', 'high', 3),
+      task('OPS', 'none', 4),
+      task('WEB', 'high', 5),
+      task('WEB', 'medium', 6),
+    ];
+    const at = (
+      key: string,
+      priority: 'low' | 'normal' | 'high',
+      priorityPosition: number | null = null,
+    ) => ({
+      key,
+      priority,
+      priorityPosition,
+    });
+    const keys = (projects: ReturnType<typeof at>[], limit?: number) =>
+      rankingPreview(tasks, projects, limit).map((row) => row.key);
+    expect(keys([at('PAY', 'normal'), at('OPS', 'normal'), at('WEB', 'normal')])).toEqual([
+      'WEB-5',
+      'PAY-1',
+      'OPS-2',
+      'WEB-6',
+      'OPS-4',
+    ]);
+    expect(keys([at('PAY', 'normal'), at('OPS', 'normal', 0), at('WEB', 'high')], 4)).toEqual([
+      'WEB-5',
+      'WEB-6',
+      'OPS-2',
+      'PAY-1',
+    ]);
+    expect(tasks[0]?.key).toBe('PAY-1');
+  });
+
+  it('puts an unranked project after every position', () => {
+    const row = { priority: 'medium', projectPriority: 'normal', tail: 1 } as const;
+    const unranked = { ...row, projectPosition: null };
+    expect(comparePriorityOrder({ ...row, projectPosition: 99, tail: 2 }, unranked)).toBeLessThan(0);
+    expect(comparePriorityOrder(unranked, { ...unranked, tail: 2 })).toBeLessThan(0);
   });
 });

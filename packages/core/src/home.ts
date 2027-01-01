@@ -68,6 +68,7 @@ import {
   priorityFromValue,
   priorityToValue,
   projectPriorityFromValue,
+  type RankingPreviewTask,
   type RelatedTask,
   TASK_OWNED_FIELDS,
   type TaskListItem,
@@ -487,6 +488,10 @@ const PRIORITY_KEYS = sql.join(
   sql`, `,
 );
 
+/** The keys after those of priority-order.ts. They end with the id, so they make the order total. */
+const AFTER_PRIORITY = sql`case when c.g in (${G.assigned}, ${G.blocked}) then c.due_date end asc nulls last,
+  c.sort_at desc nulls last, c.updated_at desc, c.id desc`;
+
 /**
  * Order inside a group; "priority" is the order of priority-order.ts.
  *   review: newest move to In review first. reviewOlder: oldest first. waiting: newest first.
@@ -502,8 +507,7 @@ const GROUP_ORDER = sql`case when c.g = ${G.reviewOlder} then c.sort_at end asc 
     when c.g = ${G.checkAgain} then c.check_again_on end asc nulls last,
   case when c.g = ${G.drift} then array_position(${DRIFT_KIND_ARRAY}, c.drift) end asc nulls last,
   ${PRIORITY_KEYS},
-  case when c.g in (${G.assigned}, ${G.blocked}) then c.due_date end asc nulls last,
-  c.sort_at desc nulls last, c.updated_at desc, c.id desc`;
+  ${AFTER_PRIORITY}`;
 
 /**
  * Each group's uncapped total and its first HOME_GROUP_ITEM_LIMIT rows, in group order. The full
@@ -551,6 +555,42 @@ async function rankedRows(db: Db, params: Params, tab: HomeTab): Promise<Row[]> 
       order by r.g, r.rn`,
     'objects',
   );
+}
+
+/**
+ * M12: the first `perProject` tasks of each project in the caller's Assigned group, for the preview of
+ * the project ranking. The group and its order come from the query behind Home's Mine tab. `tail` is
+ * the rank by AFTER_PRIORITY over the whole group, so a client that sorts by the keys of
+ * priority-order.ts and then by tail gets Home's order, whatever levels and positions it tries.
+ */
+export async function assignedPreview(
+  ctx: HomeContext,
+  actor: Actor,
+  perProject: number,
+): Promise<RankingPreviewTask[]> {
+  const params = await paramsFor(ctx, actor, parseInput(GetHomeInput, {}));
+  const rows = await ctx.db.execute<Row>(
+    sql`
+      select p.key as "projectKey", t.number, t.key_suffix as "keySuffix", t.title, t.priority, r.tail
+      from (
+        select c.id, row_number() over (partition by c.project_id order by ${GROUP_ORDER}) as rn,
+          row_number() over (order by ${AFTER_PRIORITY}) as tail
+        from (${classified(params, 'mine', true)}) c
+        join project cp on cp.id = c.project_id
+        where c.g = ${G.assigned}) r
+      join task t on t.id = r.id
+      join project p on p.id = t.project_id
+      where r.rn <= ${perProject}
+      order by r.tail`,
+    'objects',
+  );
+  return rows.map((row) => ({
+    key: taskKeyOf(row),
+    title: String(row.title),
+    priority: priorityFromValue(Number(row.priority)),
+    projectKey: String(row.projectKey),
+    tail: Number(row.tail),
+  }));
 }
 
 /** Group totals of a tab by group key, without items. For the counts, so without drift. */
