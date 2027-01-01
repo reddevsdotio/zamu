@@ -68,8 +68,8 @@ member can't opt out alone. The operator has to inform members, and ask for cons
 
 ## What stays on your computer
 
-- **Browser.** A session cookie that keeps you signed in, and display choices such as sorting and collapsed
-  columns. Zamu sets no advertising or third-party tracking cookies.
+- **Browser.** A session cookie that keeps you signed in, and display choices such as sorting, collapsed
+  columns and whether task links open in the desktop app. Zamu sets no advertising or third-party tracking cookies.
 - **Zamu for desktop.** The names and addresses of your servers, the app's settings, and each server's
   cookies, storage and page cache. [Where data lives](desktop.md#where-data-lives) lists the folders.
 - **CLI.** Server addresses and API keys in `~/.config/zamu/config.json`, which only your user account can

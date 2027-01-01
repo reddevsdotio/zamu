@@ -3,7 +3,7 @@
 // the single-instance lock). A link to a saved server switches to it and opens the path; a link to a
 // server that isn't saved shows the app's link prompt (frames 087–088) before anything of it loads.
 
-import { DESKTOP_URL_SCHEME, webUrlFromDesktopLink } from '@zamu/contracts/desktop-links';
+import { DESKTOP_URL_SCHEME, stayInBrowser, webUrlFromDesktopLink } from '@zamu/contracts/desktop-links';
 import type { CheckServerResult, PendingLink } from '../shared/app-api';
 import { normaliseServerUrl, type SavedServer } from './servers';
 
@@ -113,7 +113,8 @@ export class LinkRouter {
     const pending = this.pending;
     if (!pending) return;
     this.pending = null;
-    this.deps.openExternal(pending.webUrl);
+    // Marked: the web app may be set to hand task addresses to this app, which would bring the prompt back.
+    this.deps.openExternal(stayInBrowser(pending.webUrl));
     this.deps.back();
   }
 

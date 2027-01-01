@@ -1,6 +1,8 @@
 // M9: zamu:// links for the desktop app. A link mirrors the web address of a page with the scheme
 // swapped: zamu://<host>[:port]/w/<slug>/p/<PROJECT>/<KEY>. The web app ("Open in desktop app"),
 // the CLI (zamu open) and the desktop app all convert with these two functions, so the three agree.
+// The web app can hand every task address it is opened at to the desktop app (Settings > You >
+// Notifications). stayInBrowser() marks an address whose person asked for the browser, so it stays there.
 // A local server (localhost, 127.0.0.1, [::1]) maps back to http, every other host to https.
 
 /** The URL scheme the desktop app registers. */
@@ -41,4 +43,27 @@ export function webUrlFromDesktopLink(link: string): string | null {
   const protocol = LOCAL_HOSTS.has(url.hostname.toLowerCase()) ? 'http' : 'https';
   const path = url.pathname === '' ? '/' : url.pathname;
   return `${protocol}://${url.host}${path}${url.search}${url.hash}`;
+}
+
+/** The query parameter, and its value, of a task address that was opened in the browser on purpose. */
+export const OPEN_PARAM = 'open';
+export const OPEN_IN_BROWSER = 'browser';
+
+const TASK_PATH = /^\/w\/[^/]+\/p\/[^/]+\/[^/]+-\d+(?:\.\d+)*\/?$/;
+
+/**
+ * A task's web address, marked so that the web app doesn't hand it to the desktop app. The page drops the
+ * mark once it has loaded. Any other address comes back as it is.
+ */
+export function stayInBrowser(webUrl: string): string {
+  let url: URL;
+  try {
+    url = new URL(webUrl);
+  } catch {
+    return webUrl;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return webUrl;
+  if (!TASK_PATH.test(url.pathname)) return webUrl;
+  url.searchParams.set(OPEN_PARAM, OPEN_IN_BROWSER);
+  return url.href;
 }

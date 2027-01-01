@@ -240,6 +240,8 @@ picked value. Opening the project Payments from the palette is `navigate.project
 | `backlog.mappings.tab`    | `status`, `priority`, `assignee`                                  | Which mapping was looked at.                                          |
 | `backlog.switch.open`     | none                                                              | The dialog that moves a mirrored project to Zamu opened.              |
 | `desktop.open`            | none                                                              | A task was handed to Zamu for desktop.                                |
+| `desktop.handover`        | `sent`, `nothing-opened`, `open`, `close-tab`                     | A task link from outside was handed over, and what followed.          |
+| `settings.task-links`     | `on`, `off`                                                       | Open task links in the desktop app was switched.                      |
 
 What to know when you read them:
 - What an API call or a page view already shows has no interface event: saving a form, confirming a dialog, "Mark
@@ -247,6 +249,8 @@ What to know when you read them:
 - A key that the focused control handles itself is no `shortcut` event: the keys inside a picker, a menu, a
   checklist or the palette's list.
 - `/` on a page without a search field and Shift+X on a task without open items do nothing, and still count.
+- Open and Open again after a handed-over link give two events, `desktop.handover` and `desktop.open`. On the
+  sign-in page nothing is recorded.
 - "Open in desktop app" in a task's menu gives two events, `task.menu` and `desktop.open`.
 
 ### How the web app sends them

@@ -429,7 +429,7 @@ export {
   TextField,
   type TextFieldProps,
 } from './TextField';
-export { Toast, type ToastProps } from './Toast';
+export { Toast, type ToastAction, type ToastProps } from './Toast';
 export { Tooltip, TooltipChip, type TooltipProps, TooltipTrigger } from './Tooltip';
 export { UIProvider } from './UIProvider';
 export { UpdateCard, type UpdateCardProps } from './UpdateCard';

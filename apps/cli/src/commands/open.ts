@@ -1,6 +1,7 @@
 // zamu open <TASK-KEY> (M9): opens a task's page in the desktop app when it is installed, else in the
 // browser. The desktop app writes a marker file on each launch; when it is there, zamu opens the
-// zamu:// link, which the app registered. --browser skips the app and --print only prints the address.
+// zamu:// link, which the app registered. --browser skips the app, and marks the address so that a web app
+// set to hand task links to the desktop app leaves it in the browser. --print only prints the address.
 // The Flatpak can't write the host's state folder, so its marker sits in its own folder under ~/.var/app.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -12,6 +13,7 @@ import {
   desktopLinkFromWebUrl,
   GetTaskInput,
   problem,
+  stayInBrowser,
   taskWebPath,
 } from '@zamu/contracts';
 import { type CommandContext, emit } from '../context';
@@ -74,7 +76,7 @@ export async function openTask(
   if (opened !== 'printed') {
     const open = context.io.openUrl;
     if (!open) throw openFailed(url, 'this zamu has no way to open addresses here');
-    await open(url).catch((error: unknown) => {
+    await open(options.browser ? stayInBrowser(webUrl) : url).catch((error: unknown) => {
       throw openFailed(url, error instanceof Error ? error.message : String(error));
     });
   }

@@ -26,7 +26,6 @@ import { useSignOut } from '~/lib/auth-client';
 import { useApi, useWorkspace, useWorkspaceId, useWorkspaceSlug } from '~/lib/workspace';
 import { asWorkspaceSlug, workspacePath } from '~/lib/workspace-paths';
 import { AppFrame, Sidebar, type SidebarProject, UpdateCard } from '~/ui';
-import { DesktopAppToast } from './desktop-app';
 import { homeCountLabel, useHomeCount, useRefreshCountsAfterEdits } from './home-count';
 import { useGoToHotkeys, useShellHotkeys } from './hotkeys';
 import { NewProjectMenu, PersonMenu, WorkspaceMenu } from './menus';
@@ -321,7 +320,6 @@ function ShellFrame({ user, userId, children }: AppShellProps & { userId: string
       <ThemeErrorToast error={theme.error} onDismiss={theme.dismissError} />
       <DeletedProjectToast />
       <WorkspaceNoticeToast />
-      <DesktopAppToast />
       {desktop ? <DesktopChrome /> : null}
     </AppFrame>
   );

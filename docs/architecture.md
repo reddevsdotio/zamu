@@ -614,6 +614,12 @@ converts both ways for the web app, the CLI and the desktop app. The app writes
 `~/.var/app/io.reddevs.Zamu/.local/state`), and `zamu open` opens the `zamu://` link when it finds that file
 in either place.
 
+With "Open task links in the desktop app" on (kept in the browser's localStorage), the web app hands over a task
+address that was opened from outside. `apps/web/src/features/shell/task-links.tsx` decides once per page load,
+from the navigation type, the referrer and the address, and runs in the root route so that `/signin?redirect=…`
+hands over too. `stayInBrowser()` in `desktop-links.ts` marks an address with `?open=browser` when the person
+asked for the browser. The CLI and the desktop app use it, and the page drops the mark.
+
 The Flatpak asks for no filesystem or D-Bus name grants beyond the tray's watcher. Open at login goes
 through the Background portal: `apps/desktop/src/main/dbus.ts` is a small session-bus client (Electron has
 none) and `background-portal.ts` sends `RequestBackground` and waits for the request's `Response` signal.

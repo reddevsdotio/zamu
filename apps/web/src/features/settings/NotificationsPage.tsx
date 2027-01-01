@@ -1,12 +1,14 @@
 // Settings › You › Notifications (M9, frames 031–034): five switches, one per kind, saved as they
-// change; the desktop app and where to get it; and a line on how agents read theirs. A switched-off
+// change; the desktop app, where to get it and whether task links open in it (per browser); and a line on how agents read theirs. A switched-off
 // kind writes nothing from then on, and switching it back brings nothing back.
 
 import { ORPCError } from '@orpc/client';
 import { useQuery } from '@tanstack/react-query';
 import { useDesktop } from '~/features/desktop';
 import { DESKTOP_DOWNLOAD_URL } from '~/features/shell/desktop-app';
+import { setTaskLinksInApp, useTaskLinksInApp } from '~/features/shell/task-links';
 import { describeError } from '~/features/tasks/errors';
+import { track } from '~/features/usage/track';
 import { useApi } from '~/lib/workspace';
 import {
   Banner,
@@ -41,6 +43,7 @@ export function NotificationsPage() {
   const members = useQuery(membersQuery(api)).data?.items;
   const save = useSaveNotificationSetting();
   const desktop = useDesktop();
+  const taskLinks = useTaskLinksInApp();
   const settings = notificationSettingsOf(me);
   const myAgent = members?.find(
     (member) => member.kind === 'agent' && member.responsible?.id === me?.user.id,
@@ -132,6 +135,21 @@ export function NotificationsPage() {
                     Desktop notifications have their own switch in the app's settings.
                   </span>
                 </div>
+                <SettingSwitchList aria-label="Task links">
+                  <SettingSwitchRow
+                    title="Open task links in the desktop app"
+                    description="A task link you open outside Zamu, such as in chat or email, goes to the app. This setting is for this browser only."
+                    isSelected={taskLinks}
+                    onChange={(on) => {
+                      track('settings.task-links', on ? 'on' : 'off');
+                      setTaskLinksInApp(on);
+                    }}
+                  />
+                </SettingSwitchList>
+                <p className="m-0 text-sm leading-normal text-fg-3">
+                  The browser asks the first time. Choose to always allow it. Chrome then opens one link at a
+                  time: click or press a key in Chrome before you open the next.
+                </p>
               </>
             )}
           </section>

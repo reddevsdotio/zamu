@@ -3,9 +3,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Me, NotificationSettings } from '@zamu/contracts';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installFakeDesktop, uninstallFakeDesktop } from '~/features/desktop/fake-bridge';
 import { renderInWorkspace, testWorkspace } from '~/lib/testing';
 import { DESKTOP_DOWNLOAD_URL } from '../shell/desktop-app';
+import { TASK_LINKS_KEY } from '../shell/task-links';
 import { NotificationsPage } from './NotificationsPage';
 
 // Settings › You › Notifications (frames 031–034) against a fake /me: each switch saves on change with
@@ -85,6 +87,11 @@ beforeEach(() => {
   refuse = false;
 });
 
+afterEach(() => {
+  uninstallFakeDesktop();
+  localStorage.clear();
+});
+
 describe('notification settings', () => {
   it('lists the five switches with their state and words', async () => {
     renderPage();
@@ -120,6 +127,27 @@ describe('notification settings', () => {
       'Only people signed in here can change them.',
     );
     expect(mentions).toBeChecked();
+  });
+
+  it('switches task links to the desktop app in this browser, off by default', async () => {
+    renderPage();
+    const row = screen.getByRole('switch', { name: 'Open task links in the desktop app' });
+    expect(row).not.toBeChecked();
+    const user = userEvent.setup();
+    await user.click(row);
+    expect(row).toBeChecked();
+    expect(localStorage.getItem(TASK_LINKS_KEY)).toBe('1');
+    await user.click(row);
+    expect(row).not.toBeChecked();
+    expect(localStorage.getItem(TASK_LINKS_KEY)).toBeNull();
+    expect(updates).toEqual([]);
+  });
+
+  it('leaves the task links switch out inside the desktop app', async () => {
+    installFakeDesktop();
+    renderPage();
+    expect(await screen.findByText(/You're in Zamu for desktop\./)).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Open task links in the desktop app' })).toBeNull();
   });
 
   it('links the desktop downloads and names the viewer’s agent', async () => {

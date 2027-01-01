@@ -4,6 +4,10 @@
 
 ### Added
 
+- Open task links in the desktop app, a switch in Settings > You > Notifications, off by default and kept per
+  browser. With it on, a task address you click in chat, on a git host or in email opens in Zamu for desktop.
+  Chrome opens one such link and then waits for a click in the browser.
+  [docs/desktop.md](docs/desktop.md#open-web-links-in-the-app) has the details.
 - Zamu for desktop on winget: `winget install Reddevs.Zamu` installs the Windows app, and each release opens
   the winget pull request for its version.
 - Every project has a priority: High, Normal or Low. New and existing projects are Normal. Owners and admins set
@@ -19,6 +23,8 @@
 
 ### Changed
 
+- `zamu open --browser`, and Open in browser instead and Open link in browser in the desktop app, add
+  `?open=browser` to a task's address, so it stays in the browser with that switch on.
 - Home sorts tasks by project and task priority: Urgent and High tasks of any project first, then the other tasks
   by their project's priority. Overdue, Due this week, Check again and Status out of date keep their own order
   first.

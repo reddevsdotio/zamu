@@ -318,6 +318,13 @@ export const USAGE_UI_EVENTS = {
   'backlog.switch.open': [],
   /** A task was handed to Zamu for desktop. */
   'desktop.open': [],
+  /**
+   * A task address opened from outside was handed to Zamu for desktop: handed over, nothing opened, and the
+   * buttons that follow.
+   */
+  'desktop.handover': ['sent', 'nothing-opened', 'open', 'close-tab'],
+  /** "Open task links in the desktop app" was switched in the settings. */
+  'settings.task-links': ['on', 'off'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type UsageUiEventName = keyof typeof USAGE_UI_EVENTS;

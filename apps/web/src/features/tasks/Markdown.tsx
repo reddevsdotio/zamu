@@ -54,7 +54,10 @@ export function Markdown({
         <a
           {...props}
           target="_blank"
-          rel="noopener noreferrer"
+          // The referrer stays within this server: it tells a task link opened from here from one opened in
+          // chat, which the desktop app may take (features/shell/task-links.tsx). Other sites get none.
+          rel="noopener"
+          referrerPolicy="same-origin"
           className="text-accent-text underline decoration-accent-soft underline-offset-2 hover:decoration-current"
         />
       ),
