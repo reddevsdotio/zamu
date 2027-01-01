@@ -20,8 +20,8 @@ import { type GeneralProject, generalFailure, keyLockReason, projectChanges } fr
 import { webhookSteps } from './WebhookDialog';
 
 // These screens are rendered from props; the stub keeps the API and server modules out. Only
-// client.projects.delete answers, through `api.deleteProject`.
-const api = vi.hoisted(() => ({ deleteProject: vi.fn(), navigate: vi.fn() }));
+// client.projects.delete and .update answer, through `api.deleteProject` and `api.updateProject`.
+const api = vi.hoisted(() => ({ deleteProject: vi.fn(), updateProject: vi.fn(), navigate: vi.fn() }));
 /** The test workspace (/w/acme) around the fake client. */
 const workspace = (() => {
   const fail = (path: string[] = []): unknown =>
@@ -30,7 +30,9 @@ const workspace = (() => {
       apply: (_target, _this, args) =>
         path.join('.') === 'projects.delete'
           ? api.deleteProject(...args)
-          : Promise.reject(new Error('no API in these tests')),
+          : path.join('.') === 'projects.update'
+            ? api.updateProject(...args)
+            : Promise.reject(new Error('no API in these tests')),
     });
   const client = fail();
   return testWorkspace(client);
@@ -55,6 +57,7 @@ const PROJECT: GeneralProject = {
   usesMilestones: true,
   usesCycles: true,
   repository: 'https://gitlab.com/reddevs/ops-runbooks.git',
+  priority: 'normal',
   locked: [],
 };
 
@@ -65,11 +68,35 @@ const MIRRORED: GeneralProject = {
   locked: ['key', 'repository', 'usesMilestones'],
 };
 
+/** A cache with the projects OPS and WEB, and the caller in `role`. */
+function queryClientWith(role: 'owner' | 'admin' | 'member') {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const project = (key: string, name: string) => ({
+    ...PROJECT,
+    id: crypto.randomUUID(),
+    key,
+    name,
+    currentCycle: null,
+    backlog: null,
+    openCount: 0,
+    openCounts: { backlog: 0, todo: 0, in_progress: 0, in_review: 0 },
+    openAssignees: [],
+    lastActivityAt: null,
+    createdAt: '2026-10-01T10:00:00.000Z',
+    updatedAt: '2026-10-01T10:00:00.000Z',
+  });
+  queryClient.setQueryData(projectsQuery(workspace.api).queryKey, {
+    items: [project('OPS', 'Operations'), project('WEB', 'Website')],
+  } as never);
+  queryClient.setQueryData(meQuery(workspace.api).queryKey, { role } as never);
+  return queryClient;
+}
+
 describe('General settings', () => {
   it('sends only what changed, the key included while the project has no tasks', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn().mockResolvedValue(null);
-    render(<GeneralForm project={PROJECT} hasTasks={false} onSubmit={onSubmit} />);
+    render(<GeneralForm canPrioritize project={PROJECT} hasTasks={false} onSubmit={onSubmit} />);
     const key = screen.getByLabelText('Key');
     expect(key).not.toHaveAttribute('readonly');
     await user.clear(key);
@@ -82,7 +109,7 @@ describe('General settings', () => {
 
   it('Discard puts the saved values back', async () => {
     const user = userEvent.setup();
-    render(<GeneralForm project={PROJECT} hasTasks onSubmit={vi.fn()} />);
+    render(<GeneralForm canPrioritize project={PROJECT} hasTasks onSubmit={vi.fn()} />);
     const discard = screen.getByRole('button', { name: 'Discard' });
     expect(discard).toBeDisabled();
     await user.clear(screen.getByLabelText('Name'));
@@ -94,7 +121,7 @@ describe('General settings', () => {
   });
 
   it('locks the key and the milestones switch of a mirrored project, saying why', () => {
-    render(<GeneralForm project={MIRRORED} hasTasks onSubmit={vi.fn()} />);
+    render(<GeneralForm canPrioritize project={MIRRORED} hasTasks onSubmit={vi.fn()} />);
     expect(screen.getByLabelText('Key')).toHaveAttribute('readonly');
     expect(
       screen.getByText("Task keys embed it, and this project has tasks, so it can't change."),
@@ -113,7 +140,7 @@ describe('General settings', () => {
     const onSubmit = vi
       .fn()
       .mockResolvedValue({ field: 'repository', message: 'PAY reads Backlog.md from …' });
-    render(<GeneralForm project={MIRRORED} hasTasks onSubmit={onSubmit} />);
+    render(<GeneralForm canPrioritize project={MIRRORED} hasTasks onSubmit={onSubmit} />);
     await user.clear(screen.getByLabelText('Name'));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(screen.getByText('Enter a project name.')).toBeVisible();
@@ -143,6 +170,88 @@ describe('General settings', () => {
     expect(keyLockReason(PROJECT, false)).toBeNull();
     expect(keyLockReason(PROJECT, undefined)).not.toBeNull();
     expect(keyLockReason({ ...PROJECT, locked: ['key'] }, false)).toMatch(/Backlog\.md files/);
+  });
+});
+
+describe('Priority in General settings', () => {
+  afterEach(() => {
+    api.updateProject.mockReset();
+  });
+
+  function general(role: 'owner' | 'admin' | 'member') {
+    const queryClient = queryClientWith(role);
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    render(
+      <QueryClientProvider client={queryClient}>
+        <WorkspaceProvider workspace={workspace}>
+          <GeneralSettings projectKey="OPS" />
+        </WorkspaceProvider>
+      </QueryClientProvider>,
+    );
+    return { queryClient, invalidate };
+  }
+  const HINT =
+    'Home and the task list show tasks of higher projects first. High and Urgent tasks rise in any project.';
+
+  it.each(['owner', 'admin'] as const)(
+    'an %s changes it, and Home and the lists load again',
+    async (role) => {
+      const user = userEvent.setup();
+      api.updateProject.mockResolvedValue({});
+      const { invalidate } = general(role);
+      const field = screen.getByRole('button', { name: /Priority/ });
+      expect(field).toHaveTextContent('Normal');
+      expect(screen.getByText(HINT)).toBeVisible();
+      await user.click(field);
+      await user.click(screen.getByRole('option', { name: 'High' }));
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+      await waitFor(() => expect(api.updateProject).toHaveBeenCalledTimes(1));
+      expect(api.updateProject.mock.calls[0]?.[0]).toEqual({ project: 'OPS', priority: 'high' });
+      await waitFor(() => {
+        const keys = invalidate.mock.calls.map(([filters]) => JSON.stringify(filters?.queryKey));
+        for (const procedure of ['projects', 'tasks', 'home']) {
+          expect(
+            keys.some((key) => key.includes(`"${procedure}"`)),
+            procedure,
+          ).toBe(true);
+        }
+      });
+    },
+  );
+
+  it('a member reads it as text, and saving another field sends no priority', async () => {
+    const user = userEvent.setup();
+    api.updateProject.mockResolvedValue({});
+    const { queryClient } = general('member');
+    expect(screen.getByRole('term')).toHaveTextContent('Priority');
+    expect(screen.getAllByRole('definition').map((item) => item.textContent)).toEqual([
+      'Normal',
+      `Owners and admins set the priority. ${HINT}`,
+    ]);
+    expect(screen.queryByRole('button', { name: /Priority/ })).toBeNull();
+
+    // An admin changes the level while the member's form is open.
+    act(() => {
+      queryClient.setQueryData(projectsQuery(workspace.api).queryKey, (data) =>
+        data ? { ...data, items: data.items.map((item) => ({ ...item, priority: 'high' as const })) } : data,
+      );
+    });
+    expect(await screen.findByText('High')).toBeVisible();
+    await user.type(screen.getByLabelText('Name'), ' team');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(api.updateProject).toHaveBeenCalledTimes(1));
+    expect(api.updateProject.mock.calls[0]?.[0]).toEqual({ project: 'OPS', name: 'Operations team' });
+  });
+
+  it('Discard puts the saved level back', async () => {
+    const user = userEvent.setup();
+    general('owner');
+    const field = screen.getByRole('button', { name: /Priority/ });
+    await user.click(field);
+    await user.click(screen.getByRole('option', { name: 'Low' }));
+    expect(field).toHaveTextContent('Low');
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(field).toHaveTextContent('Normal');
   });
 });
 
@@ -380,29 +489,6 @@ describe('Delete project', () => {
     expect(await within(dialog).findByText('Only owners and admins can delete a project.')).toBeVisible();
     expect(within(dialog).getByRole('button', { name: 'Delete project' })).toBeEnabled();
   });
-
-  function queryClientWith(role: 'owner' | 'admin' | 'member') {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const project = (key: string, name: string) => ({
-      ...PROJECT,
-      id: crypto.randomUUID(),
-      key,
-      name,
-      currentCycle: null,
-      backlog: null,
-      openCount: 0,
-      openCounts: { backlog: 0, todo: 0, in_progress: 0, in_review: 0 },
-      openAssignees: [],
-      lastActivityAt: null,
-      createdAt: '2026-10-01T10:00:00.000Z',
-      updatedAt: '2026-10-01T10:00:00.000Z',
-    });
-    queryClient.setQueryData(projectsQuery(workspace.api).queryKey, {
-      items: [project('OPS', 'Operations'), project('WEB', 'Website')],
-    } as never);
-    queryClient.setQueryData(meQuery(workspace.api).queryKey, { role } as never);
-    return queryClient;
-  }
 
   it('is offered to owners and admins only', () => {
     const member = render(

@@ -637,6 +637,7 @@ describe('zamu projects show', () => {
     expect(text).toBe(
       [
         'PAY  Payments',
+        'Priority        Normal',
         'Open tasks      12 · Backlog 3 · Todo 4 · In progress 3 · In review 2',
         `Repository      ${REPOSITORY} (GitHub)`,
         'Reads with      Northwind GitHub (Working)',

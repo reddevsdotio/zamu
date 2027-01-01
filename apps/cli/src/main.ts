@@ -17,7 +17,7 @@ import { createMilestone, listMilestones, showMilestone, updateMilestone } from 
 import { addNote } from './commands/notes';
 import { openTask } from './commands/open';
 import { linkPullRequest, unlinkPullRequest } from './commands/pr';
-import { createProject, deleteProject, listProjects, showProject } from './commands/projects';
+import { createProject, deleteProject, listProjects, showProject, updateProject } from './commands/projects';
 import { dropQueueEntry, showQueue } from './commands/queue';
 import { collectKeys, collectList, collectOptionalList } from './commands/shared';
 import {
@@ -49,7 +49,9 @@ const STATUS_HELP = 'backlog, todo, in_progress, in_review, done, canceled';
 const PRIORITY_HELP = 'none, low, medium, high, urgent';
 const MILESTONE_STATUS_HELP = 'planned, active, completed';
 const DUE_FILTER_HELP = 'overdue, soon (open, due today to 2 days out), none, set';
-const SORT_HELP = 'priority, due (soonest first), updated, created (newest first) or manual (board order)';
+const SORT_HELP =
+  "priority (follows the project's priority across projects), due (soonest first), updated, created " +
+  '(newest first) or manual (board order)';
 const LABEL_HELP = 'label name; repeatable or comma-separated, missing labels are created';
 const BLOCKER_HELP = 'task key of the same project it waits on; repeatable or comma-separated';
 const COLOR_HELP = 'palette colour, 1 to 9';
@@ -264,18 +266,22 @@ the write waits in the offline queue), 8 the Backlog.md copy is behind (only zam
     openTask(context, key, options),
   );
 
-  const projects = program.command('projects').description('list, show, create and delete projects');
-  leaf(projects.command('list').description('list projects with open task counts')).action(() =>
-    listProjects(context),
-  );
+  const projects = program
+    .command('projects')
+    .description('list, show, create and delete projects, and set their priority');
+  leaf(
+    projects
+      .command('list')
+      .description('list projects with their priority and open task counts, high priority first'),
+  ).action(() => listProjects(context));
 
   leaf(
     projects
       .command('show')
       .aliases(['view', 'get'])
       .description(
-        'show a project: open tasks, the repository (how Zamu reads its requests, close on merge, the ' +
-          'webhook and the hourly check) and the archive setting',
+        'show a project: its priority, open tasks, the repository (how Zamu reads its requests, close on ' +
+          'merge, the webhook and the hourly check) and the archive setting',
       )
       .argument(
         '[KEY]',
@@ -297,6 +303,20 @@ the write waits in the offline queue), 8 the Backlog.md copy is behind (only zam
       .option('--link', "link this clone's git remote instead, as zamu link does")
       .option('--agents', 'write the zamu block into AGENTS.md (or CLAUDE.md), as zamu agents does'),
   ).action((key: string, name: string[], options) => createProject(context, key, name, options));
+
+  leaf(
+    projects
+      .command('update')
+      .description(
+        "set a project's priority, and print what zamu projects show prints; only for the key of an owner " +
+          'or admin (the server refuses agents and members), and never waits in the offline queue',
+      )
+      .argument('<KEY>', 'project key, e.g. PAY')
+      .requiredOption(
+        '--priority <level>',
+        'high, normal or low: tasks of higher projects come first on Home and in lists of several projects',
+      ),
+  ).action((key: string, options: { priority: string }) => updateProject(context, key, options));
 
   leaf(
     projects
