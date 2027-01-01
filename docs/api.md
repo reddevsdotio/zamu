@@ -653,13 +653,15 @@ never refused, and neither is a move by a pull request or a Backlog.md refresh.
 | `GET /projects/{project}`   | One project by its key, without the open task counts (0.18.0).                            |
 | `POST /projects`            | Create one: `{ name, key, description?, repository?, priority? }`.                        |
 | `PATCH /projects/{project}` | Change a project. Send only the fields to change. Answers with the project.               |
+| `GET /projects/ranking`     | The projects in the order of the ranking, with a preview of the caller's Home (0.19.0).   |
+| `PUT /projects/ranking`     | Rank the projects: `{ high, normal, low }`, three lists of keys. Owners and admins.       |
 
 ### Project priority
 
 Projects return two fields for it (0.18.0):
 - `priority` is `high`, `normal` or `low`. A new project is `normal`.
-- `priorityPosition` is the project's place among those of the same priority, 0 first, or null without one.
-  It is read-only, and null on every project for now.
+- `priorityPosition` is the project's position among those of the same priority, 0 first, or null while the
+  project is unranked. Only `PUT /projects/ranking` sets it (see [Project ranking](#project-ranking-0190)).
 
 The `project` object on tasks, milestones and cycles carries `priority` too. [Project
 priority](guide.md#project-priority) says how it sorts tasks.
@@ -677,6 +679,71 @@ curl -X PATCH -H "Authorization: Bearer $ZAMU_KEY" -H "Content-Type: application
   any request that has the field, even with the value the project already has.
 - Creating a project with a `priority` needs a key that can write to the whole workspace.
 - A new `priority` sets `priorityPosition` to null. A mirrored project can have a priority too.
+
+### Project ranking (0.19.0)
+
+The ranking is the order of a workspace's projects: by level (`priority`), then by position
+(`priorityPosition`), then the unranked projects of the level by name. [Rank the
+projects](guide.md#rank-the-projects) describes the page in the web app that reads and writes it.
+
+`GET /projects/ranking` answers anyone who can read projects:
+
+```json
+{
+  "projects": [
+    {
+      "id": "0197a3f2-1d40-7a63-8e21-5c7b9d0e1f22",
+      "key": "PAY",
+      "name": "Payments",
+      "priority": "high",
+      "priorityPosition": 0,
+      "openCount": 12
+    },
+    {
+      "id": "0197a3f2-2e51-7b74-9f32-6d8c0e1f2a33",
+      "key": "WEB",
+      "name": "Web app",
+      "priority": "normal",
+      "priorityPosition": null,
+      "openCount": 4
+    }
+  ],
+  "canEdit": true,
+  "preview": [
+    {
+      "key": "PAY-142",
+      "title": "Retry failed payouts",
+      "priority": "medium",
+      "projectKey": "PAY",
+      "tail": 1
+    }
+  ]
+}
+```
+
+- `projects` holds the projects the caller can read, the most important first.
+- `canEdit` says whether `PUT /projects/ranking` would be allowed for this caller.
+- `preview` holds up to 8 tasks per project from the caller's own Assigned to you group on Home. Sort them by the
+  [order by project priority](guide.md#project-priority) and then by `tail`, smallest first. The first 8 are then
+  the first 8 rows of that group. Change the levels and positions you sort by to see what a ranking would do.
+
+`PUT /projects/ranking` writes the whole ranking in one call and answers with what `GET` returns:
+
+```sh
+curl -X PUT -H "Authorization: Bearer $ZAMU_KEY" -H "Content-Type: application/json" \
+  -d '{ "high": ["PAY", "MOB"], "normal": [], "low": ["WEB"] }' \
+  https://projects.example.com/api/v1/projects/ranking
+```
+
+- Each list holds the keys of the ranked projects of its level, in order. The first gets position 0. A project gets
+  the level of the list it is in.
+- All three lists are required. Send an empty list for a level without ranked projects.
+- A project in no list keeps its level and becomes unranked.
+- A key named twice, in one list or in two, gets `400 BAD_REQUEST`. So does a key no project of the workspace has,
+  and a missing list. `issues` names the place, such as `low.0`.
+- The caller must be an owner or admin. An API key needs write access to every project of the workspace. Members,
+  every agent's key and an owner's key for some of the projects get `403 FORBIDDEN`.
+- A refused request saves nothing.
 
 ## Repositories
 

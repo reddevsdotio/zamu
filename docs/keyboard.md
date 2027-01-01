@@ -197,6 +197,18 @@ Alt+↑ and Alt+↓ also move a line inside the criteria list; the two lists are
 The locked-wave warning opens when you move a task of a locked wave to In progress or In review, whichever
 way you do it: the status picker (S), the board, the palette or the task view.
 
+## Projects page
+
+These keys work in the list of Settings > Projects in the workspace settings, for owners and admins (see
+[guide.md](guide.md#rank-the-projects)). The list is one Tab stop, and each project and each line has a handle.
+
+| Key   | Action                                                                                |
+| ----- | ------------------------------------------------------------------------------------- |
+| Tab   | Reach the list                                                                        |
+| ↑ / ↓ | Previous or next handle. After Enter: choose the place for the lifted project or line |
+| Enter | Lift the project or the line. Press it again to drop it, which saves the order        |
+| Esc   | Cancel the move. The project or the line stays where it was                           |
+
 ## Pickers and menus
 
 | Key                             | Action                                                            |
@@ -224,6 +236,11 @@ way you do it: the status picker (S), the board, the palette or the task view.
 In quick create (C), I assigns the task to you, Shift+M opens the milestone and Shift+C the cycle.
 
 ## Changes by release
+
+### 0.19.0
+
+- On the Projects page of the workspace settings, Enter lifts a project or a line, ↑ and ↓ choose its place, Enter
+  drops it and Esc cancels.
 
 ### 0.13.0
 

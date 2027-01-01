@@ -130,11 +130,14 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   both, `drift.test.ts` compares them. `POST /tasks/batch` is `createTasks` in `tasks.ts`: one transaction
   that shares the steps of `createTask` and locks the project `for no key update`, so it can't deadlock with
   wave writes.
-- The order of tasks across projects lives once, as SQL, in `packages/core/src/priority-order.ts`: Urgent and High
-  tasks of any project, then the project's level, the task's priority and the project's position. Home
-  (`GROUP_ORDER` in `home.ts`) and the task list (`tasks.ts`) both sort with `priorityOrder()`, so never write its
-  keys a second time. Only owners and admins set a project's level, through the action `project.prioritize` in
-  `authz.ts`. It refuses every agent key, whoever the agent acts for.
+- The order of tasks across projects is there twice: as SQL in `packages/core/src/priority-order.ts` and as
+  `comparePriorityOrder` in `packages/contracts/src/project-ranking.ts`, for the ranking preview. Change both,
+  `priority-order.test.ts` compares them. The order is Urgent and High tasks of any project, then the project's
+  level, the task's priority and the project's position. Home (`GROUP_ORDER` in `home.ts`) and the task list
+  (`tasks.ts`) both sort with `priorityOrder()`, so never write its keys a third time. Only owners and admins set a
+  project's level or position, through the action `project.prioritize` in `authz.ts`. It refuses every agent key,
+  whoever the agent acts for. `setProjectRanking` in `packages/core/src/project-ranking.ts` writes the ranking, in
+  one transaction that locks the project rows in id order.
 - Notifications are written only through `packages/core/src/notifications.ts`, inside the transaction of
   the change that causes them: `notifyMentions` from `comments.ts`, `notifyTaskChange` and
   `notifyTaskChanges` from `createTask`, `createTasks`, `applyTaskPatch` and `setStatusFromSource` in
