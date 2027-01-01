@@ -17,7 +17,8 @@
 // page under /w/<slug>/. The M7 migration leaves archiving off on every existing project (a new one archives
 // after 14 days) and fills in when each finished task was finished, and the Repository page of a project that
 // already had a repository works. The M8 migration adds the plan link, waves and gate results with no
-// backfill: every milestone keeps its tasks and has no waves, and waves can be added to it afterwards.
+// backfill: every milestone keeps its tasks and has no waves, and waves can be added to it afterwards. The M12
+// migration makes every existing project Normal, with no position.
 //
 // Older images, each used when it is already local:
 //   M1    E2E_M1_IMAGE (pulled if it is not local, for example from a private registry after
@@ -961,6 +962,21 @@ test('this build: archiving is off on existing projects, finished tasks have clo
   await page.goto(w('/p/OPS/settings/archive', slug));
   await settle(page);
   await expect(page.getByRole('switch', { name: 'Archive finished tasks' })).not.toBeChecked();
+});
+
+test('this build: every project from before the upgrade is Normal, with no position', async () => {
+  const keys = ['OPS', 'INF', ...(addedOn0_11 ? [launch.key] : [])];
+  for (const key of keys) {
+    const upgraded = await api<{ priority: string; priorityPosition: number | null }>(
+      page.request,
+      'GET',
+      `/projects/${key}`,
+    );
+    expect(upgraded, key).toMatchObject({ priority: 'normal', priorityPosition: null });
+  }
+  // The defaults above also cover a server without the columns, so read them too.
+  expect(sql('select distinct priority from project')).toEqual(['1']);
+  expect(sql('select count(*) from project where priority_position is not null')).toEqual(['0']);
 });
 
 test('this build: milestones keep their tasks and have no waves; waves can be added', async () => {

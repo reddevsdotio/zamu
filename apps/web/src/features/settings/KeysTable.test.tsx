@@ -33,8 +33,18 @@ describe('KeysTable', () => {
       revoked: true,
       scope: {
         projects: [
-          { id: '20000000-0000-4000-8000-000000000001', key: 'PAY', name: 'Payments' },
-          { id: '20000000-0000-4000-8000-000000000002', key: 'CLI', name: 'pm CLI' },
+          {
+            id: '20000000-0000-4000-8000-000000000001',
+            key: 'PAY',
+            name: 'Payments',
+            priority: 'normal' as const,
+          },
+          {
+            id: '20000000-0000-4000-8000-000000000002',
+            key: 'CLI',
+            name: 'pm CLI',
+            priority: 'normal' as const,
+          },
         ],
         access: 'read',
       },

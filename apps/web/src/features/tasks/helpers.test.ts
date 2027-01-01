@@ -205,7 +205,12 @@ const item = (
   id: `00000000-0000-4000-8000-${key.replace(/\D/g, '').padStart(12, '0')}`,
   key,
   number: Number(key.split('-')[1]),
-  project: { id: '00000000-0000-4000-8000-0000000000aa', key: 'PAY', name: 'Payments' },
+  project: {
+    id: '00000000-0000-4000-8000-0000000000aa',
+    key: 'PAY',
+    name: 'Payments',
+    priority: 'normal' as const,
+  },
   title: key,
   status,
   priority,

@@ -32,7 +32,12 @@ const workspace = (() => {
 
 // The Margin rows of the milestone and cycle pages: groups, keys, peek and opening the task view.
 
-const PROJECT = { id: '00000000-0000-7000-8000-000000000001', key: 'PAY', name: 'Payments' };
+const PROJECT = {
+  id: '00000000-0000-7000-8000-000000000001',
+  key: 'PAY',
+  name: 'Payments',
+  priority: 'normal' as const,
+};
 
 function task(number: number, partial: Partial<TaskListItem> = {}): TaskListItem {
   return {

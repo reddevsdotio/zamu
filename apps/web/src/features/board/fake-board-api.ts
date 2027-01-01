@@ -69,7 +69,12 @@ export function createFakeBoardApi({
   pullRequests = {},
   archived = [],
 }: FakeBoardOptions = {}) {
-  const project = { id: '10000000-0000-4000-8000-000000000001', key: 'PAY', name: 'Payments' };
+  const project = {
+    id: '10000000-0000-4000-8000-000000000001',
+    key: 'PAY',
+    name: 'Payments',
+    priority: 'normal' as const,
+  };
   const base = Date.parse('2026-10-20T10:00:00.000Z');
   const tasks: Task[] = [];
   let number = 0;
@@ -242,6 +247,7 @@ export function createFakeBoardApi({
               usesMilestones,
               usesCycles,
               currentCycle: null,
+              priorityPosition: null,
               repository: mirrored ? 'https://gitlab.com/reddevs/payments.git' : null,
               backlog: mirrored
                 ? {

@@ -42,6 +42,7 @@ describe('CLI output', () => {
       'projects.delete',
       'projects.show',
       'projects.create',
+      'projects.update',
       'tasks.list',
       'tasks.show',
       'tasks.create',

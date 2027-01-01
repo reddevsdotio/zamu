@@ -14,7 +14,12 @@ import { parsePlanningSearch } from './search';
 import { planningFilterFields, planningListInput, withoutClosed } from './usePlanningTasks';
 
 const TODAY = '2026-10-23';
-const PROJECT = { id: '00000000-0000-7000-8000-000000000001', key: 'PAY', name: 'Payments' };
+const PROJECT = {
+  id: '00000000-0000-7000-8000-000000000001',
+  key: 'PAY',
+  name: 'Payments',
+  priority: 'normal' as const,
+};
 const ANA = { id: '00000000-0000-7000-8000-0000000000a1', name: 'Ana Ruiz', kind: 'person' as const };
 
 function counts(partial: Partial<Cycle['counts']> = {}): Cycle['counts'] {

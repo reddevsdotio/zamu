@@ -63,6 +63,10 @@ Set the project name, the ports and the image tag when another checkout runs the
 - `bulk.spec.ts`: selecting tasks with X, Shift+↓ and ⌘A, and changing them from the action bar and the keys.
 - `project-delete.spec.ts`: deleting a project from its settings and with `zamu projects delete`, including the
   refused cases and the keys that covered it.
+- `project-priority.spec.ts`: the owner sets one project High and one Low in General settings, and Assigned to you
+  on Home goes from task priority to the order by project priority, with a dated task of the Low project last;
+  the mark on Urgent and High rows; a member reads the level as text, and their key gets 403 (exit code 4 in
+  `zamu`) and saves nothing; `zamu tasks list` and `zamu projects list` in the new order.
 - `archive.spec.ts`: Settings > Archive with its preview, the nightly `tasks.archive-due` job run right away
   with the clock it is given (`jobs.ts`), archiving three tasks from the action bar and Undo, the Archived
   filter, archived results last in the palette, a read-only archived task and Restore.
@@ -227,6 +231,7 @@ On the new image it checks these:
 - Archiving is off on every existing project (a new one gets 14 days), each finished task has the time it was
   finished, and the Repository page opens for a project that had a repository.
 - Every milestone keeps its tasks and progress, with no waves, no plan link and no new history lines.
+- Every project from before the upgrade is Normal, with no position.
 
 The older images come from `E2E_M1_IMAGE`, `E2E_M2_1_IMAGE`, `E2E_0_6_IMAGE`, `E2E_0_8_IMAGE`,
 `E2E_0_9_IMAGE`, `E2E_0_10_IMAGE` and `E2E_0_11_IMAGE`, pulled when missing. Without them the spec builds each image once from

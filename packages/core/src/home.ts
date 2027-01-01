@@ -23,6 +23,9 @@
 // "Unanswered" means no later comment or activity row by the mentioned person (the dashboard rule).
 // "Today" is the calendar day of the injected clock in APP_TIME_ZONE (cycles.ts todayIn).
 //
+// Order (M12). Inside a group, tasks sort by the order of priority-order.ts (task and project
+// priority) wherever priority counts. GROUP_ORDER says which keys each group puts before and after it.
+//
 // Query budget per getHome: readableProjects (plus one label lookup with the label filter), one
 // ranked query for the tab's groups (each group's uncapped total and first HOME_GROUP_ITEM_LIMIT
 // items), a fixed set of batch lookups for the rows (users, milestones, cycles, labels, blockers,
@@ -33,9 +36,9 @@
 // no count includes it, so the count queries leave the branch out.
 //
 // Plans: candidates come from index-backed branches (task assignee, project and status, project
-// and due date, comment_mention user, task_dependency), stay narrow while they are ranked, and the
-// full rows are read for the returned items only. Measured with scripts/dashboard-stress.ts
-// --suite home.
+// and due date, comment_mention user, task_dependency), stay narrow while they are ranked (the ranking
+// joins the small project table for the level and the position), and the full rows are read for the
+// returned items only. Measured with scripts/dashboard-stress.ts --suite home.
 import {
   type CycleState,
   DRIFT_KINDS,
@@ -64,6 +67,7 @@ import {
   type PullRequestRef,
   priorityFromValue,
   priorityToValue,
+  projectPriorityFromValue,
   type RelatedTask,
   TASK_OWNED_FIELDS,
   type TaskListItem,
@@ -92,6 +96,7 @@ import { driftKindSql, driftOf, driftStatusSql, lastTouchSql } from './drift';
 import { parseInput } from './errors';
 import { loadUsers, mirroredProjectIds, readableProjects, toDate, type UserRow, userRef } from './internal';
 import { mentionedUserIds } from './mentions';
+import { priorityOrder } from './priority-order';
 import { type RequestSummary, requestSummariesOf } from './tasks';
 import { taskWaveOf, type WaveState, waveStates } from './waves';
 
@@ -471,19 +476,33 @@ function waitingSource(params: Params): SQL {
 const DRIFT_KIND_ARRAY = sql.raw(`array[${DRIFT_KINDS.map((kind) => `'${kind}'`).join(', ')}]::text[]`);
 
 /**
- * Order inside a group. review: newest move to In review first; reviewOlder: oldest first (rows
- * show their age, not their priority). overdue, assigned, dueThisWeek: due date first (none last);
- * checkAgain: the check-again day first (longest waiting first). drift: by kind in the order of
- * DRIFT_KINDS, the quickest to fix first. Then priority (highest first)
- * except on review, reviewOlder and waiting. blocked: then due date. Then newest first: the comment
- * time for mentions, the last update for waiting, the merge for mergedOpen. Then last update and id.
+ * M12: the keys of priority-order.ts for the groups that sort by priority. Null, so a tie, in review,
+ * reviewOlder and waiting, which sort by time. c is the candidate and cp its project.
+ */
+const PRIORITY_KEYS = sql.join(
+  priorityOrder('c', 'cp').map(
+    ({ column, dir }) =>
+      sql`case when c.g not in (${G.review}, ${G.reviewOlder}, ${G.waiting}) then ${column} end ${sql.raw(dir)}`,
+  ),
+  sql`, `,
+);
+
+/**
+ * Order inside a group; "priority" is the order of priority-order.ts.
+ *   review: newest move to In review first. reviewOlder: oldest first. waiting: newest first.
+ *   overdue, dueThisWeek: due date, then priority.
+ *   checkAgain: check-again day (longest waiting first), then priority.
+ *   drift: kind in the order of DRIFT_KINDS (the quickest to fix first), then priority.
+ *   assigned, blocked: priority, then due date (none last).
+ *   mentions, mergedOpen: priority, then the newest comment or merge.
+ * Ties in every group go to the newest last update, then to the id.
  */
 const GROUP_ORDER = sql`case when c.g = ${G.reviewOlder} then c.sort_at end asc nulls last,
-  case when c.g in (${G.overdue}, ${G.assigned}, ${G.dueThisWeek}) then c.due_date
+  case when c.g in (${G.overdue}, ${G.dueThisWeek}) then c.due_date
     when c.g = ${G.checkAgain} then c.check_again_on end asc nulls last,
   case when c.g = ${G.drift} then array_position(${DRIFT_KIND_ARRAY}, c.drift) end asc nulls last,
-  case when c.g not in (${G.review}, ${G.reviewOlder}, ${G.waiting}) then c.priority end desc nulls last,
-  case when c.g = ${G.blocked} then c.due_date end asc nulls last,
+  ${PRIORITY_KEYS},
+  case when c.g in (${G.assigned}, ${G.blocked}) then c.due_date end asc nulls last,
   c.sort_at desc nulls last, c.updated_at desc, c.id desc`;
 
 /**
@@ -506,7 +525,7 @@ async function rankedRows(db: Db, params: Params, tab: HomeTab): Promise<Row[]> 
         t.merged_done_at as "mergedDoneAt", t.wave_id as "waveId",
         case when t.status = 'in_progress' then ${lastTouchSql('t')} end as "lastTouchedAt",
         p.id as "projectId", p.key as "projectKey", p.name as "projectName",
-        pt.number as "parentNumber", pt.key_suffix as "parentKeySuffix",
+        p.priority as "projectPriority", pt.number as "parentNumber", pt.key_suffix as "parentKeySuffix",
         rv.actor_id as "reviewActorId", rv.on_behalf_of_id as "reviewOnBehalfOfId",
         case
           when r.g in (${G.review}, ${G.reviewOlder}) or (r.g = ${G.waiting} and r.reason_kind = 'review')
@@ -517,7 +536,8 @@ async function rankedRows(db: Db, params: Params, tab: HomeTab): Promise<Row[]> 
       from (
         select c.*, count(*) over (partition by c.g) as "groupTotal",
           row_number() over (partition by c.g order by ${GROUP_ORDER}) as rn
-        from (${classified(params, tab, true)}) c) r
+        from (${classified(params, tab, true)}) c
+        join project cp on cp.id = c.project_id) r
       join task t on t.id = r.id
       join project p on p.id = t.project_id
       left join task pt on pt.id = t.parent_id
@@ -609,6 +629,7 @@ const projectOf = (row: Row) => ({
   id: String(row.projectId),
   key: String(row.projectKey),
   name: String(row.projectName),
+  priority: projectPriorityFromValue(Number(row.projectPriority)),
 });
 
 /** What the item rows need besides their own columns, loaded in one batch per kind. */
@@ -1063,7 +1084,8 @@ async function deadlines(db: Db, params: Params, tab: 'mine' | 'everyone'): Prom
       select * from (
         select 'milestone' as kind, 0 as "kindRank", m.id::text as id, m.name, m.target_date::text as "dueOn",
           null::integer as number, null::text as "keySuffix", null::text as status, null::text as "startsOn",
-          p.id as "projectId", p.key as "projectKey", p.name as "projectName", mp.done, mp.total
+          p.id as "projectId", p.key as "projectKey", p.name as "projectName", p.priority as "projectPriority",
+          mp.done, mp.total
         from milestone m
         join project p on p.id = m.project_id
         -- Progress per milestone on task(milestone_id).
@@ -1076,7 +1098,7 @@ async function deadlines(db: Db, params: Params, tab: 'mine' | 'everyone'): Prom
           and m.status <> 'completed' and m.target_date <= ${lastDay}::date and mp.open > 0
         union all
         select 'cycle', 1, c.id::text, c.name, c.ends_on::text, c.number, null, null, c.starts_on::text,
-          p.id, p.key, p.name, cp.done, cp.total
+          p.id, p.key, p.name, p.priority, cp.done, cp.total
         from cycle c
         join project p on p.id = c.project_id
         -- Progress per cycle on task(cycle_id).
@@ -1089,7 +1111,7 @@ async function deadlines(db: Db, params: Params, tab: 'mine' | 'everyone'): Prom
           and c.ends_on >= ${today}::date and c.ends_on <= ${lastDay}::date and cp.open > 0
         union all
         select 'task', 2, t.id::text, t.title, t.due_date::text, t.number, t.key_suffix, t.status::text, null,
-          p.id, p.key, p.name, 0, 0
+          p.id, p.key, p.name, p.priority, 0, 0
         from task t
         join project p on p.id = t.project_id
         where ${open} ${ofTab} and t.due_date <= ${lastDay}::date
@@ -1160,6 +1182,7 @@ async function agentCards(db: Db, params: Params): Promise<HomeAgent[]> {
         load.assigned, load.in_review as "inReview", load.blocked,
         cur.id as "taskId", cur.number, cur.key_suffix as "keySuffix", cur.title, cur.status,
         cur.project_id as "projectId", cur.project_key as "projectKey", cur.project_name as "projectName",
+        cur.project_priority as "projectPriority",
         cur.touched_at as "touchedAt",
         coalesce(
           (select max(a.created_at) from activity a
@@ -1175,7 +1198,7 @@ async function agentCards(db: Db, params: Params): Promise<HomeAgent[]> {
         where t.assignee_id = u.id and ${open}) load
       left join lateral (
         select t.id, t.number, t.key_suffix, t.title, t.status, p.id as project_id, p.key as project_key,
-          p.name as project_name, touched.at as touched_at, t.updated_at
+          p.name as project_name, p.priority as project_priority, touched.at as touched_at, t.updated_at
         from task t
         join project p on p.id = t.project_id
         cross join lateral (select greatest(t.updated_at,
@@ -1215,7 +1238,8 @@ async function agentCards(db: Db, params: Params): Promise<HomeAgent[]> {
                 a.on_behalf_of_id as "onBehalfOfId", a.origin, a.origin_ref as "originRef",
                 null::text as body, a.created_at as at,
                 t.number, t.key_suffix as "keySuffix", t.title, t.status,
-                p.id as "projectId", p.key as "projectKey", p.name as "projectName"
+                p.id as "projectId", p.key as "projectKey", p.name as "projectName",
+                p.priority as "projectPriority"
               from activity a
               join task t on t.id = a.task_id and t.hidden_at is null
               join project p on p.id = t.project_id
@@ -1224,7 +1248,7 @@ async function agentCards(db: Db, params: Params): Promise<HomeAgent[]> {
               limit ${HOME_AGENT_ACTION_LIMIT})
             union all
             (select 'comment', c.id, null, null, null, null, null, null, c.body, c.created_at,
-                t.number, t.key_suffix, t.title, t.status, p.id, p.key, p.name
+                t.number, t.key_suffix, t.title, t.status, p.id, p.key, p.name, p.priority
               from comment c
               join task t on t.id = c.task_id and t.hidden_at is null
               join project p on p.id = t.project_id

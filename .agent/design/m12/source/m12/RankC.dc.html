@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Projects ranking, direction C: ladder with a Home preview</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="stylesheet" href="../r2/margin.css" />
+<link rel="stylesheet" href="../r2/screens.css" />
+<link rel="stylesheet" href="../m9/m9.css" />
+<link rel="stylesheet" href="./m12.css" />
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootClass }}" data-screen-label="Projects ranking C, ladder">
+<dc-import name="SideR" theme="{{ theme }}" who="{{ who }}" hint-size="236px,900px"></dc-import>
+<main class="main">
+<header class="vh"><div class="crumb"><span class="crumb-proj">Settings</span></div><span class="spacer"></span></header>
+<div class="setg">
+<nav class="set-nav" aria-label="Settings">
+<div class="sec">Workspace</div>
+<div class="nav-i"><span class="nav-n">General</span></div>
+<div class="nav-i"><span class="nav-n">Members</span></div>
+<div class="nav-i on"><span class="nav-n">Projects</span></div>
+<sc-if value="{{ edit }}" hint-placeholder-val="{{ true }}"><div class="nav-i"><span class="nav-n">API keys</span></div></sc-if>
+<div class="nav-i"><span class="nav-n">Git connections</span></div>
+<div class="sec">You</div>
+<div class="nav-i"><span class="nav-n">Your API keys</span></div>
+<div class="nav-i"><span class="nav-n">Appearance</span></div>
+<div class="nav-i"><span class="nav-n">Notifications</span></div>
+</nav>
+<div class="set-c">
+<div class="rk-col wide">
+<div class="set-t">Projects</div>
+<p class="rk-lead">{{ lead }}</p>
+<sc-if value="{{ member }}" hint-placeholder-val="{{ false }}"><div class="rk-note">Owners and admins set this order.</div></sc-if>
+<div class="rkc-grid">
+<div class="rk-list">
+<div class="rkc-cap">High</div>
+<sc-for list="{{ items }}" as="r" hint-placeholder-count="9">
+<sc-if value="{{ r.isRow }}" hint-placeholder-val="{{ true }}">
+<div class="{{ r.cls }}">
+<sc-if value="{{ r.edit }}" hint-placeholder-val="{{ true }}"><button type="button" class="rk-grip" aria-label="{{ r.grip }}"><span class="grip"></span></button></sc-if>
+<span class="{{ r.noCls }}">{{ r.no }}</span>
+<span class="{{ r.tile }}" aria-hidden="true">{{ r.initial }}</span>
+<span class="rk-nm">{{ r.name }}</span>
+<span class="rk-key">{{ r.key }}</span>
+<span class="spacer"></span>
+<span class="rk-open">{{ r.open }} open</span>
+</div>
+</sc-if>
+<sc-if value="{{ r.isDiv }}" hint-placeholder-val="{{ false }}">
+<div class="{{ r.cls }}">
+<sc-if value="{{ r.edit }}" hint-placeholder-val="{{ true }}"><button type="button" class="{{ r.gripCls }}" aria-label="{{ r.grip }}"><span class="grip"></span></button></sc-if>
+<span>{{ r.name }}</span><span class="dn">starts here</span><span class="rule"></span>
+</div>
+</sc-if>
+<sc-if value="{{ r.isUn }}" hint-placeholder-val="{{ false }}"><div class="rk-un">Not ranked. These tie, so task priority alone sorts their tasks.</div></sc-if>
+<sc-if value="{{ r.isDrop }}" hint-placeholder-val="{{ false }}"><div class="rk-drop"></div></sc-if>
+<sc-if value="{{ r.isNone }}" hint-placeholder-val="{{ false }}"><div class="rkc-none">{{ r.text }}</div></sc-if>
+</sc-for>
+</div>
+<aside class="rkc-pv" aria-label="Preview of Home">
+<div class="rkc-pv-h"><b>On Home</b><span class="rk-hint">Assigned to you</span></div>
+<div class="rkc-pv-d">{{ pvLead }}</div>
+<sc-for list="{{ tasks }}" as="t" hint-placeholder-count="8">
+<div class="{{ t.cls }}"><span class="key">{{ t.key }}</span><span class="{{ t.pri }}" role="img" aria-label="{{ t.priName }}">{{ t.priText }}</span><span class="tt">{{ t.title }}</span><span class="lv">{{ t.level }}</span></div>
+</sc-for>
+<sc-if value="{{ hasFoot }}" hint-placeholder-val="{{ true }}"><div class="rkc-pv-f">{{ foot }}</div></sc-if>
+</aside>
+</div>
+</div>
+<sc-if value="{{ keys }}" hint-placeholder-val="{{ false }}">
+<div class="rk-keys" role="status"><b>Moving the Low line above Marketing site</b><span><span class="kbd">↑</span><span class="kbd">↓</span>choose a place</span><span><span class="kbd">↵</span>drop</span><span><span class="kbd">Esc</span>cancel</span></div>
+</sc-if>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{
+  "theme": { "editor": "enum", "options": ["light", "dark"], "default": "light" },
+  "state": { "editor": "enum", "options": ["owner", "drag", "fresh", "member", "keys", "notasks"], "default": "owner" }
+}'>
+class Component extends DCLogic {
+  renderVals() {
+    const theme = this.props.theme ?? 'light';
+    const s = this.props.state ?? 'owner';
+    const member = s === 'member';
+    const edit = !member;
+    const PJ = {
+      HBR: ['Harbor', 'c1', 38], PAY: ['Payments', 'c6', 24], ATL: ['Atlas', 'c3', 18], CLI: ['CLI', 'c4', 21], DOC: ['Docs site', 'c5', 12],
+      LHT: ['Lighthouse', 'c2', 9], WEB: ['Marketing site', 'c5', 7], OPS: ['Platform ops', 'c4', 46], LAB: ['Experiments', 'c3', 5]
+    };
+    // The ladder is one list. A row carries its number down the whole ladder ('' when unranked).
+    const row = (k, no, extra) => {
+      const p = PJ[k];
+      return { isRow: true, edit, cls: 'rk-row' + (edit ? '' : ' flat') + (extra ? ' ' + extra : ''), no: no || '·', noCls: 'rk-no' + (no ? '' : ' none'),
+        tile: 'tile ' + p[1], initial: p[0].charAt(0), name: p[0], key: k, open: p[2], grip: 'Move ' + p[0] };
+    };
+    // A line is the start of a level. Dragging it moves projects between the two levels it separates.
+    const line = (name, extra) => ({ isDiv: true, edit, name, cls: 'rkc-div' + (edit ? '' : ' flat') + (extra ? ' ' + extra : ''),
+      grip: 'Move the ' + name + ' line', gripCls: 'rk-grip' + (extra === 'moving' ? ' focus' : '') });
+    const un = { isUn: true };
+    const drop = { isDrop: true };
+    const none = (text) => ({ isNone: true, text });
+    let items = [row('HBR', '1'), row('PAY', '2'), line('Normal'), row('ATL', '3'), row('CLI', '4'), un, row('DOC'), row('LHT'), row('WEB'),
+      line('Low'), row('OPS', '5'), row('LAB', '6')];
+    if (s === 'drag') {
+      items = [row('HBR', '1'), row('PAY', '2'), line('Normal', 'was'), row('ATL', '3', 'rkc-row-new'), row('CLI', '4', 'rkc-row-new'), drop, line('Normal', 'drag'),
+        un, row('DOC'), row('LHT'), row('WEB'), line('Low'), row('OPS', '5'), row('LAB', '6')];
+    }
+    if (s === 'keys') {
+      items = [row('HBR', '1'), row('PAY', '2'), line('Normal'), row('ATL', '3'), row('CLI', '4'), un, row('DOC'), row('LHT'), drop, row('WEB'),
+        line('Low', 'moving'), row('OPS', '5'), row('LAB', '6')];
+    }
+    if (s === 'fresh') {
+      items = [none('No project is High yet. Drag one up here, or drag the Normal line down.'), line('Normal'), un]
+        .concat(['ATL', 'CLI', 'DOC', 'LAB', 'HBR', 'LHT', 'WEB', 'PAY', 'OPS'].map((k) => row(k)))
+        .concat([line('Low'), none('No project is Low yet.')]);
+    }
+    const PRI = { u: ['pri u', 'Urgent', '!'], h: ['pri h', 'High', ''], m: ['pri m', 'Medium', ''], l: ['pri l', 'Low', ''], n: ['pri n', 'No priority', ''] };
+    const T = (key, pri, title, level, up) => ({ key, title, level, pri: PRI[pri][0], priName: PRI[pri][1], priText: PRI[pri][2], cls: 'rkc-pv-r' + (up ? ' up' : '') });
+    const t65 = ['HBR-65', 'u', 'Make the marketing site safe to promote'];
+    const t41 = ['OPS-41', 'h', 'Rate-limit the public status endpoint'];
+    const t30 = ['HBR-30', 'm', 'Extend the trend checks to joint accounts'];
+    const t142 = ['PAY-142', 'm', 'Retry failed payouts'];
+    const t4 = ['HBR-4', 'n', 'Balance history and net worth chart'];
+    const t12 = ['ATL-12', 'm', 'Move the importer to the new queue'];
+    const t8 = ['CLI-8', 'l', 'Shell completions for fish'];
+    const t77 = ['OPS-77', 'm', 'Rotate the staging certificates'];
+    const mk = (t, level, up) => T(t[0], t[1], t[2], level + ' project', up);
+    let tasks = [mk(t65, 'High'), mk(t41, 'Low'), mk(t30, 'High'), mk(t142, 'High'), mk(t4, 'High'), mk(t12, 'Normal'), mk(t8, 'Normal'), mk(t77, 'Low')];
+    let foot = 'OPS-41 is marked High, so it rises out of a Low project.';
+    if (s === 'drag') {
+      tasks = [mk(t65, 'High'), mk(t41, 'Low'), mk(t30, 'High'), mk(t142, 'High'), mk(t12, 'High', true), mk(t8, 'High', true), mk(t4, 'High'), mk(t77, 'Low')];
+      foot = 'With Atlas and CLI in High, ATL-12 and CLI-8 move above HBR-4.';
+    }
+    if (s === 'fresh') {
+      tasks = [mk(t65, 'Normal'), mk(t41, 'Normal'), mk(t30, 'Normal'), mk(t142, 'Normal'), mk(t12, 'Normal'), mk(t77, 'Normal'), mk(t8, 'Normal'), mk(t4, 'Normal')];
+      foot = 'Every project is Normal, so task priority alone sorts the list.';
+    }
+    let pvLead = 'Eight of your open tasks, in the order Home lists them.';
+    if (s === 'notasks') {
+      tasks = [];
+      foot = '';
+      pvLead = 'No open task is assigned to you, so there is nothing to preview. The order still applies to everyone\u2019s Home and to the task list agents read.';
+    }
+    const lead = member
+      ? 'Home and the task list show tasks of higher projects first. A task marked High or Urgent rises in any project.'
+      : 'Home and the task list show tasks of higher projects first. A task marked High or Urgent rises in any project. Drag a project, or drag a line to move where a level starts. Changes save as you make them.';
+    return { rootClass: 'app ' + theme, theme, who: member ? 'member' : 'owner', member, edit, keys: s === 'keys', lead, items, tasks, foot, hasFoot: foot !== '', pvLead };
+  }
+}
+</script>
+</body>
+</html>

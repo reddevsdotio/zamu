@@ -23,8 +23,20 @@ function connection(partial: Partial<GitConnection> = {}): GitConnection {
     checkedLogin: 'reddevs-bot',
     checkedDetail: null,
     usedBy: [
-      { id: '00000000-0000-7000-8000-000000000001', key: 'PAY', name: 'Payments', paused: false },
-      { id: '00000000-0000-7000-8000-000000000002', key: 'WEB', name: 'Web app', paused: true },
+      {
+        id: '00000000-0000-7000-8000-000000000001',
+        key: 'PAY',
+        name: 'Payments',
+        priority: 'normal' as const,
+        paused: false,
+      },
+      {
+        id: '00000000-0000-7000-8000-000000000002',
+        key: 'WEB',
+        name: 'Web app',
+        priority: 'normal' as const,
+        paused: true,
+      },
     ],
     createdBy: ANA,
     createdAt: '2026-10-20T10:00:00Z',

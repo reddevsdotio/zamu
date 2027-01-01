@@ -95,7 +95,7 @@ export function groupHint(group: Pick<HomeGroup, 'key' | 'items'>, tab: HomeTab)
       // Blocked, Overdue and Assigned hold the viewer's own tasks only.
       return tab === 'mine' ? "Your tasks and your agents'" : '';
     case 'assigned':
-      return 'By due date, then priority';
+      return 'By priority, then due date';
     case 'waiting':
       return 'Agents asked a question or need a review';
     default:
@@ -128,8 +128,9 @@ const MAX_BLOCKERS = 2;
  * check-again chip, the due chip in Overdue, Due this week and Assigned, "Waits on PAY-120" in
  * Blocked, why the status is out of date in its group), then blocked, overdue, open criteria ("3 of 5
  * criteria", left out once none is open), blocks N, and last an out of date status: a hint that never
- * takes another pill's place. Urgent, cycle, unassigned and question show in the peek and the task
- * view only. `now` is useNow()'s value, which "Quiet for 12 days" needs.
+ * takes another pill's place. Cycle, unassigned and question show in the peek and the task view only;
+ * Urgent and High are the mark before the title (HomeRow). `now` is useNow()'s value, which "Quiet for
+ * 12 days" needs.
  */
 export function rowPill(item: HomeItem, group: HomeGroupKey, now: number | null = null): RowPill | null {
   const { reason, task } = item;

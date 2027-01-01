@@ -28,6 +28,8 @@
 // M11: browser usage events come from people with a session, command reports from any API key.
 //   Reading usage is for owners and admins, and for agents that act for one, never through a key
 //   limited to some projects: assertUsageReader, which looks the responsible person up.
+// M12: a project's priority level is for owners and admins, people only, through a key that can
+//   write the project. An agent can't set it for anyone, or it could promote its own project.
 import type { Actor as RequestActor, WorkspaceRole } from '@zamu/auth';
 import type { EntrySource } from '@zamu/contracts';
 import { schema } from '@zamu/db';
@@ -92,6 +94,11 @@ export type Action =
   | 'backlog.read'
   /** M6: change what new tasks of a project start with (default done items). Owners and admins. */
   | 'project.defaults'
+  /**
+   * M12: set a project's priority level. Owners and admins, people only. Without a resource: the
+   * level of a project about to be created, where a key needs write access to every project.
+   */
+  | 'project.prioritize'
   /** M9: mark the caller's own notifications read or unread. Keys need write access. */
   | 'inbox.mark'
   /** M11: send the web app's usage events. People signed in with a session. */
@@ -196,6 +203,12 @@ export function can(actor: Actor, action: Action, resource?: Resource): boolean 
         projectId !== null && isAdmin(actor) && canManageSettings(actor) && keyCoversProject(actor, projectId)
       );
     }
+    case 'project.prioritize': {
+      if (actor.kind !== 'person' || !isAdmin(actor)) return false;
+      if (!resource) return keyCoversWorkspaceWrites(actor);
+      const projectId = projectIdOf(resource);
+      return projectId !== null && keyCoversProject(actor, projectId) && keyCanWrite(actor);
+    }
     case 'inbox.mark':
       return keyCanWrite(actor);
     case 'usage.track':
@@ -223,6 +236,7 @@ const MESSAGES: Record<Action, string> = {
   'backlog.refresh': 'Only workspace admins and agents with write access can refresh Backlog.md',
   'backlog.read': 'Your API key does not cover this project',
   'project.defaults': 'Only owners and admins can change the task defaults of a project',
+  'project.prioritize': "Only owners and admins set a project's priority",
   'inbox.mark': 'Marking notifications needs a key with write access',
   'usage.track': 'Browser usage events come only from people signed in to the web app',
   'usage.report': 'Command reports come only from the zamu CLI, with an API key',

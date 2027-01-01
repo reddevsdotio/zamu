@@ -45,6 +45,7 @@ import {
   NotificationId,
   Priority,
   ProjectKeyInput,
+  ProjectPriority,
   TaskKeyInput,
   TaskRefInput,
   TaskStatus,
@@ -162,7 +163,7 @@ export type DriftFilter = z.infer<typeof DriftFilter>;
 export const MIN_SEARCH_TEXT_LENGTH = 2;
 
 export const TASK_LIST_ORDERS = ['list', 'board'] as const;
-/** list: status, priority desc, updated desc (M1). board: status, then rank. */
+/** list: status, the order across projects (M12), updated desc. board: status, then rank. */
 export const TaskListOrder = z.enum(TASK_LIST_ORDERS);
 export type TaskListOrder = z.infer<typeof TaskListOrder>;
 
@@ -186,7 +187,7 @@ export const DueFilter = z.enum(DUE_FILTERS);
 export type DueFilter = z.infer<typeof DueFilter>;
 
 /**
- * M5 orderings ("Order by" in display options). priority: highest first. due: soonest first, none
+ * M5 orderings ("Order by" in display options). priority: the order across projects (M12). due: soonest first, none
  * last. updated and created: newest first. manual: board rank. Ties fall back to the last update,
  * then the id. See ListTasksInput.sort.
  */
@@ -377,6 +378,8 @@ export const CreateProjectInput = z.object({
   description: ProjectDescription.optional(),
   /** Links the project to a git repository; '' or omitted for none. */
   repository: ProjectRepository.optional(),
+  /** M12: the priority level; omitted for normal. Sending one, normal included, is for owners and admins. */
+  priority: ProjectPriority.optional(),
 });
 export type CreateProjectInput = z.output<typeof CreateProjectInput>;
 
@@ -402,6 +405,11 @@ export const UpdateProjectInput = z
      * archiving off. Mirrored projects get 409 PROJECT_MIRRORED: Backlog.md's archive folder decides.
      */
     archiveAfterDays: ArchiveAfterDays.nullable().optional(),
+    /**
+     * M12: the priority level. Owners and admins only, whatever the project has now: a request with
+     * this field from anyone else is refused whole. A new level clears the project's position.
+     */
+    priority: ProjectPriority.optional(),
   })
   .refine(
     requireOneOf([
@@ -413,14 +421,19 @@ export const UpdateProjectInput = z
       'repository',
       'defaultDoneItems',
       'archiveAfterDays',
+      'priority',
     ]),
     {
       message:
         'Change at least one of key, name, description, usesMilestones, usesCycles, repository, ' +
-        'defaultDoneItems or archiveAfterDays',
+        'defaultDoneItems, archiveAfterDays or priority',
     },
   );
 export type UpdateProjectInput = z.output<typeof UpdateProjectInput>;
+
+/** GET /projects/{project} (M12). */
+export const GetProjectInput = z.object({ project: ProjectKeyInput });
+export type GetProjectInput = z.output<typeof GetProjectInput>;
 
 /**
  * DELETE /projects/{project}. `project` is the path parameter; confirmKey (the key typed again by the

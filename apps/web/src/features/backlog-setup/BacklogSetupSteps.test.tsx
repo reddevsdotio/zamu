@@ -654,7 +654,12 @@ describe('PreviewStep', () => {
 function status(overrides: Partial<BacklogSourceStatus> = {}): BacklogSourceStatus {
   return {
     id: '01a169ed-a7a5-712d-a08b-1e796a1ac8aa',
-    project: { id: '01a169ed-a7a5-712d-a08b-1e796a1ac8bb', key: 'PAY', name: 'Payments' },
+    project: {
+      id: '01a169ed-a7a5-712d-a08b-1e796a1ac8bb',
+      key: 'PAY',
+      name: 'Payments',
+      priority: 'normal' as const,
+    },
     mode: 'mirror',
     state: 'healthy',
     repository: 'git@gitlab.com:reddevs/payments.git',

@@ -4,10 +4,13 @@ import { REPOSITORY_URL_HINT } from '@zamu/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { NewProjectDialog, type NewProjectDialogProps } from './NewProjectDialog';
 
-function setup(onSubmit: NewProjectDialogProps['onSubmit'] = vi.fn().mockResolvedValue(null)) {
+function setup(
+  onSubmit: NewProjectDialogProps['onSubmit'] = vi.fn().mockResolvedValue(null),
+  canPrioritize = false,
+) {
   const onClose = vi.fn();
   const user = userEvent.setup();
-  render(<NewProjectDialog isOpen onClose={onClose} onSubmit={onSubmit} />);
+  render(<NewProjectDialog isOpen canPrioritize={canPrioritize} onClose={onClose} onSubmit={onSubmit} />);
   return {
     user,
     onClose,
@@ -159,6 +162,36 @@ describe('NewProjectDialog', () => {
     expect(repository()).toHaveFocus();
     expect(key()).not.toHaveAttribute('aria-invalid');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('creates the project with the priority an owner or admin picks, starting at Normal', async () => {
+    const { user, onSubmit, name } = setup(undefined, true);
+    const priority = screen.getByRole('button', { name: /Priority/ });
+    expect(priority).toHaveTextContent('Normal');
+    expect(
+      screen.getByText(
+        'Home and the task list show tasks of higher projects first. High and Urgent tasks rise in any project.',
+      ),
+    ).toBeVisible();
+    await user.type(name(), 'Payments');
+    await user.click(priority);
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'High',
+      'Normal',
+      'Low',
+    ]);
+    await user.click(screen.getByRole('option', { name: 'High' }));
+    await user.click(screen.getByRole('button', { name: /Create project/ }));
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({ name: 'Payments', key: 'PAY', priority: 'high' }),
+    );
+  });
+
+  it('shows a member no priority and sends none', async () => {
+    const { user, onSubmit, name } = setup();
+    expect(screen.queryByText('Priority')).toBeNull();
+    await user.type(name(), 'Payments{Enter}');
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ name: 'Payments', key: 'PAY' }));
   });
 
   it('closes with Cancel and Esc', async () => {

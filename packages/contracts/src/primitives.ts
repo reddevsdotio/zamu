@@ -95,6 +95,35 @@ export function priorityFromValue(value: number): Priority {
   return priority;
 }
 
+/**
+ * M12: the priority level of a project, lowest to highest. The index is the smallint stored in the
+ * database. Home and the task list show tasks of higher projects first.
+ */
+export const PROJECT_PRIORITIES = ['low', 'normal', 'high'] as const;
+export const ProjectPriority = z.enum(PROJECT_PRIORITIES);
+export type ProjectPriority = z.infer<typeof ProjectPriority>;
+
+/** The level of a project nobody has set one for. */
+export const DEFAULT_PROJECT_PRIORITY = 'normal' satisfies ProjectPriority;
+
+export const PROJECT_PRIORITY_LABELS: Record<ProjectPriority, string> = {
+  low: 'Low',
+  normal: 'Normal',
+  high: 'High',
+};
+
+/** Database value (0 to 2) for a project's priority level. */
+export function projectPriorityToValue(priority: ProjectPriority): number {
+  return PROJECT_PRIORITIES.indexOf(priority);
+}
+
+/** Project priority level for a database value; throws on anything outside 0 to 2. */
+export function projectPriorityFromValue(value: number): ProjectPriority {
+  const priority = PROJECT_PRIORITIES[value];
+  if (priority === undefined) throw new RangeError(`Invalid project priority value: ${value}`);
+  return priority;
+}
+
 // ---------------------------------------------------------------------------
 // People and agents
 // ---------------------------------------------------------------------------

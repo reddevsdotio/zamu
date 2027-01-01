@@ -1,4 +1,4 @@
-// zamu projects list | show | create | delete.
+// zamu projects list | show | create | update | delete.
 import { ORPCError } from '@orpc/client';
 import {
   CreateProjectInput,
@@ -6,12 +6,18 @@ import {
   GIT_ACTOR_NAMES,
   GIT_CONNECTION_STATUS_LABELS,
   OPEN_TASK_STATUSES,
+  PROJECT_PRIORITIES,
+  PROJECT_PRIORITY_LABELS,
   Project,
   ProjectKeyInput,
+  ProjectList,
+  ProjectPriority,
   type ProjectWithCounts,
   parseRepositoryUrl,
+  projectPriorityToValue,
   type RepositorySettings,
   sameRepository,
+  UpdateProjectInput,
 } from '@zamu/contracts';
 import type { ApiClient } from '../client';
 import { type CommandContext, emit } from '../context';
@@ -28,18 +34,34 @@ import { fields, formatDate, formatTime, statusLabel, table } from '../format';
 import { findProjectFile, gitRemote, requireProject, withoutCredentials } from '../project';
 import { agentsBlock, agentsText, backlogRelation, type WrittenAgents, writeAgents } from './agents';
 import { cloneRepository } from './link';
-import { parseInput, readText } from './shared';
+import { normalizeChoice, parseInput, readText } from './shared';
 
+/**
+ * M12: High first, then the position inside the level (projects without one come last), then the name.
+ * GET /projects answers the most recently active first.
+ */
+function byPriority(a: ProjectWithCounts, b: ProjectWithCounts): number {
+  const position = (project: ProjectWithCounts) => project.priorityPosition ?? Number.MAX_SAFE_INTEGER;
+  return (
+    projectPriorityToValue(b.priority) - projectPriorityToValue(a.priority) ||
+    position(a) - position(b) ||
+    a.name.localeCompare(b.name)
+  );
+}
+
+/** zamu projects list: the table and --json have the same order. */
 export async function listProjects(context: CommandContext): Promise<void> {
   const client = await context.client();
-  const projects = await client.projects.list();
-  emit(context, 'projects.list', projects, (data) => {
+  const projects = ProjectList.parse(await client.projects.list());
+  const sorted = { ...projects, items: projects.items.toSorted(byPriority) };
+  emit(context, 'projects.list', sorted, (data) => {
     if (data.items.length === 0) return 'No projects yet.\n';
     const { style } = context;
     return table(
       data.items,
       [
         { header: 'KEY', value: (p) => p.key, style: (_p, cell) => style.bold(cell) },
+        { header: 'PRIORITY', value: (p) => PROJECT_PRIORITY_LABELS[p.priority] },
         { header: 'OPEN', value: (p) => String(p.openCount) },
         { header: 'BACKLOG', value: (p) => String(p.openCounts.backlog) },
         { header: 'TODO', value: (p) => String(p.openCounts.todo) },
@@ -162,7 +184,13 @@ function archiveText(project: Pick<Project, 'archiveAfterDays' | 'backlog'>): st
   return `Done and Canceled tasks, ${days} ${days === 1 ? 'day' : 'days'} after they close`;
 }
 
-/** The project as zamu projects show and zamu projects create print it. */
+/** The counts of a project that has no task, or that the list left out. */
+const NO_OPEN_TASKS: Pick<ProjectWithCounts, 'openCount' | 'openCounts'> = {
+  openCount: 0,
+  openCounts: { backlog: 0, todo: 0, in_progress: 0, in_review: 0 },
+};
+
+/** The project as zamu projects show, create and update print it. */
 function projectText(
   context: CommandContext,
   p: Project,
@@ -172,6 +200,7 @@ function projectText(
   const { style } = context;
   const open = OPEN_TASK_STATUSES.map((status) => `${statusLabel(status)} ${counts.openCounts[status]}`);
   const entries: [string, string][] = [
+    ['Priority', PROJECT_PRIORITY_LABELS[p.priority]],
     ['Open tasks', `${counts.openCount} · ${open.join(' · ')}`],
     [
       'Repository',
@@ -199,6 +228,59 @@ export async function showProject(context: CommandContext, key: string | undefin
   const repository = await repositorySettings(client, wanted);
   emit(context, 'projects.show', { project, repository }, (data) =>
     projectText(context, data.project, project, data.repository),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// zamu projects update (M12)
+// ---------------------------------------------------------------------------
+
+/** "high, normal or low", as the errors list the levels. */
+const PRIORITY_NAMES = PROJECT_PRIORITIES.toReversed()
+  .join(', ')
+  .replace(/, (\w+)$/, ' or $1');
+
+/**
+ * zamu projects update <KEY> --priority <level>, for an owner's or admin's key: the server refuses every
+ * other key, and its message says so. What the output needs besides the project is read before the change,
+ * so that no later failure makes a saved change look refused.
+ */
+export async function updateProject(
+  context: CommandContext,
+  key: string,
+  options: { priority: string },
+): Promise<void> {
+  const priority = ProjectPriority.safeParse(normalizeChoice(options.priority));
+  if (!priority.success) {
+    const message = `--priority takes ${PRIORITY_NAMES}, not "${options.priority}".`;
+    throw usageError(message, [{ path: 'priority', message }]);
+  }
+  const input = parseInput(UpdateProjectInput, { project: key, priority: priority.data });
+  context.target = { ...context.target, project: input.project };
+  const client = await context.client();
+  const save = async () => {
+    const { items } = ProjectList.parse(await client.projects.list());
+    const settings = await repositorySettings(client, input.project);
+    const project = Project.parse(await client.projects.update(input));
+    // The settings name the project with the level it had when they were read.
+    const repository = settings && {
+      ...settings,
+      project: { ...settings.project, priority: project.priority },
+    };
+    const counts = items.find((item) => item.key === project.key) ?? NO_OPEN_TASKS;
+    return { project, repository, counts };
+  };
+  const { project, repository, counts } = await save().catch((cause: unknown) => {
+    const error = toCliError(cause, context.url);
+    if (error.exitCode !== EXIT.server) throw error;
+    throw withReason(
+      error,
+      "Nothing was queued: a project's priority never waits in the offline queue. Run this again once the " +
+        'server answers.',
+    );
+  });
+  emit(context, 'projects.update', { project, repository }, (data) =>
+    projectText(context, data.project, counts, data.repository),
   );
 }
 
@@ -361,14 +443,13 @@ export async function createProject(
       })
     : null;
   const settingsUrl = project.repository ? await repositoryPage(context, client, project.key) : null;
-  const none = { openCount: 0, openCounts: { backlog: 0, todo: 0, in_progress: 0, in_review: 0 } };
   // A folder no login matches uses the default one, so the workspace is worth naming.
   const workspace = context.login?.workspace?.name;
   const agents = written && { file: written.path, action: written.action };
   emit(context, 'projects.create', { project, repository: settings, settingsUrl, agents }, (data) =>
     [
       `Created project ${context.style.bold(data.project.key)}${workspace ? ` in ${workspace}` : ''}.\n\n`,
-      projectText(context, data.project, none, data.repository),
+      projectText(context, data.project, NO_OPEN_TASKS, data.repository),
       '\n',
       ...(written ? [agentsText(written, data.project.key)] : []),
       data.project.repository

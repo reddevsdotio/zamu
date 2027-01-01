@@ -34,6 +34,7 @@ import {
   type ProjectRow,
   shellWord,
   sourceMirrors,
+  toProjectRef,
   userRef,
 } from './internal';
 import { type WaveState, waveStates, waveSummaryOf } from './waves';
@@ -121,7 +122,7 @@ async function toMilestones(
     if (!creator) throw new Error(`user ${row.createdById} referenced by a milestone does not exist`);
     return MilestoneWithProgress.parse({
       id: row.id,
-      project: { id: projectRow.id, key: projectRow.key, name: projectRow.name },
+      project: toProjectRef(projectRow),
       name: row.name,
       description: row.description,
       targetDate: row.targetDate,

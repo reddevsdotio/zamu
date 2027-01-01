@@ -1,0 +1,83 @@
+/* M12 · project ranking. Three directions for Settings › Projects: A shelves, B lanes, C ladder.
+   Margin tokens only; no token was added. */
+
+/* ---------- shared ---------- */
+.rk-col { max-width: 720px; display: flex; flex-direction: column; gap: 18px; }
+.rk-col.wide { max-width: none; }
+.rk-lead { margin: -8px 0 0; max-width: 640px; color: var(--text-2); line-height: 1.55; text-wrap: pretty; }
+.rk-note { display: flex; align-items: center; gap: 8px; align-self: flex-start; padding: 8px 12px; border-radius: var(--r); background: var(--bg-lane); color: var(--text-2); font-size: var(--fs-sm); }
+.rk-lv { margin: 0; font-family: var(--display); font-size: var(--fs-xl); font-weight: 500; line-height: 1.2; color: var(--text); }
+.rk-n { color: var(--text-3); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.rk-hint { color: var(--text-3); font-size: var(--fs-xs); }
+.rk-no { flex: none; width: 16px; text-align: right; font-family: var(--display); font-size: var(--fs-lg); line-height: 1; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.rk-no.none { color: var(--text-3); }
+.rk-nm { font-weight: 500; color: var(--text); }
+.rk-key { color: var(--text-3); font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
+.rk-open { color: var(--text-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+button.rk-grip { all: unset; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 18px; height: 24px; border-radius: 5px; cursor: grab; }
+button.rk-grip.focus { box-shadow: var(--focus); }
+.rk-keys { position: absolute; z-index: 30; left: 48px; bottom: 24px; display: flex; align-items: center; gap: 16px; height: 38px; padding: 0 14px; border-radius: var(--r); background: var(--surface-pop); box-shadow: var(--shadow-pop); color: var(--text-2); font-size: var(--fs-sm); white-space: nowrap; }
+.rk-keys b { color: var(--text); font-weight: 600; }
+.rk-keys span { display: inline-flex; align-items: center; gap: 5px; }
+
+/* ---------- A · shelves ---------- */
+.rk-sec { display: flex; flex-direction: column; gap: 8px; }
+.rk-sh { display: flex; align-items: baseline; gap: 10px; padding: 0 2px; }
+.rk-sh .rk-hint { margin-left: auto; }
+.rk-list { position: relative; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.rk-list.over { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.rk-row { position: relative; display: flex; align-items: center; gap: 10px; height: var(--row); padding: 0 14px 0 8px; white-space: nowrap; }
+.rk-row.flat { padding-left: 14px; }
+.rk-row + .rk-row, .rk-un + .rk-row { border-top: 1px solid var(--line-soft); }
+.rk-row.gone { opacity: 0.35; }
+.rk-row.moving { z-index: 2; border-radius: var(--r-sm); background: var(--accent-soft); box-shadow: var(--focus); }
+.rk-row.lift { z-index: 5; margin: 9px -22px -45px 26px; border-top: 0; border-radius: var(--r); background: var(--surface-pop); box-shadow: var(--shadow-lift); transform: rotate(-0.7deg); }
+.rk-un { display: flex; align-items: center; height: 28px; padding: 0 14px; border-top: 1px dashed var(--line); background: var(--bg-grp); color: var(--text-3); font-size: var(--fs-xs); }
+.rk-un:first-child { border-top: 0; border-radius: var(--r) var(--r) 0 0; }
+.rk-drop { height: 2px; margin: -1px 14px -1px 34px; border-radius: 1px; background: var(--accent); position: relative; z-index: 3; }
+.rk-drop::before { content: ""; position: absolute; left: -5px; top: -3px; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--accent); background: var(--surface); box-sizing: border-box; }
+.rk-empty { padding: 13px 14px; border: 1.5px dashed var(--line); border-radius: var(--r); color: var(--text-3); font-size: var(--fs-sm); }
+
+/* ---------- B · lanes ---------- */
+.rkb-lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
+.rkb-lane { display: flex; flex-direction: column; gap: 8px; min-height: 590px; padding: 4px 8px 10px; border-radius: var(--r-lg); background: var(--bg-lane); }
+.rkb-lane.over { box-shadow: inset 0 0 0 2px var(--accent); }
+.rkb-hd { display: flex; align-items: baseline; gap: 8px; padding: 10px 6px 0; }
+.rkb-sub { padding: 0 6px 4px; color: var(--text-3); font-size: var(--fs-xs); }
+.rkb-card { position: relative; display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 12px 0 8px; border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-card); }
+.rkb-card.flat { padding-left: 12px; }
+.rkb-card .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rkb-card.drag { z-index: 5; margin: -20px -26px -42px 30px; box-shadow: var(--shadow-lift); transform: rotate(1.6deg); }
+.rkb-card.ghost { background: transparent; box-shadow: none; border: 1.5px dashed var(--line); }
+.rkb-card.ghost * { visibility: hidden; }
+.rkb-card.slot { background: var(--accent-soft); box-shadow: none; border: 1.5px dashed var(--accent); }
+.rkb-card.moving { box-shadow: var(--focus), var(--shadow-card); background: var(--accent-soft); }
+.rkb-un { margin-top: 4px; padding: 8px 6px 0; border-top: 1px dashed var(--line); color: var(--text-3); font-size: var(--fs-xs); }
+.rkb-un.first { margin-top: 0; border-top: 0; padding-top: 0; }
+.rkb-empty { padding: 20px 14px; border: 1.5px dashed var(--line); border-radius: var(--r); color: var(--text-3); font-size: var(--fs-sm); text-align: center; text-wrap: balance; }
+
+/* ---------- C · ladder ---------- */
+.rkc-grid { display: grid; grid-template-columns: minmax(0, 470px) minmax(0, 386px); gap: 32px; align-items: start; }
+.rkc-div { position: relative; display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 14px 0 8px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--bg-grp); color: var(--text-2); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
+.rkc-div.flat { padding-left: 14px; }
+.rkc-div .rule { flex: 1; height: 1px; background: var(--line); }
+.rkc-div .dn { color: var(--text-3); font-weight: 500; }
+.rkc-div.was { opacity: 0.4; border-top-style: dashed; border-bottom-style: dashed; }
+.rkc-div.drag { z-index: 5; margin: -4px -18px -30px 22px; border: 0; border-radius: var(--r); background: var(--accent); color: var(--accent-ink); box-shadow: var(--shadow-lift); }
+.rkc-div.drag .dn { color: var(--accent-ink); opacity: 0.8; }
+.rkc-div.drag .rule { background: var(--accent-ink); opacity: 0.35; }
+.rkc-div.moving { z-index: 2; background: var(--accent-soft); box-shadow: var(--focus); border-color: transparent; border-radius: var(--r-sm); }
+.rkc-cap { display: flex; align-items: center; height: 30px; padding: 0 14px; color: var(--text-3); font-size: var(--fs-xs); font-weight: 600; }
+.rkc-row-new { background: var(--accent-soft); }
+.rkc-pv { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.rkc-pv-h { display: flex; align-items: baseline; gap: 8px; padding: 12px 14px 4px; }
+.rkc-pv-h b { font-weight: 600; }
+.rkc-pv-d { padding: 0 14px 10px; color: var(--text-3); font-size: var(--fs-xs); line-height: 1.5; }
+.rkc-pv-r { display: flex; align-items: center; gap: 9px; height: 34px; padding: 0 14px; border-top: 1px solid var(--line-soft); white-space: nowrap; font-size: var(--fs-sm); }
+.rkc-pv-r .key { flex: none; width: 58px; color: var(--text-2); font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
+.rkc-pv-r .tt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rkc-pv-r .lv { flex: none; color: var(--text-3); font-size: var(--fs-xs); }
+.rkc-pv-r.up { background: var(--accent-soft); }
+.rkc-pv-r.up .lv { color: var(--accent-text); font-weight: 600; }
+.rkc-pv-f { padding: 10px 14px 12px; border-top: 1px solid var(--line-soft); color: var(--text-2); font-size: var(--fs-xs); line-height: 1.5; text-wrap: pretty; }
+.rkc-none { display: flex; align-items: center; min-height: 34px; padding: 6px 14px; line-height: 1.45; color: var(--text-3); font-size: var(--fs-sm); }

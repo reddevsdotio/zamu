@@ -5,12 +5,15 @@
 // M7: the archive setting (archiveAfterDays: 14 days for new projects, off for older ones, owners
 // and admins change it, mirrored projects follow Backlog.md's archive folder), and counts that
 // leave archived tasks out.
+// M12: the priority level (owners and admins set it, mirrored projects included) and the position
+// inside it, which a change of level clears. priority-order.ts sorts tasks by both.
 import {
   BacklogProblem,
   CreateProjectInput,
   type CurrentCycle,
   DEFAULT_ARCHIVE_AFTER_DAYS,
   DeleteProjectInput,
+  GetProjectInput,
   OPEN_TASK_STATUSES,
   PROJECT_OWNED_FIELDS,
   Project,
@@ -18,6 +21,8 @@ import {
   ProjectList,
   type ProjectOwnedField,
   parseRepositoryUrl,
+  projectPriorityFromValue,
+  projectPriorityToValue,
   UpdateProjectInput,
   type UserRef,
 } from '@zamu/contracts';
@@ -142,6 +147,8 @@ export function toProject(
     locked: lockedProjectFields(backlog),
     defaultDoneItems: row.defaultDoneItems ?? [],
     archiveAfterDays: backlog && sourceMirrors(backlog) ? null : row.archiveAfterDays,
+    priority: projectPriorityFromValue(row.priority),
+    priorityPosition: row.priorityPosition,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   });
@@ -308,18 +315,30 @@ async function openAssignees({ db }: DbContext, projectIds: string[]): Promise<M
   return result;
 }
 
+/** One project by key, as createProject and updateProject return it (M12). */
+export async function getProject(
+  ctx: ProjectContext,
+  actor: Actor,
+  input: z.input<typeof GetProjectInput>,
+): Promise<Project> {
+  const { project: key } = parseInput(GetProjectInput, input);
+  return toProjectWithCycle(ctx, ctx.db, await findProjectByKey(ctx.db, actor, key));
+}
+
 /**
  * Creates a project. Conflict when the key is already used in the workspace, or when another
  * project already links the repository. M7: new projects archive closed tasks after
- * DEFAULT_ARCHIVE_AFTER_DAYS days.
+ * DEFAULT_ARCHIVE_AFTER_DAYS days. M12: `priority` sets the level; any value, normal included, needs
+ * project.prioritize. Without it the project starts at normal. New projects have no position.
  */
 export async function createProject(
   { db }: DbContext,
   actor: Actor,
   input: z.input<typeof CreateProjectInput>,
 ): Promise<Project> {
-  const { name, key, description, repository } = parseInput(CreateProjectInput, input);
+  const { name, key, description, repository, priority } = parseInput(CreateProjectInput, input);
   authorize(actor, 'project.create');
+  if (priority !== undefined) authorize(actor, 'project.prioritize');
   const repo = repositoryColumns(repository ?? null);
   if (repo.repositoryKey) await assertRepositoryFree(db, actor, repo.repositoryKey);
   try {
@@ -331,6 +350,7 @@ export async function createProject(
         name,
         description: description || null,
         archiveAfterDays: DEFAULT_ARCHIVE_AFTER_DAYS,
+        ...(priority === undefined ? {} : { priority: projectPriorityToValue(priority) }),
         ...repo,
       })
       .returning();
@@ -360,6 +380,10 @@ export async function createProject(
  * M7: archiveAfterDays (1 to 365, null is off) sets when the nightly job archives closed tasks.
  * Owners and admins only, like the task defaults; a mirrored project fails with ProjectMirrored,
  * as Backlog.md's archive folder decides there.
+ *
+ * M12: priority sets the level, on mirrored projects too. A request that carries it needs
+ * project.prioritize, even for the level the project has, and is refused before anything is saved.
+ * A new level clears the position; the same level changes nothing.
  */
 export async function updateProject(
   ctx: ProjectContext,
@@ -372,6 +396,9 @@ export async function updateProject(
       // Locking the row also serialises against task creation, which updates next_task_number.
       const current = await findProjectByKey(tx, actor, parsed.project, { forUpdate: true });
       authorize(actor, 'project.update', { type: 'project', projectId: current.id });
+      if (parsed.priority !== undefined) {
+        authorize(actor, 'project.prioritize', { type: 'project', projectId: current.id });
+      }
       const source = await loadBacklogSource(tx, current.id, { forUpdate: true });
       const active = sourceIsActive(source);
 
@@ -429,6 +456,13 @@ export async function updateProject(
         }
         if (parsed.archiveAfterDays !== current.archiveAfterDays) {
           changes.archiveAfterDays = parsed.archiveAfterDays;
+        }
+      }
+      if (parsed.priority !== undefined) {
+        const priority = projectPriorityToValue(parsed.priority);
+        if (priority !== current.priority) {
+          changes.priority = priority;
+          changes.priorityPosition = null;
         }
       }
       if (parsed.repository !== undefined) {

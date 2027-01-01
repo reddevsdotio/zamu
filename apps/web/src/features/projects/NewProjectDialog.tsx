@@ -1,4 +1,4 @@
-import type { CreateProjectInput } from '@zamu/contracts';
+import { type CreateProjectInput, DEFAULT_PROJECT_PRIORITY } from '@zamu/contracts';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import {
   Banner,
@@ -11,6 +11,7 @@ import {
   TextField,
   useHotkeys,
 } from '~/ui';
+import { PriorityField } from './PriorityField';
 import { newRepositoryHint, RepositoryField } from './RepositoryField';
 import {
   type NewProjectErrors,
@@ -30,6 +31,8 @@ export interface NewProjectFailure {
 
 export interface NewProjectDialogProps {
   isOpen: boolean;
+  /** Owners and admins: shows the Priority field (M12). */
+  canPrioritize: boolean;
   onClose: () => void;
   /** Creates the project; resolves to null on success or to the error to show. */
   onSubmit: (input: CreateProjectInput) => Promise<NewProjectFailure | null>;
@@ -37,9 +40,9 @@ export interface NewProjectDialogProps {
 
 /**
  * New project dialog (frame 03-new-project, M2.1 frames 2a to 2d): name, key suggested from the name,
- * optional description and repository.
+ * optional description and repository, and the priority for owners and admins (M12).
  */
-export function NewProjectDialog({ isOpen, onClose, onSubmit }: NewProjectDialogProps) {
+export function NewProjectDialog({ isOpen, canPrioritize, onClose, onSubmit }: NewProjectDialogProps) {
   return (
     <Modal
       isOpen={isOpen}
@@ -50,7 +53,7 @@ export function NewProjectDialog({ isOpen, onClose, onSubmit }: NewProjectDialog
       top={120}
     >
       <Dialog usage="project.new.open">
-        <NewProjectForm onCancel={onClose} onSubmit={onSubmit} />
+        <NewProjectForm canPrioritize={canPrioritize} onCancel={onClose} onSubmit={onSubmit} />
       </Dialog>
     </Modal>
   );
@@ -79,11 +82,12 @@ function keyHint(key: string, suggested: boolean): string {
 }
 
 export interface NewProjectFormProps {
+  canPrioritize: boolean;
   onCancel: () => void;
   onSubmit: NewProjectDialogProps['onSubmit'];
 }
 
-export function NewProjectForm({ onCancel, onSubmit }: NewProjectFormProps) {
+export function NewProjectForm({ canPrioritize, onCancel, onSubmit }: NewProjectFormProps) {
   const [values, setValues] = useState<NewProjectValues>(EMPTY);
   // The key follows the name until the person types their own.
   const [keyEdited, setKeyEdited] = useState(false);
@@ -223,6 +227,12 @@ export function NewProjectForm({ onCancel, onSubmit }: NewProjectFormProps) {
           description={newRepositoryHint(values.repository)}
           error={errors.repository}
         />
+        {canPrioritize ? (
+          <PriorityField
+            value={values.priority ?? DEFAULT_PROJECT_PRIORITY}
+            onChange={(priority) => setValues((current) => ({ ...current, priority }))}
+          />
+        ) : null}
       </DialogBody>
       <DialogFooter>
         <Button variant="secondary" onPress={onCancel}>

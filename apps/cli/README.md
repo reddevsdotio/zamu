@@ -629,7 +629,12 @@ The first case also lists the project's labels. In the last case zamu sends noth
 
 - `zamu tasks list --sort` orders the whole list by `priority`, `due` (soonest first, none last), `updated`
   or `created` (newest first), or `manual` (board order). Without it the list is grouped by status, then
-  priority.
+  sorted by priority.
+- Across projects, priority means this order: Urgent tasks of any project, then High tasks of any project, then
+  the other tasks by their project's priority (High, Normal, Low) and their own. A list of one project sorts by
+  task priority alone.
+- A `--cursor` printed before the server's upgrade to 0.18.0 is refused with exit code 1. Run the list again
+  without it.
 - `zamu tasks list` adds DUE, LABELS, PARENT, SUBTASKS and BLOCKED columns when a row has a value for them.
 - `zamu tasks show` adds Labels, Due, Parent, Subtasks, Blocked by and Blocks, and "· blocked" after the
   status. Subtasks reads done of total, with canceled subtasks left out of the count, then one line each. A
@@ -983,12 +988,15 @@ Windows and `xdg-open` on Linux, without a shell. `opened` in the JSON result is
 ### Projects
 
 ```sh
-zamu projects list                                # with each project's linked repository
-zamu projects show PAY                            # repository, close on merge, webhook, hourly check, archive days
+zamu projects list                                # priority, open tasks and repository, High projects first
+zamu projects show PAY                            # priority, repository, close on merge, webhook, hourly check, archive days
 zamu projects create CAP "Capture Intake"         # a new project
 zamu projects create CAP "Capture Intake" --link --agents
+zamu projects update PAY --priority high          # owners and admins
 zamu projects delete PAY --confirm PAY            # owners and admins; cannot be undone
 ```
+
+`zamu projects list` sorts by priority, then by name, also with `--json`.
 
 #### Create a project
 
@@ -1032,6 +1040,16 @@ new project never waits in the offline queue.
 
 zamu leaves out a user and password in the remote's address (`https://user:token@host/...`), here and in
 `zamu link`.
+
+#### Set a project's priority
+
+`zamu projects update KEY --priority high|normal|low` sets the project's priority and prints what
+`zamu projects show` prints. Home and lists of several projects show the tasks of higher projects first. A new
+project is Normal.
+- The command needs the key of an owner or admin, with write access to the project. A member's key and every
+  agent's key get exit code 4 and "Only owners and admins set a project's priority".
+- Another value is a usage error (exit code 1) that lists the three.
+- The change never waits in the offline queue. When the server doesn't answer, zamu exits with code 5.
 
 #### Delete a project
 
@@ -1294,6 +1312,7 @@ Every command takes `--json` and prints one versioned result:
 | `zamu projects list`       | `zamu.v1.projects.list`     |
 | `zamu projects show`       | `zamu.v1.projects.show`     |
 | `zamu projects create`     | `zamu.v1.projects.create`   |
+| `zamu projects update`     | `zamu.v1.projects.update`   |
 | `zamu projects delete`     | `zamu.v1.projects.delete`   |
 | `zamu tasks list`          | `zamu.v1.tasks.list`        |
 | `zamu search`              | `zamu.v1.tasks.list`        |
@@ -1388,6 +1407,9 @@ The other schemas:
   `zamu.v1.projects.show`. `settingsUrl` is the page where an owner or admin sets the webhook up, null without
   a repository. `agents` is `{ "file", "action" }`, null without `--agents`. `repository.webhook.url` is of use
   only where `repository.canEdit` is true: the webhook needs a secret that an owner or admin issues.
+- `zamu.v1.projects.update` is `{ "project", "repository" }`, as in `zamu.v1.projects.show`.
+- From zamu 0.18.0, projects carry `priority` (`high`, `normal` or `low`) and `priorityPosition` (a number or
+  null), and the `project` of a task, milestone or cycle carries `priority`.
 - `zamu.v1.projects.delete` is `{ "deleted": "PAY" }`.
 - `zamu.v1.labels.delete` is the label as it was and the number of tasks it was on:
   `{ "deleted": { "id": "...", "name": "design", "color": 7, "source": "app" }, "usageCount": 3 }`.

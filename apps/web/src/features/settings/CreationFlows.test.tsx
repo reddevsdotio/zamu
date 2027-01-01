@@ -11,8 +11,8 @@ import type { CreateAgentValues, CreateApiKeyValues } from './types';
 const ana = { id: '00000000-0000-4000-8000-000000000001', name: 'Ana Ruiz' };
 const tomas = { id: '00000000-0000-4000-8000-000000000002', name: 'Tomás Berg' };
 const projects = [
-  { id: '20000000-0000-4000-8000-000000000001', key: 'PAY', name: 'Payments' },
-  { id: '20000000-0000-4000-8000-000000000002', key: 'WEB', name: 'Web app' },
+  { id: '20000000-0000-4000-8000-000000000001', key: 'PAY', name: 'Payments', priority: 'normal' as const },
+  { id: '20000000-0000-4000-8000-000000000002', key: 'WEB', name: 'Web app', priority: 'normal' as const },
 ];
 const SECRET = 'zamu_live_7Hq2mV9xKc4TzR8bN3wLp6Ye1Ua5Fj0D';
 const SERVER = 'https://zamu.example.test';
@@ -26,7 +26,10 @@ function createdKey(
     name: `${owner.name} key`,
     start: SECRET.slice(0, 12),
     owner: { ...owner, kind: 'agent' },
-    scope: { projects: [projects[0] ?? { id: '', key: 'PAY', name: '' }], access: 'write' },
+    scope: {
+      projects: [projects[0] ?? { id: '', key: 'PAY', name: '', priority: 'normal' as const }],
+      access: 'write',
+    },
     revoked: false,
     createdAt: '2026-10-22T10:00:00.000Z',
     lastUsedAt: null,

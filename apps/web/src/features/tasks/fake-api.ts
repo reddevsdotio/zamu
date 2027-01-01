@@ -114,7 +114,12 @@ export function createFakeApi({
   repository = false,
 }: Options = {}) {
   const now = Date.now();
-  const project = { id: '10000000-0000-4000-8000-000000000001', key: 'PAY', name: 'Payments' };
+  const project = {
+    id: '10000000-0000-4000-8000-000000000001',
+    key: 'PAY',
+    name: 'Payments',
+    priority: 'normal' as const,
+  };
   const day = (offset: number) => new Date(now + offset * 86_400_000).toISOString().slice(0, 10);
   const progress = { total: 4, done: 2, inProgress: 1, open: 1, canceled: 0 };
   const milestones: MilestoneWithProgress[] = [
@@ -896,6 +901,7 @@ export function createFakeApi({
               usesCycles,
               currentCycle: null,
               repository: repo.repository,
+              priorityPosition: null,
               createdAt: new Date(now - 86_400_000).toISOString(),
               updatedAt: new Date(now).toISOString(),
               openCounts: {

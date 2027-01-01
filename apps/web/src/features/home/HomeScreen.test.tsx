@@ -20,13 +20,14 @@ import type {
   TaskListItem,
   UserRef,
 } from '@zamu/contracts';
-import { HOME_GROUPS_BY_TAB } from '@zamu/contracts';
+import { HOME_GROUPS_BY_TAB, HOME_TABS } from '@zamu/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closePeek, usePeek } from '~/features/peek/store';
 import { readTaskNavigation } from '~/features/views';
 import { renderInWorkspace, testWorkspace } from '~/lib/testing';
 import { UIProvider } from '~/ui';
 import { recordUsage } from '~/ui/usage.testing';
+import { HomeRow } from './HomeRow';
 import { HomeScreen, resetHomeShownAllForTests } from './HomeScreen';
 import { resetOpenGroupsForTests } from './open-groups';
 import { parseHomeSearch } from './search';
@@ -65,8 +66,18 @@ const ago = (ms: number) => new Date(Date.now() - ms - 45_000).toISOString();
 const ANA: UserRef = { id: '00000000-0000-4000-8000-000000000001', name: 'Ana Ruiz', kind: 'person' };
 const TOMAS: UserRef = { id: '00000000-0000-4000-8000-000000000002', name: 'Tomás Berg', kind: 'person' };
 const CLAUDE = { id: '00000000-0000-4000-8000-000000000003', name: 'claude-dev', kind: 'agent' as const };
-const PAY = { id: '10000000-0000-4000-8000-000000000001', key: 'PAY', name: 'Payments' };
-const WEB = { id: '10000000-0000-4000-8000-000000000002', key: 'WEB', name: 'Website' };
+const PAY = {
+  id: '10000000-0000-4000-8000-000000000001',
+  key: 'PAY',
+  name: 'Payments',
+  priority: 'normal' as const,
+};
+const WEB = {
+  id: '10000000-0000-4000-8000-000000000002',
+  key: 'WEB',
+  name: 'Website',
+  priority: 'normal' as const,
+};
 
 let ids = 0;
 function task(key: string, title: string, overrides: Partial<TaskListItem> = {}): TaskListItem {
@@ -515,7 +526,7 @@ describe('Home', () => {
       'Needs your review1Agents and teammates asked you to look',
       'Mentions1Unanswered',
       'Blocked1Your tasks waiting on another task',
-      'Assigned to you34By due date, then priority',
+      'Assigned to you34By priority, then due date',
     ]);
     expect(header(/^Needs your review/)).toHaveAttribute('aria-expanded', 'true');
     expect(header(/^Mentions/)).toHaveAttribute('aria-expanded', 'false');
@@ -535,7 +546,12 @@ describe('Home', () => {
     // Open criteria come before "blocks 2"; no avatar, no "why" line, no status glyph in review.
     expect(row('PAY-120')).toHaveTextContent('PAY-120Idempotency keys for payouts4 of 6 criteria40 min');
     expect(row('PAY-120')).toHaveAttribute('title', 'Payments');
-    expect(within(row('PAY-120')).queryByRole('img')).toBeNull();
+    // The one glyph is the priority mark of a High task.
+    expect(
+      within(row('PAY-120'))
+        .getAllByRole('img')
+        .map((glyph) => glyph.getAttribute('aria-label')),
+    ).toEqual(['Priority: High']);
 
     await openGroup(user, /^Mentions/);
     // Blocked wins over overdue and the cycle; the mention names its author.
@@ -612,6 +628,52 @@ describe('Home', () => {
     expect(header(/^Needs your review/)).toHaveAttribute('aria-expanded', 'false');
     expect(header(/^Mentions/)).toHaveAttribute('aria-expanded', 'true');
   });
+
+  it.each(['', '?tab=everyone', '?tab=agents'])(
+    'marks a High task before its title on /%s',
+    async (query) => {
+      renderHome(`/w/acme${query}`);
+      const title = await screen.findByText('Idempotency keys for payouts');
+      expect(title.previousElementSibling).toBe(
+        within(row('PAY-120')).getByRole('img', { name: 'Priority: High' }),
+      );
+    },
+  );
+
+  it.each(HOME_TABS.flatMap((tab) => HOME_GROUPS_BY_TAB[tab].map((key) => [tab, key] as const)))(
+    'marks only Urgent and High rows on %s in %s',
+    (tab, key) => {
+      for (const [priority, mark] of [
+        ['urgent', 'Priority: Urgent'],
+        ['high', 'Priority: High'],
+        ['medium', null],
+        ['low', null],
+        ['none', null],
+      ] as const) {
+        const { container, unmount } = renderInWorkspace(
+          <HomeRow
+            item={{ ...REVIEW, task: { ...REVIEW.task, priority } }}
+            tab={tab}
+            group={key}
+            now={null}
+            focused={false}
+            selected={false}
+            onFocus={() => {}}
+            onClick={() => {}}
+          />,
+          { workspace },
+        );
+        expect(screen.queryByRole('img', { name: /^Priority/ })?.getAttribute('aria-label') ?? null).toBe(
+          mark,
+        );
+        // The other rows keep an empty slot of the mark's size, hidden from assistive tech, so titles line up.
+        const slots = container.querySelectorAll('[data-priority]');
+        expect(slots).toHaveLength(1);
+        expect(slots[0]?.getAttribute('aria-hidden')).toBe(mark ? null : 'true');
+        unmount();
+      }
+    },
+  );
 
   it('switches tabs through the URL', async () => {
     const user = userEvent.setup();
@@ -759,7 +821,7 @@ describe('Home', () => {
         'Check again1The day you set has come.',
         'Mentions1Unanswered',
         'Blocked1Your tasks waiting on another task',
-        'Assigned to you34By due date, then priority',
+        'Assigned to you34By priority, then due date',
       ]);
       await openGroup(user, /^Merged with open criteria/);
       await openGroup(user, /^Check again/);
@@ -811,7 +873,7 @@ describe('Home', () => {
         'Mentions1Unanswered',
         'Blocked1Your tasks waiting on another task',
         "Status out of date4Your tasks and your agents'",
-        'Assigned to you34By due date, then priority',
+        'Assigned to you34By priority, then due date',
       ]);
       expect(header(/^Status out of date/)).toHaveAttribute('aria-expanded', 'false');
       // A hint: the tab shows the server's count as it is.

@@ -18,7 +18,14 @@ import { type Actor, authorize } from '../authz';
 import type { DbContext } from '../context';
 import { clockNow } from '../cycles';
 import { Invalid, NotFound, parseInput } from '../errors';
-import { findProjectByKey, loadBacklogSource, loadUsers, type ProjectRow, userRef } from '../internal';
+import {
+  findProjectByKey,
+  loadBacklogSource,
+  loadUsers,
+  type ProjectRow,
+  toProjectRef,
+  userRef,
+} from '../internal';
 import type { BacklogSourceRow } from './apply';
 import { emptySeenValues, mappingsView, type SeenValues } from './mappings';
 import { readStoredBlock } from './plan';
@@ -159,7 +166,7 @@ export async function backlogStatus(
   return BacklogSourceStatus.parse({
     id: source.id,
     nextTaskKey: formatTaskKey(projectRow.key, projectRow.nextTaskNumber),
-    project: { id: projectRow.id, key: projectRow.key, name: projectRow.name },
+    project: toProjectRef(projectRow),
     mode: source.mode,
     state: source.state,
     repository: projectRow.repository,

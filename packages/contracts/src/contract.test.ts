@@ -25,6 +25,7 @@ describe('contract', () => {
       'me.get': 'GET /api/v1/me',
       'me.update': 'PATCH /api/v1/me',
       'projects.list': 'GET /api/v1/projects',
+      'projects.get': 'GET /api/v1/projects/{project}',
       'projects.create': 'POST /api/v1/projects',
       'projects.update': 'PATCH /api/v1/projects/{project}',
       'projects.delete': 'DELETE /api/v1/projects/{project}',

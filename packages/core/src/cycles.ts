@@ -25,7 +25,6 @@ import {
   MAX_CYCLE_DAYS,
   MIN_CYCLE_DAYS,
   type MOVE_TO_NONE,
-  type ProjectRef,
   UpdateCycleInput,
 } from '@zamu/contracts';
 import { type DbOrTx, schema, type Tx } from '@zamu/db';
@@ -36,7 +35,7 @@ import { type ActivityEntry, recordActivities } from './activity';
 import { type Actor, authorize } from './authz';
 import type { DbContext } from './context';
 import { Conflict, Invalid, NotFound, parseInput } from './errors';
-import { findProjectByKey, loadUsers, type ProjectRow, userRef } from './internal';
+import { findProjectByKey, loadUsers, type ProjectRow, toProjectRef, userRef } from './internal';
 
 const { cycle, cycleRollover, project, task, user } = schema;
 
@@ -263,10 +262,6 @@ async function cycleCounts(
   return result;
 }
 
-function projectRef(row: ProjectRow): ProjectRef {
-  return { id: row.id, key: row.key, name: row.name };
-}
-
 async function toCycles(
   db: DbOrTx,
   projectRow: ProjectRow,
@@ -289,7 +284,7 @@ async function toCycles(
     const endedBy = row.endedById ? users.get(row.endedById) : undefined;
     return Cycle.parse({
       id: row.id,
-      project: projectRef(projectRow),
+      project: toProjectRef(projectRow),
       number: row.number,
       name: row.name,
       startsOn: row.startsOn,

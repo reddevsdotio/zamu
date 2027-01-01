@@ -1,7 +1,7 @@
 // Shared people, sign-in and API helpers for the specs. Every spec runs on the same server, so they share the
 // admin account: the first spec to run creates it through the setup page, the others sign in. Since 0.10 every
 // page lives under /w/<workspace slug>/; `w()` builds those paths for the workspace setup creates.
-import { type APIRequestContext, expect, type Page } from '@playwright/test';
+import { type APIRequestContext, type Browser, expect, type Page } from '@playwright/test';
 
 export const admin = { name: 'Ana Ruiz', email: 'ana@example.com', password: 'e2e-password-1234' };
 export const workspaceName = 'Reddevs';
@@ -182,5 +182,56 @@ export async function addAgent(
   expect(key.slice(prefix.length)).toMatch(/^\S{20,}$/);
   await reveal.getByRole('button', { name: 'I copied the key' }).click();
   await expect(reveal).toBeHidden();
+  return key;
+}
+
+/**
+ * Invites `person` as a member from `page`, the admin's, and joins as them in a context of their own, which
+ * the caller closes. Returns their page, signed in on the workspace's Home.
+ */
+export async function joinAsMember(
+  browser: Browser,
+  page: Page,
+  person: { name: string; email: string; password: string },
+): Promise<Page> {
+  await page.goto(w('/settings/members'));
+  await settle(page);
+  await page.getByRole('button', { name: 'Invite person' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Invite person' });
+  await dialog.getByLabel('Email').fill(person.email);
+  await dialog.getByRole('button', { name: 'Create invitation link' }).click();
+  const shown = page.getByRole('dialog', { name: 'Invitation link' });
+  const link = shown.locator('code, pre').filter({ hasText: '/invite/' }).first();
+  await expect(link).toBeVisible();
+  const href = (await link.textContent())?.trim() ?? '';
+
+  const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+  const guest = await context.newPage();
+  await guest.goto(href);
+  await settle(guest);
+  await guest.getByLabel('Your name').fill(person.name);
+  await guest.getByLabel('Password').fill(person.password);
+  await guest.getByRole('button', { name: 'Join workspace' }).click();
+  await expect(guest).toHaveURL(workspaceHomeURL(), { timeout: 15_000 });
+  return guest;
+}
+
+/**
+ * Creates a key for the whole workspace in Settings > Your API keys, as the person signed in on `page`. The
+ * context needs clipboard permissions.
+ */
+export async function createOwnKey(page: Page, name: string): Promise<string> {
+  await page.goto(w('/settings/my-keys'));
+  await settle(page);
+  await page.getByRole('button', { name: 'New key' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'New key' });
+  await dialog.getByLabel('Name').fill(name);
+  await dialog.getByRole('button', { name: 'Create key' }).click();
+  const reveal = page.getByRole('alertdialog');
+  await expect(reveal).toContainText('Scope: whole workspace');
+  await reveal.getByRole('button', { name: 'Copy API key' }).click();
+  const key = await page.evaluate(() => navigator.clipboard.readText());
+  expect(key).toMatch(/^zamu_live_\S{20,}$/);
+  await reveal.getByRole('button', { name: 'I copied the key' }).click();
   return key;
 }

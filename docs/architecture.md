@@ -85,6 +85,8 @@ repository links and pull requests, the archive, notifications, and usage events
   agent can't move a task to In review or Done while an item is open.
 - `waves.ts` holds the waves, the gate results and the lock rule (see [Waves and gates](#waves-and-gates)).
 - `drift.ts` decides whether a task's status is out of date (see [Status drift](#status-drift)).
+- `priority-order.ts` holds the order of tasks across projects (see [The order across
+  projects](#the-order-across-projects)).
 - `notifications.ts` writes every notification, reads the Inbox and stores the switches (see
   [Notifications](#notifications)).
 - `usage.ts` records and exports usage events (see [Usage events](#usage-events)), and `lifecycle.ts` computes
@@ -442,6 +444,29 @@ Three places read it:
 - The `drift` field of each list row (the function).
 - The Status out of date group on Home (SQL), which is one more branch of Home's query. Home's counts leave
   it out.
+
+### The order across projects
+
+A project has a level, `project.priority` (0 Low, 1 Normal, 2 High), and a place inside it,
+`project.priority_position`, null for none. Nothing writes a position yet, except that a new level clears it.
+
+`packages/core/src/priority-order.ts` holds the order, once, as SQL. `priorityOrder(task, project)` returns four
+sort keys for the two table aliases it gets:
+1. Urgent tasks, then High tasks, from any project. All other tasks tie.
+2. The project's level.
+3. The task's priority.
+4. The project's position. A project without one comes last.
+
+Two places read it, and add their own keys after it so the order is total:
+- `GROUP_ORDER` in `home.ts`, for each Home group that sorts by priority.
+- The default order and `sort=priority` of the task list in `tasks.ts`. Each key comes with its direction and
+  SQL type, so the list's cursor compares the same keys it sorts by.
+
+Inside one project keys 2 and 4 are equal for every task, so its list sorts by task priority alone.
+
+Only owners and admins set a level, through the action `project.prioritize` in `authz.ts`. `createProject` and
+`updateProject` check it before they save anything. It refuses every agent, whoever the agent acts for.
+Otherwise an agent could move its own project up.
 
 ### Creating several tasks at once
 

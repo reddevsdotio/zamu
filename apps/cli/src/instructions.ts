@@ -31,6 +31,9 @@ Basics:
   zamu whoami                                   who you act as, in which workspace, and which
                                                 project applies here
   zamu tasks list --mine --status todo,in_progress
+                                                your tasks in every project, in the order the
+                                                workspace cares about: take the first one you can
+                                                start, unless a person named another
   zamu search "failed payout"                   tasks with this text, in every project you can read
   zamu tasks show KEY                           the task, its work record and its history
   zamu tasks list --drift                       open tasks whose status is out of date, and why
@@ -128,6 +131,10 @@ const WORKING = `# Working on a task
 
 Check zamu inbox when you start and after each step: a person may have mentioned you, or assigned
 you a task. Mark what you handled read: zamu inbox read ID. Leave the rest unread.
+
+To pick a task, run zamu tasks list --mine --status todo and take the first one you can start, unless a
+person named another. The list is in the order the workspace cares about: Urgent and High tasks of any
+project come first, then the other tasks by their project's priority.
 
 1. Check the task's wave before you start. zamu tasks show KEY names its milestone and wave, and
    zamu milestones show <milestone> lists the waves and what each gate checks. A task in a locked
