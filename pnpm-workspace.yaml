@@ -5,6 +5,13 @@ packages:
 saveExact: true
 engineStrict: true
 
+# pnpm refuses a package published less than 24 hours ago. Astro 7.5.8 and its runtime were a few hours short of
+# that when apps/site was added on 1 January 2027. The exception names those two versions only, so every other
+# version is still checked. It does nothing from 2 January 2027 on and can be removed.
+minimumReleaseAgeExclude:
+  - astro@7.5.8
+  - "@astrojs/runtime@0.1.9"
+
 allowBuilds:
   electron: true
   # electron-builder pulls it in for Squirrel.Windows, which Zamu doesn't build (NSIS only); its install
