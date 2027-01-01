@@ -29,13 +29,19 @@ Download `Zamu-Setup-<version>.exe` and run it. It installs for your user only a
 rights. Or install it with winget:
 
 ```powershell
-winget install Reddevs.Zamu
+winget install Reddevs.Zamu --source winget
 ```
+
+With `--source winget`, winget skips the Microsoft Store. Without it, the winget version on a fresh Windows 11
+can stop with "Failed when searching source: msstore", and a newer one first asks you to accept the Store's
+terms.
 
 The app updates itself either way, and `winget upgrade` installs a newer release too.
 
-The installer is not signed yet. Windows SmartScreen shows "Windows protected your PC" the first time. Click
-More info, then Run anyway.
+The installer is not signed yet, so Windows SmartScreen warns about a downloaded one. Edge says the file "isn't
+commonly downloaded": open the ... menu of the download, choose Keep, then Keep anyway under the arrow next to
+Delete. With another browser, Windows shows "Windows protected your PC" when you run the installer: click More
+info, then Run anyway. winget installs the app without a warning.
 
 ### Linux
 
@@ -133,6 +139,8 @@ server, in Settings > You > Notifications (see [guide.md](guide.md#notification-
 - Pause notifications for 1 hour, in the tray, stops them for an hour. Resume notifications ends the pause
   early. Desktop notifications in App settings switches them off. Either way the unread count stays
   current.
+- On Windows, Do not disturb holds the banners back. The notifications wait in the notification center, which
+  Win+N opens. A new Windows installation can have it switched on.
 - When the server can't be reached or you are signed out, the app checks again every 5 minutes and shows no
   notifications until it gets an answer. The tray says "not signed in" or "can't reach the server".
 
@@ -238,8 +246,9 @@ Notifications wait until the server answers. Once it does, the app goes back to 
 | Flatpak             | Install the next release's bundle over it |
 
 The builds that update themselves check at launch and every 6 hours, and download in the background. When an
-update is ready, a card in the sidebar offers Restart now or On next launch. On next launch installs it when
-you quit. App settings shows the same state, with Check for updates.
+update is ready, a card in the sidebar offers Restart now or On next launch. Restart now installs it and opens
+the app again on the page you were on. On next launch installs it when you quit. App settings shows the same
+state, with Check for updates.
 
 ## Keys
 
@@ -278,8 +287,11 @@ each server's pages. The [privacy policy](privacy.md) covers the app and the ser
 
 - macOS: drag Zamu from Applications to the Trash, or run `brew uninstall --cask zamu-desktop`. Add `--zap`
   to remove its data as well.
-- Windows: Settings > Apps > Installed apps, Zamu, Uninstall, or `winget uninstall Reddevs.Zamu`. The data
-  folder stays; delete `%APPDATA%\Zamu` to remove it.
+- Windows: Settings > Apps > Installed apps, Zamu, Uninstall, or `winget uninstall Reddevs.Zamu`. This also
+  removes the `zamu://` link handler, the Open at login entry, the downloaded updates and the marker file for
+  `zamu open`. The data folder stays; delete `%APPDATA%\Zamu` to remove it. Versions up to 0.18.0 leave the
+  link handler, the login entry, the marker file and the downloads in `%LOCALAPPDATA%\zamu-desktop-updater`
+  behind.
 - `.deb`: `sudo apt remove zamu-desktop`.
 - Flatpak: `flatpak uninstall --user io.reddevs.Zamu`, with `--delete-data` to remove its data.
 - AppImage: delete the file, `~/.local/share/applications/io.reddevs.Zamu.desktop` and

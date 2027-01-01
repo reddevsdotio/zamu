@@ -267,6 +267,12 @@ export class MainWindow {
     else if (fresh) load(entry.view.webContents, `${origin}/`);
   }
 
+  /** The address a server's view is at, shown or not; null when it has no view or no page yet. */
+  serverPageUrl(id: string): string | null {
+    const contents = this.serverViews.get(id)?.view.webContents;
+    return contents && !contents.isDestroyed() ? contents.getURL() || null : null;
+  }
+
   /** Reloads a server's view at the page that failed, or its home. */
   reloadServer(id: string, url?: string): void {
     const entry = this.serverViews.get(id);

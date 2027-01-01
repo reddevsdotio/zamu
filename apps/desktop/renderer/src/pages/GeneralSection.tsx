@@ -137,7 +137,7 @@ function Updates() {
       >
         {updateText(value, busy, now())}
       </StatusLine>
-      {managed ? null : (
+      {managed || api.platform !== 'linux' ? null : (
         <p className="m-0 text-xs text-fg-3">
           Installed from Flathub or a .deb? Updates come through your package manager instead, and this button
           isn’t shown.
