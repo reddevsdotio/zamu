@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Docs shell</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="stylesheet" href="../r2/margin.css" />
+<link rel="stylesheet" href="site.css" />
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootClass }}" data-screen-label="Docs shell">
+<header class="d-top">
+<a class="z-brand" href="#home"><svg viewBox="7 7 50 50" aria-hidden="true"><path class="z-mark-ink" d="M29 26V10A19 19 0 0 0 10 29H26A3 3 0 0 0 29 26Z"/><rect class="z-mark-acc" x="35" y="10" width="19" height="19" rx="5.25"/><rect class="z-mark-ink" x="10" y="35" width="19" height="19" rx="5.25"/><path class="z-mark-ink" d="M35 38V54A19 19 0 0 0 54 35H38A3 3 0 0 0 35 38Z"/></svg>Zamu</a>
+<span class="d-sec">Docs</span>
+<span class="sp"></span>
+<button type="button" class="d-find"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><span>Search the docs</span><kbd class="d-key">/</kbd></button>
+<a class="l" href="https://github.com/reddevsdotio/zamu">GitHub</a>
+<button type="button" class="z-tog" aria-label="Switch between light and dark"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg></button>
+<a class="z-btn go sm" href="#get">Self-host it</a>
+<button type="button" class="d-ib" aria-label="Search the docs"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg></button>
+<sc-if value="{{ isMenu }}" hint-placeholder-val="{{ false }}"><button type="button" class="d-ib" aria-label="Close the menu"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></sc-if>
+<sc-if value="{{ notMenu }}" hint-placeholder-val="{{ true }}"><button type="button" class="d-ib" aria-label="Open the menu"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></svg></button></sc-if>
+</header>
+
+<sc-if value="{{ isPage }}" hint-placeholder-val="{{ true }}">
+<div>
+<div class="d-tocbar"><span>On this page</span><b>Configure</b><span class="sp"></span><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></div>
+<div class="d-body">
+<aside class="d-side" aria-label="Docs">
+<div class="d-grp"><h4>Start</h4><a href="#guide">Using the app</a><a class="on" href="#self-hosting" aria-current="page">Self-hosting</a></div>
+<div class="d-grp"><h4>Agents</h4><a href="#agents">Agents</a><a href="#api">REST API</a></div>
+<div class="d-grp"><h4>Repository</h4><a href="#repositories">Repositories and pull requests</a><a href="#backlog-md">Backlog.md</a></div>
+<div class="d-grp"><h4>Desktop and keyboard</h4><a href="#desktop">Zamu for desktop</a><a href="#keyboard">Keyboard shortcuts</a></div>
+<div class="d-grp"><h4>Reference</h4><a href="#usage">Usage analytics</a><a href="#architecture">Architecture</a><a href="#privacy">Privacy policy</a></div>
+<div class="d-grp"><h4>Contributing</h4><a href="#contributing">Contributing</a></div>
+</aside>
+<main class="d-main">
+<article class="d-art">
+<div class="d-crumb">Start</div>
+<h1>Self-hosting</h1>
+<p class="d-lead">This page is for the person who installs and runs a Zamu server. The first four sections take you from an empty directory to a running server on one machine, with an admin account and a workspace.</p>
+<p class="b">The server runs the image that each release publishes, so you clone and build nothing. <a href="#backups">Backups</a> and <a href="#upgrades">Upgrades</a> come next, because every server needs them.</p>
+
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Docker Engine with the Compose plugin. <code>docker compose version</code> prints v2 or later.</li>
+<li><code>curl</code> and <code>openssl</code>, for the two commands under <a href="#configure">Configure</a>.</li>
+<li>About 1.2 GB of disk for the Zamu and Postgres images, plus room for your data.</li>
+<li>A free TCP port for the web app. That is 3000 unless you change <code>PORT</code>.</li>
+</ul>
+
+<h2 id="configure">Configure</h2>
+<p class="b">Run these two commands in a new directory. The second one replaces a <code>.env</code> that is already there.</p>
+<div class="z-term">
+<div class="z-term-h"><span>sh</span><span class="sp"></span><button type="button" class="z-copy">Copy</button></div>
+<div class="z-term-b"><div class="c">curl -fsSLO \</div><div class="k">https://github.com/reddevsdotio/zamu/releases/latest/download/compose.yaml</div><div class="c">echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" &gt; .env</div></div>
+</div>
+<p class="b">The first command downloads <code>compose.yaml</code> from the newest release. The file names the image of that release, so the server stays on one version until you <a href="#upgrades">upgrade</a>.</p>
+<div class="d-note"><b>Don't edit compose.yaml.</b> An upgrade replaces it. Changes to the services go in a <code>compose.override.yaml</code> next to it.</div>
+<p class="b"><code>BETTER_AUTH_SECRET</code> is the only variable you must set. The others have defaults:</p>
+<div class="d-tbl" role="table">
+<div class="d-tr h" role="row"><span>Variable</span><span>Default</span><span>Meaning</span></div>
+<div class="d-tr" role="row"><span><code>BETTER_AUTH_SECRET</code></span><span>none</span><span>Signs sessions. 32 characters or more. Without it, compose and the image refuse to start.</span></div>
+<div class="d-tr" role="row"><span><code>BETTER_AUTH_URL</code></span><span><code>localhost:3000</code></span><span>The URL people type in their browser. Sign-in fails when it does not match.</span></div>
+<div class="d-tr" role="row"><span><code>PORT</code></span><span><code>3000</code></span><span>Host port the web app is published on.</span></div>
+<div class="d-tr" role="row"><span><code>APP_TIME_ZONE</code></span><span><code>UTC</code></span><span>IANA time zone, such as <code>Europe/Brussels</code>. Decides when "today" starts for cycles.</span></div>
+</div>
+
+<nav class="d-pn" aria-label="Previous and next page">
+<a href="#guide"><span>Previous</span><b>Using the app</b></a>
+<a class="nx" href="#agents"><span>Next</span><b>Agents</b></a>
+</nav>
+<div class="d-meta"><a href="https://github.com/reddevsdotio/zamu/blob/main/docs/self-hosting.md">Edit this page on GitHub</a><a href="#md">Read it as Markdown</a></div>
+</article>
+</main>
+<aside class="d-toc" aria-label="On this page">
+<h4>On this page</h4>
+<a href="#requirements">Requirements</a>
+<a class="on" href="#configure">Configure</a>
+<a href="#start">Start</a>
+<a href="#first-run">First run</a>
+<a href="#backups">Backups</a>
+<a href="#upgrades">Upgrades</a>
+<a href="#stop-or-remove">Stop or remove</a>
+<a href="#build-from-source">Build from source</a>
+<a href="#workspaces">Workspaces</a>
+<a href="#time-zone">Time zone and cycle ends</a>
+<a href="#usage-analytics">Usage analytics</a>
+<a href="#ports">Ports</a>
+<a href="#sso">Single sign-on (OIDC)</a>
+<a href="#git">Git connections and Backlog.md</a>
+<a href="#kubernetes">Kubernetes</a>
+</aside>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isNotFound }}" hint-placeholder-val="{{ false }}">
+<main class="d-404">
+<div class="code">404</div>
+<h1>This page does not exist.</h1>
+<p>The address may be old, or the page has moved. Search the docs, or start from one of these pages.</p>
+<button type="button" class="d-find"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><span>Search the docs</span><kbd class="d-key">/</kbd></button>
+<ul>
+<li><a href="#self-hosting">Self-hosting <span>Install and run a server</span></a></li>
+<li><a href="#agents">Agents <span>Keys, the CLI and the work record</span></a></li>
+<li><a href="#guide">Using the app <span>Projects, tasks, waves and the Inbox</span></a></li>
+<li><a href="#home">zamu.dev <span>Back to the front page</span></a></li>
+</ul>
+</main>
+</sc-if>
+
+<sc-if value="{{ isSearch }}" hint-placeholder-val="{{ false }}">
+<div>
+<div class="d-scrim"></div>
+<div class="d-dlg" role="dialog" aria-label="Search the docs">
+<div class="d-dlg-in"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><span>upgrade<i></i></span><kbd class="d-key">Esc</kbd></div>
+<div class="d-res-h">5 results for "upgrade"</div>
+<div class="d-res-p">Self-hosting</div>
+<div class="d-res on"><b>Upgrades</b><span>Back up the database, download the compose file of the newest release over the old one and start it.</span></div>
+<div class="d-res"><b>Configure</b><span>The file names the image of that release, so the server stays on one version until you <mark>upgrade</mark>.</span></div>
+<div class="d-res"><b>Kubernetes</b><span>Migrations run as a Helm hook Job before every install and <mark>upgrade</mark>.</span></div>
+<div class="d-res-p">Agents</div>
+<div class="d-res"><b>Install, upgrade and other ways to run it</b><span>To <mark>upgrade</mark>, run npm update --global @reddevs/zamu or brew upgrade reddevsdotio/tap/zamu.</span></div>
+<div class="d-res-p">Zamu for desktop</div>
+<div class="d-res"><b>Install on macOS</b><span>The app is signed and notarized, and it updates itself, so brew <mark>upgrade</mark> leaves it alone.</span></div>
+<div class="d-dlg-f"><span><kbd class="d-key">↑</kbd> <kbd class="d-key">↓</kbd> to move</span><span><kbd class="d-key">Enter</kbd> to open</span><span><kbd class="d-key">Esc</kbd> to close</span></div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{
+  "theme": { "editor": "enum", "options": ["light", "dark"], "default": "light" },
+  "size": { "editor": "enum", "options": ["desk", "phone"], "default": "desk" },
+  "view": { "editor": "enum", "options": ["page", "search", "menu", "notfound"], "default": "page" }
+}'>
+class Component extends DCLogic {
+  renderVals() {
+    const theme = this.props.theme ?? 'light';
+    const size = this.props.size ?? 'desk';
+    const view = this.props.view ?? 'page';
+    // The menu is the sidebar, which a phone shows in place of the article.
+    const isMenu = view === 'menu';
+    return {
+      rootClass: 'zs d-root ' + theme + ' ' + size + (isMenu ? ' d-menu' : ''),
+      isMenu, notMenu: !isMenu,
+      isPage: view !== 'notfound', isNotFound: view === 'notfound', isSearch: view === 'search'
+    };
+  }
+}
+</script>
+</body>
+</html>

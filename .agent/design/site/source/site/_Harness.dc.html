@@ -16,15 +16,20 @@
 <sc-if value="{{ isA }}" hint-placeholder-val="{{ true }}"><dc-import name="LandA" theme="{{ theme }}" size="{{ size }}" hint-size="1440px,900px"></dc-import></sc-if>
 <sc-if value="{{ isB }}" hint-placeholder-val="{{ false }}"><dc-import name="LandB" theme="{{ theme }}" size="{{ size }}" hint-size="1440px,900px"></dc-import></sc-if>
 <sc-if value="{{ isC }}" hint-placeholder-val="{{ false }}"><dc-import name="LandC" theme="{{ theme }}" size="{{ size }}" hint-size="1440px,900px"></dc-import></sc-if>
+<sc-if value="{{ isD }}" hint-placeholder-val="{{ false }}"><dc-import name="DocsShell" theme="{{ theme }}" size="{{ size }}" view="{{ view }}" hint-size="1440px,900px"></dc-import></sc-if>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{}'>
 class Component extends DCLogic {
   renderVals() {
-    // #<a|b|c>-<light|dark>-<desk|phone>, for the PNG export.
+    // #<a|b|c>-<light|dark>-<desk|phone> for a landing page, and
+    // #d-<light|dark>-<desk|phone>-<page|search|menu|notfound> for the docs shell. For the PNG export.
     const h = (window.location.hash || '#a-light-desk').slice(1).split('-');
     const d = h[0] || 'a';
-    return { theme: h[1] || 'light', size: h[2] || 'desk', isA: d === 'a', isB: d === 'b', isC: d === 'c' };
+    return {
+      theme: h[1] || 'light', size: h[2] || 'desk', view: h[3] || 'page',
+      isA: d === 'a', isB: d === 'b', isC: d === 'c', isD: d === 'd'
+    };
   }
 }
 </script>
