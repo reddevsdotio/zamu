@@ -1,5 +1,5 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -112,6 +112,25 @@ describe('D-Bus wire format', () => {
 
 // Against a real bus: dbus-daemon checks every message it gets, so a framing or padding mistake makes it
 // drop the connection. The portal is played by a second connection that owns its bus name.
+//
+// The bus gets its own config instead of `--session`, which also loads the machine's service files. With
+// those, calling the portal's name while nobody owns it starts the desktop's real portal on this bus. That
+// portal could write an autostart entry. Its backend also outlives the daemon and holds the test worker's
+// stderr open, so Vitest never exits.
+const busConfig = (socketPath: string) => `<!DOCTYPE busconfig PUBLIC
+ "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>session</type>
+  <listen>unix:path=${socketPath}</listen>
+  <auth>EXTERNAL</auth>
+  <policy context="default">
+    <allow send_destination="*" eavesdrop="true"/>
+    <allow eavesdrop="true"/>
+    <allow own="*"/>
+  </policy>
+</busconfig>
+`;
 const hasDaemon = (() => {
   try {
     execFileSync('dbus-daemon', ['--version'], { stdio: 'ignore' });
@@ -129,15 +148,11 @@ describe.skipIf(!hasDaemon)('on a real session bus', () => {
 
   beforeAll(async () => {
     folder = mkdtempSync(join(tmpdir(), 'zamu-dbus-'));
+    const config = join(folder, 'bus.conf');
+    writeFileSync(config, busConfig(join(folder, 'bus')));
     daemon = spawn(
       'dbus-daemon',
-      [
-        '--session',
-        '--nofork',
-        '--nopidfile',
-        '--print-address=1',
-        `--address=unix:path=${join(folder, 'bus')}`,
-      ],
+      [`--config-file=${config}`, '--nofork', '--nopidfile', '--print-address=1'],
       { stdio: ['ignore', 'pipe', 'inherit'] },
     );
     address = await new Promise<string>((resolve, reject) => {
@@ -171,6 +186,18 @@ describe.skipIf(!hasDaemon)('on a real session bus', () => {
         member: 'Nothing',
       }),
     ).rejects.toMatchObject({ name: 'org.freedesktop.DBus.Error.ServiceUnknown' });
+    connection.close();
+  });
+
+  it("can't start the machine's own services", async () => {
+    const connection = await DBusConnection.open(socket(), uid);
+    const names = await connection.call({
+      destination: 'org.freedesktop.DBus',
+      path: '/org/freedesktop/DBus',
+      interface: 'org.freedesktop.DBus',
+      member: 'ListActivatableNames',
+    });
+    expect(names.body[0]).toEqual(['org.freedesktop.DBus']);
     connection.close();
   });
 
