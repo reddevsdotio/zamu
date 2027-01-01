@@ -16,6 +16,9 @@ self-hosting, [CONTRIBUTING.md](CONTRIBUTING.md) walks through the local setup a
 ## Stack
 
 - TypeScript in strict mode, Node 24, pnpm workspaces. Dependencies are pinned to exact versions.
+- The root pins `vite` to the version `apps/web` and `apps/desktop` use, so the workspace has one Vitest build.
+  Change the three together. Without the root pin, Vitest takes the newest Vite any package brings, and
+  `apps/desktop` stops type checking.
 - Web: TanStack Start (React 19, Vite) on Nitro, TanStack Query, React Aria Components, Tailwind CSS v4.
 - API: oRPC with Zod contracts, served as REST with an OpenAPI document at `/api/v1`.
 - Auth: Better Auth (email and password, one OpenID Connect provider, workspaces, API keys).
