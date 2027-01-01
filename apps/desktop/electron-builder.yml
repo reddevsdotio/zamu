@@ -13,7 +13,7 @@
 
 appId: io.reddevs.Zamu
 productName: Zamu
-copyright: Copyright © 2026 Reddevs
+copyright: Copyright © 2026 RedDevs
 
 directories:
   buildResources: build
@@ -34,7 +34,7 @@ extraMetadata:
   main: dist/main/index.cjs
   homepage: https://github.com/reddevsdotio/zamu
   author:
-    name: Reddevs
+    name: RedDevs
     email: contact@reddevs.io
   # Electron uses it as the Linux app id (WM_CLASS, Wayland app_id) and as the desktop file that
   # setAsDefaultProtocolClient registers; linux.syncDesktopName names the installed file after it.
@@ -107,8 +107,8 @@ linux:
   category: Office;ProjectManagement
   synopsis: Zamu for desktop
   description: Inbox notifications, zamu:// links and your Zamu servers in one window.
-  maintainer: Reddevs <contact@reddevs.io>
-  vendor: Reddevs
+  maintainer: RedDevs <contact@reddevs.io>
+  vendor: RedDevs
   target:
     - AppImage
     - deb

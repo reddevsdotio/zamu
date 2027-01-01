@@ -14,6 +14,7 @@
   Notifications use the notification portal. The marker file for `zamu open` stays in the Flatpak's own
   folder, `~/.var/app/io.reddevs.Zamu/.local/state`, where `zamu open` now looks too.
 - Windows lists the app as "Zamu" in Installed apps, without the version.
+- The license and the desktop app name the publisher as RedDevs, as the privacy policy does. It was Reddevs.
 
 ## 0.17.0
 
