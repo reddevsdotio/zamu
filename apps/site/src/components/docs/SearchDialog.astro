@@ -1,0 +1,41 @@
+---
+// The search of the docs. Starlight builds the Pagefind index of the site, and this dialog asks it directly, because
+// Pagefind's own interface has no arrow keys and can't be laid out as the design. src/docs/search.ts runs it.
+import SearchIcon from './SearchIcon.astro';
+---
+
+<dialog class="d-dlg" id="docs-search" aria-label="Search the docs">
+  <div class="d-dlg-box">
+    <div class="d-dlg-in">
+      <SearchIcon />
+      <input
+        type="text"
+        placeholder="Search the docs"
+        aria-label="Search the docs"
+        role="combobox"
+        aria-controls="docs-search-results"
+        aria-expanded="false"
+        aria-autocomplete="list"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        enterkeyhint="go"
+      >
+      <button type="button" class="d-key" data-close-search aria-label="Close search">Esc</button>
+    </div>
+    <div class="d-res-h" role="status"></div>
+    <div class="d-res-list" id="docs-search-results" role="listbox" aria-label="Results"></div>
+    <div class="d-dlg-f" aria-hidden="true">
+      <span><kbd class="d-key">↑</kbd> <kbd class="d-key">↓</kbd> to move</span>
+      <span><kbd class="d-key">Enter</kbd> to open</span>
+      <span><kbd class="d-key">Esc</kbd> to close</span>
+    </div>
+  </div>
+</dialog>
+
+<script>
+import { startSearch } from '../../docs/search';
+
+const dialog = document.querySelector<HTMLDialogElement>('#docs-search');
+if (dialog) startSearch(dialog);
+</script>

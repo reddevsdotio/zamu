@@ -1,9 +1,9 @@
-// The docs collection that Starlight renders. It reads src/content/docs.
+// The docs collection that Starlight renders. Its pages are the files in docs/ and CONTRIBUTING.md of the repository.
 
 import { defineCollection } from 'astro:content';
-import { docsLoader } from '@astrojs/starlight/loaders';
 import { docsSchema } from '@astrojs/starlight/schema';
+import { repositoryDocsLoader } from './docs/loader';
 
 export const collections = {
-  docs: defineCollection({ loader: docsLoader(), schema: docsSchema() }),
+  docs: defineCollection({ loader: repositoryDocsLoader(), schema: docsSchema() }),
 };

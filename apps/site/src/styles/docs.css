@@ -1,5 +1,6 @@
-/* Starlight's variables, set from the app's tokens. The tokens change with the theme, so one list serves light
- * and dark. Starlight keeps its own values in a cascade layer, and these win because they are outside one. */
+/* The docs shell: Starlight's variables set from the app's tokens, then the bar, the sidebar, the article and the
+ * search dialog of the design. The tokens change with the theme, so one list serves light and dark. Starlight keeps
+ * its own rules in a cascade layer, and these win because they are outside one. */
 :root {
   --sl-font: var(--font-sans);
   --sl-font-mono: var(--font-code);
@@ -33,4 +34,764 @@
   --sl-shadow-sm: var(--shadow-card);
   --sl-shadow-md: var(--shadow-pop);
   --sl-shadow-lg: var(--shadow-lift);
+
+  --sl-line-height: 1.55;
+  --sl-line-height-headings: 1.15;
+  --sl-text-h1: 46px;
+  --sl-text-h2: 29px;
+  --sl-text-h3: 22px;
+  --sl-text-h4: 16px;
+
+  --sl-nav-height: 64px;
+  --sl-mobile-toc-height: 44px;
+  --sl-sidebar-width: 292px;
+  --sl-content-width: 720px;
+  --sl-content-gap-y: 12px;
+  --sl-main-pad: 52px clamp(28px, 4.5vw, 64px) 72px;
+
+  /* The gutter of the bar and of the sidebar. */
+  --docs-pad: 28px;
+  --docs-toc-width: 248px;
+}
+
+@media (width >= 72rem) {
+  :root {
+    --sl-mobile-toc-height: 0px;
+  }
+}
+
+@media (width < 50rem) {
+  :root {
+    --sl-text-h1: 36px;
+    --sl-text-h2: 25px;
+    --sl-text-h3: 20px;
+    --sl-nav-height: 58px;
+    --sl-main-pad: 28px var(--docs-pad) 48px;
+    --docs-pad: var(--pad);
+  }
+}
+
+/* ---------- the bar ---------- */
+.page > .header {
+  padding: 0;
+}
+.d-top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 100%;
+  padding-inline: var(--docs-pad);
+}
+.d-top .sp {
+  flex: 1;
+}
+.d-top .z-brand {
+  font-size: 17px;
+}
+.d-top .d-sec {
+  margin-left: -8px;
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+  color: var(--fg-2);
+  font-size: 15px;
+  font-weight: 500;
+}
+.d-top a.l {
+  color: var(--fg-2);
+  font-size: 14.5px;
+  font-weight: 500;
+}
+.d-top :is(.d-sec, a.l):hover {
+  color: var(--fg);
+}
+.d-find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 300px;
+  height: 36px;
+  padding: 0 8px 0 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--fg-3);
+  font-family: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+.d-find:hover {
+  background: var(--surface-hover);
+  color: var(--fg-2);
+}
+.d-find svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.d-find span {
+  flex: 1;
+  text-align: left;
+}
+.d-key {
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--kbd-bg);
+  color: var(--fg-2);
+  font-family: var(--font-code);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.d-ib {
+  display: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--fg-2);
+  cursor: pointer;
+}
+.d-ib:hover {
+  background: var(--bg-lane);
+  color: var(--fg);
+}
+.d-ib svg {
+  width: 17px;
+  height: 17px;
+}
+.d-menu {
+  position: fixed;
+  z-index: var(--sl-z-index-navbar);
+  top: 11px;
+  right: var(--docs-pad);
+}
+.d-menu:has(~ :popover-open) .d-menu-open,
+.d-menu:not(:has(~ :popover-open)) .d-menu-close {
+  display: none;
+}
+
+/* ---------- the sidebar ---------- */
+.sidebar-pane {
+  scrollbar-gutter: auto;
+}
+.sidebar-content {
+  display: block;
+  padding: 0;
+}
+.d-side {
+  padding: 28px 16px 48px var(--docs-pad);
+}
+.d-grp {
+  margin-bottom: 22px;
+}
+.d-grp > p {
+  margin: 0 0 6px;
+  padding: 0 10px;
+  color: var(--fg-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.d-grp ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.d-grp a {
+  display: block;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--fg-2);
+  font-size: 14.5px;
+  text-decoration: none;
+}
+.d-grp a:hover {
+  color: var(--fg);
+}
+.d-grp a[aria-current] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+/* ---------- the columns ---------- */
+.content-panel {
+  padding: 0;
+}
+.content-panel + .content-panel {
+  border-top: 0;
+}
+.content-panel > .sl-container {
+  margin-inline: auto;
+}
+.content-panel > .sl-container > * + * {
+  margin-top: 0;
+}
+@media (width >= 72rem) {
+  .right-sidebar-container {
+    width: var(--docs-toc-width);
+  }
+  [data-has-sidebar][data-has-toc] .main-pane {
+    width: calc(100% - var(--docs-toc-width));
+  }
+}
+
+/* ---------- the article ---------- */
+.d-crumb {
+  margin: 0 0 10px;
+  color: var(--fg-3);
+  font-size: 13.5px;
+}
+.d-head h1,
+.d-404 h1 {
+  margin: 0;
+  color: var(--fg);
+  font-family: var(--font-serif);
+  font-size: var(--sl-text-h1);
+  font-weight: 500;
+  letter-spacing: -0.016em;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+.sl-markdown-content {
+  color: var(--fg);
+}
+.sl-markdown-content p {
+  text-wrap: pretty;
+}
+/* The first paragraph says who the page is for, and the design sets it larger. */
+.sl-markdown-content > p:first-child {
+  margin-top: 16px;
+  color: var(--fg-2);
+  font-size: 18.5px;
+}
+.sl-markdown-content :is(h2, h3) {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.sl-markdown-content .sl-heading-wrapper.level-h2 {
+  margin-top: 48px;
+}
+.sl-markdown-content .sl-heading-wrapper.level-h3 {
+  margin-top: 34px;
+}
+.sl-markdown-content .sl-heading-wrapper.level-h4 {
+  margin-top: 26px;
+}
+.sl-markdown-content .sl-anchor-link {
+  color: var(--fg-3);
+}
+.sl-markdown-content :is(ul, ol) {
+  padding-left: 22px;
+}
+.sl-markdown-content li + li:not(.not-content *) {
+  margin-top: 6px;
+}
+.sl-markdown-content li > :last-child:not(a, strong, em, del, code) {
+  margin-bottom: 0;
+}
+.sl-markdown-content a:not(.sl-anchor-link, .not-content *) {
+  color: var(--accent-text);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.sl-markdown-content :not(pre, .not-content *) > code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--kbd-bg);
+  color: var(--fg);
+  font-size: 0.86em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.sl-markdown-content strong {
+  font-weight: 600;
+}
+.sl-markdown-content img {
+  margin-top: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.sl-markdown-content blockquote {
+  margin-top: 20px;
+  padding: 14px 18px;
+  border: 0;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--accent-soft);
+  font-size: 15px;
+}
+
+/* ---------- code blocks ----------
+ * A long line scrolls inside its card. */
+.sl-markdown-content .d-code {
+  margin-block: 18px 0;
+  margin-inline: 0;
+}
+.d-code .z-term-h {
+  font-family: var(--font-sans);
+}
+.sl-markdown-content .d-code pre {
+  margin: 0;
+  overflow-x: auto;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--font-code);
+  font-size: 13px;
+  line-height: 1.75;
+  white-space: pre;
+}
+.d-code :is(.o, .out)::before {
+  content: '  ';
+}
+.d-code .c::before {
+  color: var(--fg-3);
+  content: '$ ';
+}
+.d-code :is(.o, .out) {
+  color: var(--fg-2);
+}
+
+/* ---------- tables ---------- */
+.sl-markdown-content table {
+  display: table;
+  width: 100%;
+  margin-top: 18px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-collapse: separate;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: 14px;
+}
+.sl-markdown-content :is(th, td) {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line-soft);
+  overflow-wrap: break-word;
+}
+.sl-markdown-content :is(th, td):first-child {
+  padding-left: 14px;
+}
+.sl-markdown-content :is(th, td):last-child {
+  padding-right: 14px;
+}
+.sl-markdown-content tr:last-child td {
+  border-bottom: 0;
+}
+.sl-markdown-content th {
+  background: var(--bg-lane);
+  color: var(--fg-2);
+  font-size: 12.5px;
+}
+.sl-markdown-content td:last-child {
+  color: var(--fg-2);
+}
+
+/* Long names of variables would push a table out of a narrow article. */
+@media (width < 80rem) {
+  .sl-markdown-content td code {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ---------- the end of a page ---------- */
+.d-pn {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 60px;
+}
+.d-pn a {
+  display: block;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--fg);
+  text-decoration: none;
+}
+.d-pn a:hover {
+  background: var(--surface-hover);
+}
+.d-pn .nx {
+  grid-column: 2;
+  text-align: right;
+}
+.d-pn span {
+  display: block;
+  color: var(--fg-3);
+  font-size: 12.5px;
+}
+.d-pn b {
+  font-size: 16px;
+  font-weight: 600;
+}
+.d-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 13.5px;
+}
+.d-meta a {
+  color: var(--fg-2);
+  font-weight: 500;
+  text-decoration: none;
+}
+.d-meta a:hover {
+  color: var(--fg);
+}
+
+/* ---------- search ---------- */
+.d-dlg {
+  width: 660px;
+  max-width: calc(100% - 40px);
+  max-height: calc(100dvh - 176px);
+  margin: 88px auto auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--surface-pop);
+  color: var(--fg);
+  box-shadow: var(--shadow-pop);
+  font-size: 16px;
+}
+.d-dlg::backdrop {
+  background: var(--scrim);
+}
+body:has(.d-dlg[open]) {
+  overflow: hidden;
+}
+.d-dlg-box {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+.d-dlg-in {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.d-dlg-in svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--fg-3);
+}
+.d-dlg-in input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  caret-color: var(--accent);
+  font: inherit;
+  font-size: 17px;
+}
+/* The caret shows the focus, which never leaves the field while the dialog is open. */
+.zs .d-dlg-in input:focus-visible {
+  outline: 0;
+}
+.d-dlg-in input::placeholder {
+  color: var(--fg-3);
+  opacity: 1;
+}
+.zs .d-dlg-in .d-key {
+  font-family: var(--font-code);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+.d-res-h {
+  flex: none;
+  padding: 12px 16px 4px;
+  color: var(--fg-3);
+  font-size: 12.5px;
+}
+.d-res-h:empty {
+  display: none;
+}
+.d-res-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.d-res-p {
+  padding: 10px 16px 2px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.d-res {
+  display: block;
+  margin: 2px 8px;
+  padding: 8px 10px 9px;
+  border-radius: var(--radius-md);
+}
+.d-res[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+.d-res b {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+.d-res span {
+  display: block;
+  margin-top: 2px;
+  color: var(--fg-2);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.d-res mark {
+  background: transparent;
+  color: var(--accent-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.d-dlg-f {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  margin-top: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--fg-3);
+  font-size: 12.5px;
+}
+
+/* ---------- 404 ---------- */
+.d-404 {
+  max-width: 572px;
+  margin: 0 auto;
+  padding: 68px 0 88px;
+  color: var(--fg-2);
+}
+.d-404 .code {
+  margin: 0;
+  color: var(--fg-3);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.d-404 h1 {
+  margin-top: 10px;
+}
+.d-404 h1 + p {
+  margin: 14px 0 0;
+  font-size: 17.5px;
+}
+.d-404 .d-find {
+  width: 100%;
+  height: 46px;
+  margin-top: 28px;
+  font-size: 15.5px;
+}
+.d-404 ul {
+  margin: 26px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line-soft);
+  list-style: none;
+}
+.d-404 li {
+  margin: 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.d-404 li a {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 13px 2px;
+  color: var(--fg);
+  font-weight: 600;
+  text-decoration: none;
+}
+.d-404 li a:hover {
+  color: var(--accent-text);
+}
+.d-404 li a span {
+  color: var(--fg-3);
+  font-size: 14.5px;
+  font-weight: 400;
+}
+/* The design shows no sidebar here. A phone still gets it from the menu button. */
+@media (width >= 50rem) {
+  html:has(.d-404) .main-frame {
+    padding-inline-start: 0;
+  }
+  html:has(.d-404) .sidebar-pane {
+    display: none;
+  }
+}
+
+/* ---------- On this page ---------- */
+.right-sidebar {
+  width: var(--docs-toc-width);
+  border-inline-start: 0;
+}
+.right-sidebar-panel {
+  padding: 56px 28px 40px 4px;
+}
+.right-sidebar-panel .sl-container {
+  width: auto;
+  max-width: none;
+}
+.right-sidebar-panel h2 {
+  margin: 0 0 10px;
+  color: var(--fg-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.55;
+  text-transform: uppercase;
+}
+.right-sidebar-panel li a {
+  padding: 5px 0 5px 14px;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--fg-3);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.right-sidebar-panel li a:hover {
+  color: var(--fg);
+}
+.right-sidebar-panel li a[aria-current='true'] {
+  border-left-color: var(--accent);
+  color: var(--fg);
+  font-weight: 500;
+}
+mobile-starlight-toc nav {
+  top: var(--sl-nav-height);
+  border-top: 0;
+}
+mobile-starlight-toc summary {
+  height: 44px;
+  padding: 0 var(--docs-pad);
+  color: var(--fg-2);
+  font-size: 14px;
+  cursor: pointer;
+}
+mobile-starlight-toc .toggle {
+  display: contents;
+}
+mobile-starlight-toc .caret {
+  order: 1;
+  margin-left: auto;
+  color: var(--fg-2);
+  transform: rotate(90deg);
+}
+mobile-starlight-toc details[open] .caret {
+  transform: rotate(-90deg);
+}
+mobile-starlight-toc .display-current {
+  font-weight: 600;
+}
+mobile-starlight-toc .dropdown {
+  border-width: 0 0 1px;
+}
+mobile-starlight-toc .dropdown a {
+  --pad-inline: var(--docs-pad);
+  border-color: var(--line-soft);
+}
+
+/* ---------- phone ---------- */
+@media (width < 50rem) {
+  .d-top {
+    gap: 8px;
+    padding-right: calc(var(--docs-pad) + 44px);
+  }
+  .d-top .d-sec {
+    margin-left: 0;
+  }
+  .d-top :is(a.l, .d-find, .z-btn) {
+    display: none;
+  }
+  .d-ib {
+    display: grid;
+  }
+  .d-side {
+    padding: 20px var(--docs-pad) 40px;
+  }
+  .d-grp a {
+    padding: 9px 10px;
+    font-size: 16px;
+  }
+  .sl-markdown-content {
+    font-size: 15.5px;
+  }
+  .sl-markdown-content > p:first-child {
+    font-size: 16.5px;
+  }
+  .sl-markdown-content .sl-heading-wrapper.level-h2 {
+    margin-top: 36px;
+  }
+  .sl-markdown-content .d-code pre {
+    font-size: var(--text-xs);
+  }
+  /* A table drops its header and stacks each row. table-labels.ts adds the names of the columns. */
+  .sl-markdown-content thead {
+    display: none;
+  }
+  .sl-markdown-content :is(table, tbody, tr, td) {
+    display: block;
+  }
+  .sl-markdown-content :is(tbody, tr) {
+    margin: 0;
+  }
+  .sl-markdown-content tr {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .sl-markdown-content tr:last-child {
+    border-bottom: 0;
+  }
+  .sl-markdown-content td,
+  .sl-markdown-content td:is(:first-child, :last-child) {
+    padding: 0;
+    border: 0;
+  }
+  .sl-markdown-content td + td {
+    margin-top: 2px;
+  }
+  .sl-markdown-content td[data-label]:not(:empty)::before {
+    margin-right: 8px;
+    color: var(--fg-3);
+    font-size: 12.5px;
+    content: attr(data-label);
+  }
+  .d-pn {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 40px;
+  }
+  .d-pn .nx {
+    grid-column: auto;
+  }
+  .d-dlg {
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+  }
+  .d-404 {
+    padding: 28px 0 32px;
+  }
+  .d-404 li a {
+    flex-direction: column;
+    gap: 2px;
+  }
 }
