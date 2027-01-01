@@ -83,6 +83,10 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
 - `node apps/cli/scripts/npm-package.ts --version 0.0.1 --check` builds the folder npm gets (the bundle with
   that version), installs it into an empty directory and runs `zamu --version` there. On `X.Y.Z` tags the
   release workflow publishes it and updates the Homebrew tap.
+- `node apps/cli/scripts/compose-file.ts --image <image:tag>` prints the `compose.yaml` a release carries. That
+  is `docker-compose.yml` without the build, for one pinned image. `X.Y.Z` and `X.Y.Z-rc.N` tags upload it to the
+  GitHub release, and the quick start downloads it from `releases/latest/download/compose.yaml`. The script reads
+  `docker-compose.yml` on every run, so change only that file. Its test fails when the edits no longer apply.
 - Zamu for desktop: `pnpm --filter zamu-desktop build`, then `start` opens it (add `localhost:3000` against
   `pnpm dev`). `test`, `typecheck`, `pack` (unpacked app) and `dist` (this OS's installers) work the same way,
   and `icons` renders `apps/desktop/build` again after a drawing in `build/svg` changes. `X.Y.Z` tags build
@@ -216,8 +220,8 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   breaking changes with `!`, as in `refactor!: rename project-management to Zamu`.
 - Branch from `main` with a prefix that matches the type: `feat/...`, `fix/...`, `docs/...`, `chore/...`.
 - Open a pull request against `main`. The CI workflow (`.github/workflows/ci.yml`) runs five jobs, and all
-  must pass: `lint`, `typecheck`, `test` (with a Postgres service), `docker-build` (builds the image and
-  waits for `/api/healthz`) and `e2e`.
+  must pass: `lint`, `typecheck`, `test` (with a Postgres service), `docker-build` (builds the image, starts
+  it from `docker-compose.yml` and from the release's `compose.yaml`, and waits for `/api/healthz`) and `e2e`.
 
 ## Security
 

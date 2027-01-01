@@ -86,15 +86,16 @@ prints how to work a task, and `zamu agents` writes a pointer to it into the rep
 ## Quickstart
 
 You need Docker with the Compose plugin.
-1. Start the server:
+1. Start the server. Run these in a new directory:
 
    ```sh
-   git clone https://github.com/reddevsdotio/zamu.git
-   cd zamu
-   cp .env.example .env
-   # set BETTER_AUTH_SECRET in .env, for example to the output of: openssl rand -base64 32
-   docker compose up -d --build
+   curl -fsSLO https://github.com/reddevsdotio/zamu/releases/latest/download/compose.yaml
+   echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" > .env
+   docker compose up -d
    ```
+
+   The first command downloads the compose file of the newest release, which runs the published image
+   `ghcr.io/reddevsdotio/zamu`. You clone and build nothing.
 
 2. Open http://localhost:3000, create the admin account and name your workspace.
 
@@ -116,7 +117,8 @@ You need Docker with the Compose plugin.
    Then set `ZAMU_URL` and `ZAMU_KEY` as described in [docs/agents.md](docs/agents.md).
 
 For a real deployment, read [docs/self-hosting.md](docs/self-hosting.md) first. It covers configuration,
-backups and upgrades, and [installing on Kubernetes](docs/self-hosting.md#kubernetes) with the Helm chart.
+backups and upgrades, [building from source](docs/self-hosting.md#build-from-source) and
+[installing on Kubernetes](docs/self-hosting.md#kubernetes) with the Helm chart.
 
 ## Zamu for desktop
 
