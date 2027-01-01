@@ -46,7 +46,7 @@ import { type Actor, authorize } from './authz';
 import { enqueueBacklogRefreshes } from './backlog/refresh';
 import type { GitContext, ProviderFactory } from './context';
 import { Conflict, Invalid, isUniqueViolation, NotFound, parseInput } from './errors';
-import { loadUsers, userRef } from './internal';
+import { loadUsers, toProjectRef, userRef } from './internal';
 import type { JobQueue } from './jobs';
 import { decryptSecret, EncryptionKeyMissing, encryptSecret, isEncryptionReady } from './secrets';
 
@@ -323,6 +323,7 @@ async function usesOf(db: DbOrTx, connectionIds: string[]): Promise<Map<string, 
       id: project.id,
       key: project.key,
       name: project.name,
+      priority: project.priority,
     })
     .from(backlogSource)
     .innerJoin(project, eq(project.id, backlogSource.projectId))
@@ -331,7 +332,7 @@ async function usesOf(db: DbOrTx, connectionIds: string[]): Promise<Map<string, 
   for (const row of rows) {
     if (!row.connectionId) continue;
     const list = uses.get(row.connectionId) ?? [];
-    list.push({ id: row.id, key: row.key, name: row.name, paused: row.state === 'paused' });
+    list.push({ ...toProjectRef(row), paused: row.state === 'paused' });
     uses.set(row.connectionId, list);
   }
   return uses;
@@ -505,7 +506,13 @@ export async function deleteConnection(
   return ctx.db.transaction(async (tx) => {
     const row = await findConnection(tx, actor.workspaceId, parsed.id, { forUpdate: true });
     const affected = await tx
-      .select({ sourceId: backlogSource.id, id: project.id, key: project.key, name: project.name })
+      .select({
+        sourceId: backlogSource.id,
+        id: project.id,
+        key: project.key,
+        name: project.name,
+        priority: project.priority,
+      })
       .from(backlogSource)
       .innerJoin(project, eq(project.id, backlogSource.projectId))
       .where(and(eq(backlogSource.connectionId, row.id), ne(backlogSource.state, 'detached')))
@@ -533,7 +540,7 @@ export async function deleteConnection(
       .where(and(eq(repositoryLink.connectionId, row.id), eq(repositoryLink.workspaceId, actor.workspaceId)));
     // connection_id of Backlog.md sources is set null by the foreign key.
     await tx.delete(gitConnection).where(eq(gitConnection.id, row.id));
-    const pausedProjects: ProjectRef[] = affected.map(({ id, key, name }) => ({ id, key, name }));
+    const pausedProjects: ProjectRef[] = affected.map(toProjectRef);
     return { id: row.id, pausedProjects };
   });
 }

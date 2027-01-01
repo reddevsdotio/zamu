@@ -11,9 +11,24 @@ import {
 
 const now = new Date('2026-10-22T12:00:00Z');
 const minutesAgo = (m: number) => new Date(now.getTime() - m * 60_000);
-const pay = { id: '20000000-0000-4000-8000-000000000001', key: 'PAY', name: 'Payments' };
-const cli = { id: '20000000-0000-4000-8000-000000000002', key: 'CLI', name: 'pm CLI' };
-const docs = { id: '20000000-0000-4000-8000-000000000003', key: 'DOCS', name: 'Docs' };
+const pay = {
+  id: '20000000-0000-4000-8000-000000000001',
+  key: 'PAY',
+  name: 'Payments',
+  priority: 'normal' as const,
+};
+const cli = {
+  id: '20000000-0000-4000-8000-000000000002',
+  key: 'CLI',
+  name: 'pm CLI',
+  priority: 'normal' as const,
+};
+const docs = {
+  id: '20000000-0000-4000-8000-000000000003',
+  key: 'DOCS',
+  name: 'Docs',
+  priority: 'normal' as const,
+};
 
 describe('settings format', () => {
   it('formats last active like the design', () => {

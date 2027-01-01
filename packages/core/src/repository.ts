@@ -52,6 +52,7 @@ import {
   type ProjectRow,
   sourceIsActive,
   sourceMirrors,
+  toProjectRef,
 } from './internal';
 import { type JobQueue, REPOSITORY_POLL_CRON_MINUTE, REPOSITORY_SYNC } from './jobs';
 import { applyRequest } from './pull-requests';
@@ -408,7 +409,7 @@ async function toSettings(
       : [];
   const host = repository && projectRow.repository ? repositoryHost(projectRow.repository, repository) : null;
   return RepositorySettingsSchema.parse({
-    project: { id: projectRow.id, key: projectRow.key, name: projectRow.name },
+    project: toProjectRef(projectRow),
     repository: projectRow.repository,
     provider: connection?.provider ?? (host ? providerForHost(host) : null),
     connection: connection ?? null,

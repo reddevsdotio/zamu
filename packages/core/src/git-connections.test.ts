@@ -405,8 +405,20 @@ describe('git connections', () => {
       const listed = list.items.find((item) => item.id === connection.id);
       expect(listed?.usedBy).toEqual(
         [
-          { id: healthy.project.id, key: healthy.project.key, name: healthy.project.name, paused: false },
-          { id: paused.project.id, key: paused.project.key, name: paused.project.name, paused: true },
+          {
+            id: healthy.project.id,
+            key: healthy.project.key,
+            name: healthy.project.name,
+            priority: 'normal',
+            paused: false,
+          },
+          {
+            id: paused.project.id,
+            key: paused.project.key,
+            name: paused.project.name,
+            priority: 'normal',
+            paused: true,
+          },
         ].sort((a, b) => a.key.localeCompare(b.key)),
       );
       expect(list.items.map((item) => item.id)).not.toContain(foreign.id);
@@ -647,7 +659,7 @@ describe('git connections', () => {
       expect(result.id).toBe(connection.id);
       expect(result.pausedProjects).toEqual(
         [a.project, b.project]
-          .map(({ id, key, name }) => ({ id, key, name }))
+          .map(({ id, key, name }) => ({ id, key, name, priority: 'normal' }))
           .sort((x, y) => x.key.localeCompare(y.key)),
       );
 

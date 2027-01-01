@@ -12,6 +12,7 @@ import {
   CommentId,
   CycleId,
   CycleState,
+  DEFAULT_PROJECT_PRIORITY,
   DriftKind,
   GateResultState,
   GateState,
@@ -33,6 +34,7 @@ import {
   ProjectId,
   ProjectKey,
   ProjectOwnedField,
+  ProjectPriority,
   RowId,
   TaskKey,
   TaskOwnedField,
@@ -72,6 +74,8 @@ export const ProjectRef = z.object({
   id: ProjectId,
   key: ProjectKey,
   name: z.string(),
+  /** M12: the project's priority level. The default covers servers from before M12. */
+  priority: ProjectPriority.default(DEFAULT_PROJECT_PRIORITY),
 });
 export type ProjectRef = z.output<typeof ProjectRef>;
 
@@ -171,6 +175,13 @@ export const Project = z.object({
    * the type like the M3 fields; missing reads as null.
    */
   archiveAfterDays: ArchiveAfterDays.nullable().optional(),
+  /** M12: the priority level. Owners and admins set it. The default covers servers from before M12. */
+  priority: ProjectPriority.default(DEFAULT_PROJECT_PRIORITY),
+  /**
+   * M12: the project's place inside its level, 0 first; null while it has none. Projects without a
+   * position come after the ones that have one. Changing the level clears it.
+   */
+  priorityPosition: z.number().int().nonnegative().nullable().default(null),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });

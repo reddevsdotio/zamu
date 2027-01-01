@@ -64,6 +64,7 @@ import {
   type PullRequestRef,
   priorityFromValue,
   priorityToValue,
+  projectPriorityFromValue,
   type RelatedTask,
   TASK_OWNED_FIELDS,
   type TaskListItem,
@@ -506,7 +507,7 @@ async function rankedRows(db: Db, params: Params, tab: HomeTab): Promise<Row[]> 
         t.merged_done_at as "mergedDoneAt", t.wave_id as "waveId",
         case when t.status = 'in_progress' then ${lastTouchSql('t')} end as "lastTouchedAt",
         p.id as "projectId", p.key as "projectKey", p.name as "projectName",
-        pt.number as "parentNumber", pt.key_suffix as "parentKeySuffix",
+        p.priority as "projectPriority", pt.number as "parentNumber", pt.key_suffix as "parentKeySuffix",
         rv.actor_id as "reviewActorId", rv.on_behalf_of_id as "reviewOnBehalfOfId",
         case
           when r.g in (${G.review}, ${G.reviewOlder}) or (r.g = ${G.waiting} and r.reason_kind = 'review')
@@ -609,6 +610,7 @@ const projectOf = (row: Row) => ({
   id: String(row.projectId),
   key: String(row.projectKey),
   name: String(row.projectName),
+  priority: projectPriorityFromValue(Number(row.projectPriority)),
 });
 
 /** What the item rows need besides their own columns, loaded in one batch per kind. */
@@ -1063,7 +1065,8 @@ async function deadlines(db: Db, params: Params, tab: 'mine' | 'everyone'): Prom
       select * from (
         select 'milestone' as kind, 0 as "kindRank", m.id::text as id, m.name, m.target_date::text as "dueOn",
           null::integer as number, null::text as "keySuffix", null::text as status, null::text as "startsOn",
-          p.id as "projectId", p.key as "projectKey", p.name as "projectName", mp.done, mp.total
+          p.id as "projectId", p.key as "projectKey", p.name as "projectName", p.priority as "projectPriority",
+          mp.done, mp.total
         from milestone m
         join project p on p.id = m.project_id
         -- Progress per milestone on task(milestone_id).
@@ -1076,7 +1079,7 @@ async function deadlines(db: Db, params: Params, tab: 'mine' | 'everyone'): Prom
           and m.status <> 'completed' and m.target_date <= ${lastDay}::date and mp.open > 0
         union all
         select 'cycle', 1, c.id::text, c.name, c.ends_on::text, c.number, null, null, c.starts_on::text,
-          p.id, p.key, p.name, cp.done, cp.total
+          p.id, p.key, p.name, p.priority, cp.done, cp.total
         from cycle c
         join project p on p.id = c.project_id
         -- Progress per cycle on task(cycle_id).
@@ -1089,7 +1092,7 @@ async function deadlines(db: Db, params: Params, tab: 'mine' | 'everyone'): Prom
           and c.ends_on >= ${today}::date and c.ends_on <= ${lastDay}::date and cp.open > 0
         union all
         select 'task', 2, t.id::text, t.title, t.due_date::text, t.number, t.key_suffix, t.status::text, null,
-          p.id, p.key, p.name, 0, 0
+          p.id, p.key, p.name, p.priority, 0, 0
         from task t
         join project p on p.id = t.project_id
         where ${open} ${ofTab} and t.due_date <= ${lastDay}::date
@@ -1160,6 +1163,7 @@ async function agentCards(db: Db, params: Params): Promise<HomeAgent[]> {
         load.assigned, load.in_review as "inReview", load.blocked,
         cur.id as "taskId", cur.number, cur.key_suffix as "keySuffix", cur.title, cur.status,
         cur.project_id as "projectId", cur.project_key as "projectKey", cur.project_name as "projectName",
+        cur.project_priority as "projectPriority",
         cur.touched_at as "touchedAt",
         coalesce(
           (select max(a.created_at) from activity a
@@ -1175,7 +1179,7 @@ async function agentCards(db: Db, params: Params): Promise<HomeAgent[]> {
         where t.assignee_id = u.id and ${open}) load
       left join lateral (
         select t.id, t.number, t.key_suffix, t.title, t.status, p.id as project_id, p.key as project_key,
-          p.name as project_name, touched.at as touched_at, t.updated_at
+          p.name as project_name, p.priority as project_priority, touched.at as touched_at, t.updated_at
         from task t
         join project p on p.id = t.project_id
         cross join lateral (select greatest(t.updated_at,
@@ -1215,7 +1219,8 @@ async function agentCards(db: Db, params: Params): Promise<HomeAgent[]> {
                 a.on_behalf_of_id as "onBehalfOfId", a.origin, a.origin_ref as "originRef",
                 null::text as body, a.created_at as at,
                 t.number, t.key_suffix as "keySuffix", t.title, t.status,
-                p.id as "projectId", p.key as "projectKey", p.name as "projectName"
+                p.id as "projectId", p.key as "projectKey", p.name as "projectName",
+                p.priority as "projectPriority"
               from activity a
               join task t on t.id = a.task_id and t.hidden_at is null
               join project p on p.id = t.project_id
@@ -1224,7 +1229,7 @@ async function agentCards(db: Db, params: Params): Promise<HomeAgent[]> {
               limit ${HOME_AGENT_ACTION_LIMIT})
             union all
             (select 'comment', c.id, null, null, null, null, null, null, c.body, c.created_at,
-                t.number, t.key_suffix, t.title, t.status, p.id, p.key, p.name
+                t.number, t.key_suffix, t.title, t.status, p.id, p.key, p.name, p.priority
               from comment c
               join task t on t.id = c.task_id and t.hidden_at is null
               join project p on p.id = t.project_id

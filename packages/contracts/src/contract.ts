@@ -59,6 +59,7 @@ import {
   GetHomeInput,
   GetMilestoneInput,
   GetMilestonePlanInput,
+  GetProjectInput,
   GetRepositorySettingsInput,
   GetTaskInput,
   LinkPullRequestInput,
@@ -216,9 +217,23 @@ export const contract = base.prefix(API_PREFIX).router({
         path: '/projects',
         tags: ['projects'],
         summary: 'List projects',
-        description: 'Projects the caller can read, with open task counts per status and the current cycle.',
+        description:
+          'Projects the caller can read, with open task counts per status, the current cycle and the ' +
+          'priority level.',
       })
       .output(ProjectList),
+    get: base
+      .route({
+        method: 'GET',
+        path: '/projects/{project}',
+        tags: ['projects'],
+        summary: 'Get a project',
+        description:
+          'One project by its key, without the open task counts of GET /projects. priority is its level ' +
+          '(low, normal or high), and priorityPosition its place inside that level, or null when it has none.',
+      })
+      .input(GetProjectInput)
+      .output(Project),
     create: base
       .route({
         method: 'POST',
@@ -226,6 +241,10 @@ export const contract = base.prefix(API_PREFIX).router({
         successStatus: 201,
         tags: ['projects'],
         summary: 'Create a project',
+        description:
+          'priority sets the level (low, normal or high) and is for owners and admins: anyone else who ' +
+          'sends it, normal included, gets 403 and no project is created. Without it the project ' +
+          'starts at normal.',
       })
       .input(CreateProjectInput)
       .output(Project),
@@ -240,7 +259,10 @@ export const contract = base.prefix(API_PREFIX).router({
           'the features on or off; turning one off keeps its data. defaultDoneItems replaces the done ' +
           'items new tasks start with (owners and admins); existing tasks keep theirs. ' +
           'archiveAfterDays (1 to 365, null is off) archives Done and Canceled tasks that many days ' +
-          'after they closed; a mirrored project gets 409 PROJECT_MIRRORED.',
+          'after they closed; a mirrored project gets 409 PROJECT_MIRRORED. ' +
+          'priority sets the level (low, normal or high) and is for owners and admins. A request that ' +
+          'carries it from anyone else gets 403 and saves none of its fields. A new level clears ' +
+          'priorityPosition.',
       })
       .input(UpdateProjectInput)
       .output(Project),

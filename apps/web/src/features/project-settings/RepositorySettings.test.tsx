@@ -49,7 +49,12 @@ const GITLAB: GitConnection = {
 
 function settings(partial: Partial<RepositorySettings> = {}): RepositorySettings {
   return {
-    project: { id: '00000000-0000-7000-8000-000000000001', key: 'PAY', name: 'Payments' },
+    project: {
+      id: '00000000-0000-7000-8000-000000000001',
+      key: 'PAY',
+      name: 'Payments',
+      priority: 'normal' as const,
+    },
     repository: REPOSITORY,
     provider: 'github',
     connection: {

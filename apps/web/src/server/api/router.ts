@@ -31,6 +31,7 @@ import {
   getMe,
   getMilestone,
   getMilestonePlan,
+  getProject,
   getRepositorySettings,
   getTask,
   inboxCount,
@@ -80,6 +81,7 @@ export const router = api.router({
   },
   projects: {
     list: api.projects.list.handler(({ context }) => listProjects(context.core, context.actor)),
+    get: api.projects.get.handler(({ context, input }) => getProject(context.core, context.actor, input)),
     create: api.projects.create.handler(({ context, input }) =>
       createProject(context.core, context.actor, input),
     ),

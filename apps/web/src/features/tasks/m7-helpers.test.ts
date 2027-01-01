@@ -243,7 +243,7 @@ describe('the check-again patch', () => {
     status: 'todo',
     checkAgain: null,
     labels: [],
-    project: { id: 'p', key: 'PAY', name: 'Payments' },
+    project: { id: 'p', key: 'PAY', name: 'Payments', priority: 'normal' as const },
   } as unknown as TaskListItem;
   const day = { on: '2026-12-03', reason: 'The bank issues the certificate' };
 

@@ -160,12 +160,14 @@ import {
   loadUsers,
   type MilestoneRow,
   mirroredProjectIds,
+  type ProjectRefRow,
   type ProjectRow,
   readableProjects,
   shellWord,
   sourceIsActive,
   sourceMirrors,
   type TaskRow,
+  toProjectRef,
   type UserRow,
   userRef,
   workspaceMember,
@@ -602,7 +604,7 @@ async function toTask(db: DbOrTx, projectRow: ProjectRow, row: TaskRow, view: Ta
     id: row.id,
     key: formatTaskKey(projectRow.key, row.number, row.keySuffix),
     number: row.number,
-    project: { id: projectRow.id, key: projectRow.key, name: projectRow.name },
+    project: toProjectRef(projectRow),
     title: row.title,
     description: row.description,
     status: row.status,
@@ -769,7 +771,7 @@ const { plan: _plan, finalSummary: _finalSummary, ...listTaskColumns } = getTabl
 /** What a page query selects per row: the task, its project, and timestamps as text for cursors. */
 interface ListRow {
   task: ListTaskRow;
-  project: { id: string; key: string; name: string };
+  project: ProjectRefRow;
   /** M6: the task has a final summary. */
   hasFinalSummary: boolean;
   updatedAtText: string;
@@ -1129,7 +1131,7 @@ export async function listTasks(
     db
       .select({
         task: listTaskColumns,
-        project: { id: project.id, key: project.key, name: project.name },
+        project: { id: project.id, key: project.key, name: project.name, priority: project.priority },
         hasFinalSummary: sql<boolean>`${task.finalSummary} is not null`,
         updatedAtText: sql<string>`${task.updatedAt}::text`,
         createdAtText: sql<string>`${task.createdAt}::text`,
@@ -1232,7 +1234,7 @@ async function toListItems(
     id: row.id,
     key: formatTaskKey(projectRef.key, row.number, row.keySuffix),
     number: row.number,
-    project: projectRef,
+    project: toProjectRef(projectRef),
     title: row.title,
     status: row.status,
     priority: priorityFromValue(row.priority),
@@ -2811,7 +2813,7 @@ export async function bulkUpdateTasks(
       const row = updated.get(hit.task.id) as TaskRow;
       return {
         task: row,
-        project: { id: projectRow.id, key: projectRow.key, name: projectRow.name },
+        project: projectRow,
         hasFinalSummary: row.finalSummary !== null,
       };
     });

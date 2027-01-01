@@ -65,8 +65,18 @@ const ago = (ms: number) => new Date(Date.now() - ms - 45_000).toISOString();
 const ANA: UserRef = { id: '00000000-0000-4000-8000-000000000001', name: 'Ana Ruiz', kind: 'person' };
 const TOMAS: UserRef = { id: '00000000-0000-4000-8000-000000000002', name: 'Tomás Berg', kind: 'person' };
 const CLAUDE = { id: '00000000-0000-4000-8000-000000000003', name: 'claude-dev', kind: 'agent' as const };
-const PAY = { id: '10000000-0000-4000-8000-000000000001', key: 'PAY', name: 'Payments' };
-const WEB = { id: '10000000-0000-4000-8000-000000000002', key: 'WEB', name: 'Website' };
+const PAY = {
+  id: '10000000-0000-4000-8000-000000000001',
+  key: 'PAY',
+  name: 'Payments',
+  priority: 'normal' as const,
+};
+const WEB = {
+  id: '10000000-0000-4000-8000-000000000002',
+  key: 'WEB',
+  name: 'Website',
+  priority: 'normal' as const,
+};
 
 let ids = 0;
 function task(key: string, title: string, overrides: Partial<TaskListItem> = {}): TaskListItem {
