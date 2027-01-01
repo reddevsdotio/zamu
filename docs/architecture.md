@@ -83,6 +83,15 @@ with the server at run time.
   `/llms.txt` lists those copies for agents.
 - It takes its colours and type from `apps/web/src/styles/tokens.css`, and its screenshots from
   `pnpm site:screenshots`, which runs the web app on seeded data.
+- Every page carries one inline script from `src/lib/analytics.ts`, about 1 KB, that counts the visit. It posts a
+  page view to the capture endpoint of PostHog's EU cloud, and one event for a click on the Copy button of the
+  quick start, on a link to the repository or on a desktop download. The events use PostHog's cookieless mode.
+  PostHog computes a visitor ID that changes every day from the IP address and the user agent, and stores
+  neither. The page loads no script from PostHog, sets no cookie and writes nothing to storage. Only pages on
+  zamu.dev send, so a local build sends nothing. A browser that sends Do Not Track or Global Privacy Control
+  sends nothing either, and a content blocker that blocks PostHog stops the events.
+  [The privacy policy](privacy.md#the-website-zamudev) lists what an event holds, and `pnpm site:visit` checks
+  the built pages in a browser.
 
 ### Packages
 
