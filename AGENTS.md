@@ -234,6 +234,9 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   GitHub. The build fails on a link to a file the repository does not have.
 - A new file in `docs/` goes in `apps/site/src/docs/pages.ts`, which holds the routes and the sidebar. A test
   fails until it does.
+- A `mermaid` block in a docs file is a drawing on the site. `apps/site/src/docs/diagrams.ts` draws it while the
+  site builds, without a browser, and `docs.css` gives it the colours of the theme. It draws flowcharts and state,
+  sequence, class and entity diagrams. The build fails on any other kind.
 - The site imports `apps/web/src/styles/tokens.css` and uses its names, so a changed token reaches the site. The
   theme is on `<html>` as `.light` or `.dark` and as `data-theme`, set by one script that both layouts share.
 - A visit stores nothing in the browser. Only a click on the theme toggle writes to local storage. The site

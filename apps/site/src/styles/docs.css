@@ -358,6 +358,49 @@
   color: var(--fg-2);
 }
 
+/* ---------- diagrams ----------
+ * diagrams.ts draws them while the site builds. A drawing reads these variables for its colours, so it follows the
+ * theme: boxes are cards on the page, and lines and arrows use the text colours. A drawing shrinks to fit the
+ * column, down to 640px wide. A phone shows it at its full size, and it scrolls inside its figure. */
+.sl-markdown-content .d-diagram {
+  margin-block: 18px 0;
+  margin-inline: 0;
+  padding: 20px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+}
+.d-diagram svg {
+  --_text: var(--fg);
+  --_text-sec: var(--fg-2);
+  --_text-muted: var(--fg-3);
+  --_text-faint: var(--fg-3);
+  --_line: var(--fg-3);
+  --_arrow: var(--fg-2);
+  --_node-fill: var(--surface);
+  --_node-stroke: var(--line);
+  --_group-fill: var(--bg);
+  --_group-hdr: var(--bg-lane);
+  --_inner-stroke: var(--line-soft);
+  --_key-badge: var(--kbd-bg);
+  display: block;
+  width: 100%;
+  min-width: min(var(--d-width), 640px);
+  max-width: var(--d-width);
+  height: auto;
+  margin-inline: auto;
+}
+.d-diagram text {
+  font-family: var(--font-sans);
+}
+.d-diagram .mono {
+  font-family: var(--font-code);
+}
+.d-diagram .node rect {
+  stroke-width: 1px;
+}
+
 /* ---------- tables ---------- */
 .sl-markdown-content table {
   display: table;
@@ -740,6 +783,12 @@ mobile-starlight-toc .dropdown a {
   }
   .sl-markdown-content .d-code pre {
     font-size: var(--text-xs);
+  }
+  .sl-markdown-content .d-diagram {
+    padding: 16px;
+  }
+  .d-diagram svg {
+    min-width: var(--d-width);
   }
   /* A table drops its header and stacks each row. table-labels.ts adds the names of the columns. */
   .sl-markdown-content thead {
