@@ -2,6 +2,7 @@
 // its result; the rules live in @zamu/core. M7: archiving, pull requests and repository settings.
 // M8: the milestone plan, waves and gate results. M9: the Inbox (notifications and their read state),
 // and the notification switches on /me. M11: usage analytics, what clients send and what readers get.
+// M12: the project ranking.
 import { parseUsageClientHeader, USAGE_CLIENT_HEADER } from '@zamu/contracts';
 import {
   archivePreview,
@@ -32,6 +33,7 @@ import {
   getMilestone,
   getMilestonePlan,
   getProject,
+  getProjectRanking,
   getRepositorySettings,
   getTask,
   inboxCount,
@@ -57,6 +59,7 @@ import {
   recordGateResult,
   requestBacklogRefresh,
   restoreTasks,
+  setProjectRanking,
   syncRepositoryNow,
   taskLifecycle,
   unlinkPullRequest,
@@ -82,6 +85,12 @@ export const router = api.router({
   projects: {
     list: api.projects.list.handler(({ context }) => listProjects(context.core, context.actor)),
     get: api.projects.get.handler(({ context, input }) => getProject(context.core, context.actor, input)),
+    getRanking: api.projects.getRanking.handler(({ context }) =>
+      getProjectRanking(context.core, context.actor),
+    ),
+    setRanking: api.projects.setRanking.handler(({ context, input }) =>
+      setProjectRanking(context.core, context.actor, input),
+    ),
     create: api.projects.create.handler(({ context, input }) =>
       createProject(context.core, context.actor, input),
     ),

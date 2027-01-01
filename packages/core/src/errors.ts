@@ -1,5 +1,5 @@
 // Typed errors thrown by core services. Adapters map them to Problem responses by `code`
-// (NotFound 404, Forbidden 403, Conflict 409, TaskChanged 409, Invalid 422, the workspace codes
+// (BadRequest 400, NotFound 404, Forbidden 403, Conflict 409, TaskChanged 409, Invalid 422, the workspace codes
 // of 0.10, and M8's WaveLocked and GateTasksOpen); see PROBLEM_STATUS in @zamu/contracts.
 import type {
   MirroredProblemExtensions,
@@ -14,6 +14,7 @@ import { ZodError } from 'zod';
 
 export type CoreErrorCode = Extract<
   ProblemCode,
+  | 'BAD_REQUEST'
   | 'NOT_FOUND'
   | 'FORBIDDEN'
   | 'CONFLICT'
@@ -47,6 +48,14 @@ export abstract class CoreError extends Error {
 /** The resource does not exist in the caller's workspace. */
 export class NotFound extends CoreError {
   readonly code = 'NOT_FOUND' as const;
+}
+
+/**
+ * The request is wrong in a way only the database can tell (400), such as a project ranking that names
+ * a key the workspace doesn't have.
+ */
+export class BadRequest extends CoreError {
+  readonly code = 'BAD_REQUEST' as const;
 }
 
 /** The caller is a member but may not do this (role, key scope or key access). */

@@ -199,20 +199,26 @@ Archived tasks never show on Home.
 
 ## Project priority
 
-Every project has a priority: High, Normal or Low. New projects are Normal. The priority decides which
-project's tasks come first on Home and in `zamu tasks list` when they show several projects.
+Every project has a priority level: High, Normal or Low. New projects are Normal. Inside its level a project
+can also have a position, which says which of two High projects comes first. The level and the position decide
+whose tasks come first on Home and in `zamu tasks list` when they show several projects.
 
 Tasks sort in this order:
 1. Urgent tasks, from any project.
 2. High tasks, from any project.
-3. All other tasks, by their project's priority: High projects first, then Normal, then Low. Inside one
-   priority, Medium tasks come first, then Low, then tasks with no priority.
+3. All other tasks, by their project's level: High projects first, then Normal, then Low. Inside one level,
+   Medium tasks come first, then Low, then tasks with no priority.
 
-Two Urgent tasks, or two High tasks, sort by their projects' priority.
+Two Urgent tasks, or two High tasks, sort by their projects' levels. When two tasks have the same priority and
+their projects the same level, the projects' positions decide.
 
 For example, Payments is a High project and Newsletter a Low one. A security task in Newsletter is marked
 High, so it comes before the Medium tasks of Payments. The other Newsletter tasks come after everything in
 Payments. So mark a task High when it matters to the whole workspace, not only to its project.
+
+Mobile app is a High project too, and its position is below Payments. A Medium task of Payments comes before a
+Medium task of Mobile app. A Low task of Payments comes after both, because the task's priority counts before
+the position.
 
 ### Where the order applies
 
@@ -229,13 +235,46 @@ Payments. So mark a task High when it matters to the whole workspace, not only t
 The command palette's task search follows the order too. The list and the board of one project don't change,
 because all their tasks have the same project.
 
-### Set the priority
+### Rank the projects
 
-Owners and admins set it in the project's Settings > General, or in the New project dialog. Members see it in
-Settings > General as text. `zamu projects update PAY --priority high` does the same with an owner's or
+The Projects page shows every project of the workspace in one list, the most important first. Open Workspace
+settings in the sidebar, then Projects (`/w/<slug>/settings/projects`).
+
+Two lines divide the list into the three levels: "Normal starts here" and "Low starts here". Projects above the
+Normal line are High, projects between the lines are Normal, and projects below the Low line are Low. A level
+can be empty.
+
+Inside a level, the ranked projects come first. A ranked project has a position, and its number counts down the
+whole list. Unranked projects have no position. They follow under "Not ranked", by name. Their tasks come after
+those of the ranked projects when level and task priority are equal, and between two unranked projects the
+position decides nothing. Every project starts unranked.
+
+Owners and admins change the order by dragging:
+- Drag a project to change its position. When it crosses a line, its level changes too.
+- Drag a line to change the level of every project it passes. The Normal line stays above the Low line.
+
+A drop saves at once. There is no Save button, and to undo a move you drag the project or the line back. The drop
+ranks every project of a level that gained a project or changed its order, in the order shown. A level that only
+lost a project keeps the positions it had.
+
+The handles work from the keyboard too. [keyboard.md](keyboard.md#projects-page) lists the keys.
+
+"On Home", beside the list, previews Assigned to you: the first eight of your own open tasks in the order Home
+gives them. While you move a project or a line, the preview shows the order the drop would give and marks the
+tasks that change place.
+
+Members see the same list and a preview of their own tasks. They get no handles, and the page says "Owners and
+admins set this order." Agents can't rank projects, even when they act for an owner.
+
+### Set the level of one project
+
+Owners and admins can also set a level in the project's Settings > General, or in the New project dialog. Members
+see it in Settings > General as text. `zamu projects update PAY --priority high` does the same with an owner's or
 admin's key. Agents can't set it, even when they act for an owner, so an agent can't move its own project up.
 
-A project that mirrors Backlog.md has a priority too. It is not written to the files.
+A level that changes this way leaves the project unranked. Give it a position on the Projects page.
+
+A project that mirrors Backlog.md has a level and a position too. They are not written to the files.
 
 ## Inbox
 
@@ -877,6 +916,8 @@ General is the first page of the workspace settings. Three things open it:
 - Workspace settings in the sidebar and the workspace menu
 - "Go to workspace settings" in the palette
 - the address `/w/<slug>/settings`
+
+The Projects page sets which projects come first (see [Rank the projects](#rank-the-projects)).
 
 ### Name and address
 

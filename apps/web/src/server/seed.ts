@@ -3,6 +3,7 @@
 // `secondWorkspace`, the admin also owns a second workspace (Globex) whose project has the same key,
 // PAY, and its own claude-dev agent, so links, keys and lists can be checked for isolation. Each workspace
 // has one High and one Low project, so Home and the task list show the order by project priority. With
+// `ranking`, the first workspace gets two more projects and a ranking, two of its projects in High. With
 // `pullRequests`, PAY links a repository and gets requests in every state, archived tasks and
 // check-again days. With `waves`, PAY gets milestones planned in waves with gates in every state. With
 // `drift`, PAY gets a task for each way a status falls behind the work. With `usage`, the finished wave tasks
@@ -55,6 +56,7 @@ import {
   recordGateResult,
   SlugTaken,
   sendDateNotifications,
+  setProjectRanking,
   todayIn,
   touchLastWorkspace,
   toWorkspaceRole,
@@ -128,6 +130,13 @@ export interface SeedOptions {
    * it on. Default: the value of `inbox`, so the dev seed has them.
    */
   usage?: boolean;
+  /**
+   * M12, when PAY and WEB are both new: the projects MOB ("Mobile app", High) and HLP ("Help center",
+   * Normal), and a ranking for Settings > Projects: MOB and then PAY in High, WEB in Low, HLP unranked.
+   * The admin has Medium tasks in both High projects, so the one of MOB comes before those of PAY on Home,
+   * and after them once the two are swapped. Default: the value of `inbox`, so the dev seed has them.
+   */
+  ranking?: boolean;
   adminName?: string;
   adminEmail?: string;
   adminPassword?: string;
@@ -196,6 +205,7 @@ export const SEED_DEFAULTS = {
   inbox: false,
   drift: false,
   usage: false,
+  ranking: false,
 } satisfies Required<SeedOptions>;
 
 /** How long ago the seed's stalled agent task was last updated: past the 24-hour agent threshold. */
@@ -319,6 +329,39 @@ const PROJECTS: SeedProject[] = [
   },
 ];
 
+/** Two more projects of the first workspace, with the `ranking` option. */
+const RANKING_PROJECTS: SeedProject[] = [
+  {
+    key: 'MOB',
+    name: 'Mobile app',
+    description: 'Payments on iOS and Android',
+    priority: 'high',
+    tasks: [
+      {
+        title: 'Scan a card to fill in the payment form',
+        status: 'todo',
+        priority: 'medium',
+        assignee: 'admin',
+      },
+      { title: 'Open a receipt without a connection', status: 'todo', priority: 'low', assignee: 'admin' },
+      { title: 'Ask for Face ID before a refund', status: 'backlog', priority: 'none', assignee: null },
+    ],
+  },
+  {
+    key: 'HLP',
+    name: 'Help center',
+    description: 'Articles for merchants',
+    priority: 'normal',
+    tasks: [
+      { title: 'Explain partial refunds', status: 'todo', priority: 'medium', assignee: 'admin' },
+      { title: 'Retake the invoice screenshots', status: 'backlog', priority: 'none', assignee: null },
+    ],
+  },
+];
+
+/** The ranking of the first workspace with the `ranking` option. HLP is in no list, so it is unranked. */
+const RANKING = { high: ['MOB', 'PAY'], normal: [], low: ['WEB'] };
+
 /** The second workspace's projects. PAY has the same key as the first workspace's PAY and other tasks. */
 const SECOND_PROJECTS: SeedProject[] = [
   {
@@ -403,6 +446,7 @@ export async function seedDevData(ctx: CoreContext, options: SeedOptions = {}): 
     ...options,
     drift: options.drift ?? options.inbox ?? SEED_DEFAULTS.drift,
     usage: options.usage ?? options.inbox ?? SEED_DEFAULTS.usage,
+    ranking: options.ranking ?? options.inbox ?? SEED_DEFAULTS.ranking,
   };
   const bootstrapped = await isFirstRun(ctx.db);
   if (bootstrapped) {
@@ -460,6 +504,11 @@ export async function seedDevData(ctx: CoreContext, options: SeedOptions = {}): 
 
   // After every other write to PAY, whose tasks it reads.
   if (opts.usage && opts.waves && created.has('PAY')) await seedUsage(ctx, admin, agent, member);
+
+  if (opts.ranking && created.has('PAY') && created.has('WEB')) {
+    createdProjects.push(...(await seedProjects(ctx, RANKING_PROJECTS, { admin, agent, agentId })));
+    await setProjectRanking(ctx, admin, RANKING);
+  }
 
   if (opts.backlog) {
     const backlog = await seedBacklogProject(ctx, admin);

@@ -1,6 +1,6 @@
 // Settings area: the 220px settings nav and the current settings page beside it. Sits in the content
-// area right of the app rail: General (name, address, leave, delete), Members, API keys (admins) and
-// Git connections for the workspace; Your API keys, Appearance and Notifications (M9) for you. M11: a line
+// area right of the app rail: General (name, address, leave, delete), Members, Projects (their order, M12),
+// API keys (admins) and Git connections for the workspace; Your API keys, Appearance and Notifications (M9) for you. M11: a line
 // at the foot of every page tells members when the server records usage, and links to what it records.
 import { useQuery } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
@@ -17,6 +17,7 @@ import { meQuery } from './queries';
 export const SETTINGS_PATHS = {
   general: GENERAL_SETTINGS_PATH,
   members: '/settings/members',
+  projects: '/settings/projects',
   apiKeys: '/settings/api-keys',
   connections: '/settings/connections',
   myKeys: '/settings/my-keys',
@@ -44,6 +45,7 @@ export function settingsSections(
       items: [
         item('general', 'General', SETTINGS_PATHS.general),
         item('members', 'Members', SETTINGS_PATHS.members),
+        item('projects', 'Projects', SETTINGS_PATHS.projects),
         ...(isAdmin ? [item('api-keys', 'API keys', SETTINGS_PATHS.apiKeys)] : []),
         item('connections', 'Git connections', SETTINGS_PATHS.connections),
       ],

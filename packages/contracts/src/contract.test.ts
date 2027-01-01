@@ -14,7 +14,7 @@ function procedures(router: unknown, path: string[] = []): [string, AnyContractP
 const all = procedures(contract);
 
 describe('contract', () => {
-  it('exposes exactly the M1 to M11 routes under /api/v1', () => {
+  it('exposes exactly the M1 to M12 routes under /api/v1', () => {
     const routes = Object.fromEntries(
       all.map(([name, procedure]) => {
         const { method, path } = procedure['~orpc'].route;
@@ -26,6 +26,8 @@ describe('contract', () => {
       'me.update': 'PATCH /api/v1/me',
       'projects.list': 'GET /api/v1/projects',
       'projects.get': 'GET /api/v1/projects/{project}',
+      'projects.getRanking': 'GET /api/v1/projects/ranking',
+      'projects.setRanking': 'PUT /api/v1/projects/ranking',
       'projects.create': 'POST /api/v1/projects',
       'projects.update': 'PATCH /api/v1/projects/{project}',
       'projects.delete': 'DELETE /api/v1/projects/{project}',

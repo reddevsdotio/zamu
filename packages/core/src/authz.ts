@@ -30,6 +30,7 @@
 //   limited to some projects: assertUsageReader, which looks the responsible person up.
 // M12: a project's priority level is for owners and admins, people only, through a key that can
 //   write the project. An agent can't set it for anyone, or it could promote its own project.
+//   Ranking the projects moves every one of them, so it needs the same on each (project-ranking.ts).
 import type { Actor as RequestActor, WorkspaceRole } from '@zamu/auth';
 import type { EntrySource } from '@zamu/contracts';
 import { schema } from '@zamu/db';

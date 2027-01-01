@@ -3,12 +3,13 @@
 // still lands on the first workspace, and a second run adds keys without duplicating anything.
 // With pullRequests, PAY has requests in every state, archived tasks and check-again days. With inbox
 // (and everything else scripts/dev-seed.ts turns on), the admin's Inbox matches the M9 design's sample, and
-// PAY has a task for each kind of status drift. The same run gives the usage reports a month to show, with
+// PAY has a task for each kind of status drift, and the projects of Reddevs are ranked. The same run gives the usage reports a month to show, with
 // names and values from the app's own lists only.
 import { createAuth } from '@zamu/auth';
 import {
   contract,
   isUsageUiValue,
+  type ProjectRanking,
   type TaskLifecyclePage,
   type UsageEvent,
   type UsageSummary,
@@ -378,6 +379,40 @@ describe('dev seed with the Inbox sample', () => {
       const kinds = group.items.map((item: { reason: { drift: string } }) => item.reason.drift);
       expect(kinds, tab).toEqual(['settled', 'started', 'quiet']);
     }
+  });
+
+  it('ranks the projects: two in High whose positions sort tasks on Home, one in Low, one unranked', async () => {
+    const seedHandle = createApiFetchHandler(inboxCore);
+    const read = async (path: string, key: string) => {
+      const response = await seedHandle(
+        new Request(`${ORIGIN}/api/v1/${path}`, { headers: { authorization: `Bearer ${key}` } }),
+      );
+      expect(response.status).toBe(200);
+      // biome-ignore lint/suspicious/noExplicitAny: response bodies are checked field by field
+      return (await response.json()) as any;
+    };
+    const places = async (key: string) => {
+      const { projects } = (await read('projects/ranking', key)) as ProjectRanking;
+      return projects.map((project) => [project.key, project.priority, project.priorityPosition]);
+    };
+    expect(await places(seeded.adminKey)).toEqual([
+      ['MOB', 'high', 0],
+      ['PAY', 'high', 1],
+      ['HLP', 'normal', null],
+      ['WEB', 'low', 0],
+    ]);
+    // Nobody has ranked the projects of the second workspace.
+    expect(await places((seeded.second as NonNullable<SeedResult['second']>).adminKey)).toEqual([
+      ['PAY', 'high', null],
+      ['BEN', 'low', null],
+    ]);
+
+    const { groups } = await read('home?tab=mine', seeded.adminKey);
+    const assigned = groups.find((group: { key: string }) => group.key === 'assigned');
+    const medium = (assigned.items as { task: { priority: string; project: { key: string } } }[])
+      .filter(({ task }) => task.priority === 'medium')
+      .map(({ task }) => task.project.key);
+    expect(medium.slice(0, 3)).toEqual(['MOB', 'PAY', 'PAY']);
   });
 
   it('gives claude-dev one unread assignment', async () => {

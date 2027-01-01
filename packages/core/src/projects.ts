@@ -37,6 +37,7 @@ import {
   type BacklogSourceRow,
   findProjectByKey,
   loadBacklogSource,
+  openTaskCount,
   type ProjectRow,
   sourceIsActive,
   sourceMirrors,
@@ -216,11 +217,6 @@ function repositoryRace(short: string | null): Conflict {
   return repositoryTaken(short ?? 'this repository');
 }
 
-const openCount = (status: string) =>
-  sql<number>`count(${task.id}) filter (where ${task.status} = ${status} and ${task.hiddenAt} is null and ${task.archivedAt} is null)`.mapWith(
-    Number,
-  );
-
 /**
  * Projects the actor can read, with open task counts per status, the distinct assignees of open
  * tasks (people first), the last activity time, the current cycle and the Backlog.md source.
@@ -235,10 +231,10 @@ export async function listProjects(ctx: ProjectContext, actor: Actor): Promise<P
   const rows = await db
     .select({
       project,
-      backlog: openCount('backlog'),
-      todo: openCount('todo'),
-      in_progress: openCount('in_progress'),
-      in_review: openCount('in_review'),
+      backlog: openTaskCount('backlog'),
+      todo: openTaskCount('todo'),
+      in_progress: openTaskCount('in_progress'),
+      in_review: openTaskCount('in_review'),
       lastActivityAt: sql<string>`greatest(${project.updatedAt}, max(${task.updatedAt}))`,
     })
     .from(project)

@@ -1,6 +1,7 @@
 // M12 through /api/v1: the priority level of a project in GET /projects and GET /projects/{project},
 // PATCH and POST by an owner and an admin, and the 403 for a member's session, a member's key and an
-// agent's key, with the stored rows read back to show that nothing of a refused request was saved.
+// agent's key, with the stored rows read back to show that nothing of a refused request was saved. The
+// project ranking: who reads and writes it, the 400s, and that its path is not a project's.
 import { createAuth } from '@zamu/auth';
 import { type CoreContext, createApiKey, createProject } from '@zamu/core';
 import {
@@ -29,7 +30,15 @@ let handle: (request: Request) => Promise<Response>;
 let world: World;
 let slug: string;
 const auths = {} as Record<
-  'owner' | 'admin' | 'ownerKey' | 'ownerReadKey' | 'member' | 'memberKey' | 'agentKey' | 'scopedKey',
+  | 'owner'
+  | 'admin'
+  | 'ownerKey'
+  | 'ownerReadKey'
+  | 'ownerScopedKey'
+  | 'member'
+  | 'memberKey'
+  | 'agentKey'
+  | 'scopedKey',
   Auth
 >;
 
@@ -92,6 +101,10 @@ beforeAll(async () => {
   auths.ownerReadKey = await keyFor(world.ownerActor, {
     name: 'owner, read only',
     scope: { projects: 'all', access: 'read' },
+  });
+  auths.ownerScopedKey = await keyFor(world.ownerActor, {
+    name: 'owner, ops only',
+    scope: { projects: [ops.id], access: 'write' },
   });
   auths.memberKey = await keyFor(world.memberActor, { name: 'member', scope: all });
   auths.agentKey = await keyFor(world.ownerActor, { name: 'agent', ownerId: world.agent.id, scope: all });
@@ -230,5 +243,110 @@ describe('M12: POST /projects with a level', () => {
     const plain = await call('POST', '/api/v1/projects', auths.agentKey, { key: 'MINE', name: 'My own' });
     expect(plain.status).toBe(201);
     expect(plain.body.priority).toBe('normal');
+  });
+});
+
+describe('M12: /projects/ranking', () => {
+  const PATH = '/api/v1/projects/ranking';
+  const rows = async () =>
+    (
+      await database.pool.query<{ key: string; priority: number; priority_position: number | null }>(
+        'select * from project where workspace_id = $1 order by key',
+        [world.workspaceId],
+      )
+    ).rows;
+  const places = async () =>
+    Object.fromEntries((await rows()).map((row) => [row.key, [row.priority, row.priority_position]]));
+
+  it('is the ranking and not a project, for everyone who reads projects', async () => {
+    for (const who of [
+      'owner',
+      'admin',
+      'ownerKey',
+      'member',
+      'memberKey',
+      'agentKey',
+      'scopedKey',
+    ] as const) {
+      const answer = await call('GET', PATH, auths[who]);
+      expect(answer.status, who).toBe(200);
+      expect(Object.keys(answer.body).sort(), who).toEqual(['canEdit', 'preview', 'projects']);
+      expect(answer.body.canEdit, who).toBe(['owner', 'admin', 'ownerKey'].includes(who));
+      const keys = answer.body.projects.map((project: { key: string }) => project.key);
+      if (who === 'scopedKey') expect(keys).toEqual(['OPS']);
+      else expect(keys).toEqual(expect.arrayContaining(['OPS', 'PAY']));
+    }
+    expect((await call('GET', PATH, null)).status).toBe(401);
+    // No project can take the path: RANKING is longer than a key may be.
+    const taken = await call('POST', '/api/v1/projects', auths.owner, { key: 'RANKING', name: 'Ranking' });
+    expect(taken.status).toBe(400);
+  });
+
+  it('is what the browser client gets over RPC too', async () => {
+    const answer = await call('POST', '/api/v1/rpc/projects/getRanking', auths.member, {});
+    expect(answer.status).toBe(200);
+    expect(answer.body.json).toEqual((await call('GET', PATH, auths.member)).body);
+  });
+
+  it('saves a ranking by session and by key, and answers what GET answers', async () => {
+    const before = await places();
+    const put = await call('PUT', PATH, auths.owner, { high: ['pay'], normal: [], low: ['OPS'] });
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    expect(put.body).toEqual((await call('GET', PATH, auths.owner)).body);
+    expect(put.body.projects[0]).toMatchObject({ key: 'PAY', priority: 'high', priorityPosition: 0 });
+    const after = await places();
+    expect(after).toMatchObject({ PAY: [2, 0], OPS: [0, 0] });
+    // The projects it left out keep their level and have no position.
+    for (const [key, [level]] of Object.entries(before)) {
+      if (key !== 'PAY' && key !== 'OPS') expect(after[key], key).toEqual([level, null]);
+    }
+    const byKey = await call('PUT', PATH, auths.ownerKey, { high: ['OPS', 'PAY'], normal: [], low: [] });
+    expect(byKey.status).toBe(200);
+    expect(await places()).toMatchObject({ PAY: [2, 1], OPS: [2, 0] });
+  });
+
+  it('answers 400 for a repeated key, an unknown key and a missing list, and saves nothing', async () => {
+    const before = await rows();
+    for (const [body, issue] of [
+      [
+        { high: ['PAY', 'PAY'], normal: [], low: [] },
+        { path: 'high.1', message: 'PAY is named twice' },
+      ],
+      [
+        { high: ['PAY'], normal: [], low: ['PAY'] },
+        { path: 'low.0', message: 'PAY is named twice' },
+      ],
+      [
+        { high: [], normal: ['PAY', 'NOPE'], low: [] },
+        { path: 'normal.1', message: 'Project NOPE not found' },
+      ],
+      [
+        { high: ['PAY'], normal: [] },
+        { path: 'low', message: expect.any(String) },
+      ],
+    ] as const) {
+      const answer = await call('PUT', PATH, auths.owner, body);
+      expect(answer).toMatchObject({ status: 400, body: { code: 'BAD_REQUEST', issues: [issue] } });
+      expect(await rows()).toEqual(before);
+    }
+  });
+
+  it("answers 403 to members, agents and an owner's key that leaves projects out, and saves nothing", async () => {
+    const before = await rows();
+    for (const who of [...REFUSED, 'ownerReadKey', 'ownerScopedKey'] as const) {
+      const answer = await call('PUT', PATH, auths[who], { high: ['OPS'], normal: [], low: [] });
+      expect(answer, who).toMatchObject({ status: 403, body: { code: 'FORBIDDEN' } });
+      if (who in { member: 1, memberKey: 1, agentKey: 1 }) expect(answer.body.detail).toBe(REFUSAL);
+      expect(await rows(), who).toEqual(before);
+    }
+  });
+
+  it('is described in the OpenAPI document', async () => {
+    const { body } = await call('GET', '/api/v1/openapi.json', null);
+    const routes = body.paths[PATH];
+    expect(Object.keys(routes).sort()).toEqual(['get', 'put']);
+    expect(routes.put.description).toContain('Owners and admins only');
+    const input = routes.put.requestBody.content['application/json'].schema;
+    expect(input.required.sort()).toEqual(['high', 'low', 'normal']);
   });
 });

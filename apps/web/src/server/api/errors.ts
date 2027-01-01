@@ -29,7 +29,7 @@ function withRequestId(data: unknown, requestId: string | undefined): ProblemDat
 }
 
 /**
- * Core errors become their Problem code (NotFound 404, Forbidden 403, Conflict 409, TaskChanged 409
+ * Core errors become their Problem code (BadRequest 400, NotFound 404, Forbidden 403, Conflict 409, TaskChanged 409
  * with the current task, Invalid 422, the M3 Backlog.md codes 409 with field, file, backlogId and
  * hint; the M5 codes LABEL_EXISTS, LABEL_MIRRORED, DEPENDENCY_LOOP and SUBTASK_DEPTH 409, and
  * NOT_SAME_PROJECT 422, with the field problems in issues and `loop` for DEPENDENCY_LOOP; M6

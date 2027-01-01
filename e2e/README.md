@@ -67,6 +67,10 @@ Set the project name, the ports and the image tag when another checkout runs the
   on Home goes from task priority to the order by project priority, with a dated task of the Low project last;
   the mark on Urgent and High rows; a member reads the level as text, and their key gets 403 (exit code 4 in
   `zamu`) and saves nothing; `zamu tasks list` and `zamu projects list` in the new order.
+- `project-ranking.spec.ts`: the Projects page in the workspace settings, in a workspace of its own that the spec
+  deletes at the end. The owner moves a project across the Normal line with the keyboard and it is still High after
+  a reload; swapping two High projects swaps their Medium tasks on Home and in the task list, and the preview shows
+  the swap before the drop; a member sees the same list without handles, and the API refuses their `PUT` with 403.
 - `archive.spec.ts`: Settings > Archive with its preview, the nightly `tasks.archive-due` job run right away
   with the clock it is given (`jobs.ts`), archiving three tasks from the action bar and Undo, the Archived
   filter, archived results last in the palette, a read-only archived task and Restore.
