@@ -88,8 +88,9 @@ jobs:
 
   # zamu.dev: builds apps/site and checks that every link between the built pages, every anchor and every image has
   # a target, so a pull request that renames a heading in docs/ but not the links to it fails here. The build itself
-  # fails on a link to a file the repository does not have. The typecheck and test jobs cover the site's types and
-  # tests, and site.yml deploys it from main.
+  # fails on a link to a file the repository does not have. Then a browser visits the built pages and fails when a
+  # visit stores anything, or when a page view or a counted click does not leave once (e2e/site/visit.spec.ts). The
+  # typecheck and test jobs cover the site's types and tests, and site.yml deploys it from main.
   site:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -105,6 +106,11 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
       - name: Check the links of the built site
         run: pnpm --filter site check-links
+      # The version matches @playwright/test from the lockfile. The spec runs headless, so the shell is enough.
+      - name: Install Playwright's headless Chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Check what a visit stores and sends
+        run: pnpm site:visit
 
   # Zamu for desktop: typechecks and tests apps/desktop, then packs the Linux app and its AppImage unsigned, with
   # nothing published, so a pull request that breaks the package fails here. Not a required check yet; the release

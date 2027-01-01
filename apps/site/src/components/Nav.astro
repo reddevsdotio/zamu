@@ -1,6 +1,7 @@
 ---
 // The bar at the top of the landing page. A phone shows the mark, the theme toggle and the button; the links are
 // in the footer too. "Self-host it" goes to the part of the front page with id="get".
+import { counted } from '../lib/analytics';
 import { GITHUB_URL } from '../lib/links';
 import Brand from './Brand.astro';
 import ThemeToggle from './ThemeToggle.astro';
@@ -12,7 +13,7 @@ import ThemeToggle from './ThemeToggle.astro';
   <a class="l" href="/docs/guide/">Docs</a>
   <a class="l" href="/docs/agents/">For agents</a>
   <a class="l" href="/docs/self-hosting/">Self-hosting</a>
-  <a class="l" href={GITHUB_URL}>GitHub</a>
+  <a class="l" href={GITHUB_URL} {...counted('github_link_clicked', { place: 'nav' })}>GitHub</a>
   <ThemeToggle />
   <a class="z-btn go sm" href="/#get">Self-host it</a>
 </nav>

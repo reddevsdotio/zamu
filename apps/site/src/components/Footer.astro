@@ -1,5 +1,6 @@
 ---
 // The footer of the site: the links, the licence and who builds Zamu.
+import { counted } from '../lib/analytics';
 import { GITHUB_URL, RELEASES_URL } from '../lib/links';
 import Brand from './Brand.astro';
 ---
@@ -7,7 +8,7 @@ import Brand from './Brand.astro';
 <footer class="z-foot">
   <Brand />
   <a href="/docs/guide/">Docs</a>
-  <a href={GITHUB_URL}>GitHub</a>
+  <a href={GITHUB_URL} {...counted('github_link_clicked', { place: 'footer' })}>GitHub</a>
   <a href={RELEASES_URL}>Releases</a>
   <a href="/privacy/">Privacy</a>
   <span class="sp"></span>

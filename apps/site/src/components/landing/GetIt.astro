@@ -1,7 +1,9 @@
 ---
 // "Get it": a card for each reader, with the server, the CLI and the desktop app. "Self-host it" in the bar and in
-// the hero comes here. The download buttons link to the files of the newest release.
-import type { Release } from '../../lib/release';
+// the hero comes here. The download buttons link to the files of the newest release, and a click on one is counted
+// under the name of its installer.
+import { counted } from '../../lib/analytics';
+import type { Installer, Release } from '../../lib/release';
 import { terminalText } from '../../lib/terminal';
 import Commands from './Commands.astro';
 import { QUICK_START } from './quick-start';
@@ -11,20 +13,20 @@ interface Props {
 }
 
 const { installers } = Astro.props.release;
-const downloads = [
+const downloads: { system: string; files: { label: string; installer: Installer }[] }[] = [
   {
     system: 'macOS',
     files: [
-      { label: 'Apple silicon', href: installers.macArm },
-      { label: 'Intel', href: installers.macIntel },
+      { label: 'Apple silicon', installer: 'macArm' },
+      { label: 'Intel', installer: 'macIntel' },
     ],
   },
-  { system: 'Windows', files: [{ label: 'Installer', href: installers.windows }] },
+  { system: 'Windows', files: [{ label: 'Installer', installer: 'windows' }] },
   {
     system: 'Linux',
     files: [
-      { label: 'AppImage', href: installers.appImage },
-      { label: 'deb', href: installers.deb },
+      { label: 'AppImage', installer: 'appImage' },
+      { label: 'deb', installer: 'deb' },
     ],
   },
 ];
@@ -75,8 +77,13 @@ const downloads = [
         {downloads.map(({ system, files }) => (
           <li>
             <span>{system}</span>
-            {files.map(({ label, href }) => (
-              <a class="z-btn sec sm" href={href} aria-label={`${label}, Zamu for ${system}`}>
+            {files.map(({ label, installer }) => (
+              <a
+                class="z-btn sec sm"
+                href={installers[installer]}
+                aria-label={`${label}, Zamu for ${system}`}
+                {...counted('desktop_download_clicked', { installer })}
+              >
                 {label}
               </a>
             ))}

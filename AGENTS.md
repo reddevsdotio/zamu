@@ -106,6 +106,9 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   then fails on an internal link, anchor or image of the built pages that has no target. The build asks GitHub for
   the newest release, for the version and the installer links on the landing page. `SITE_RELEASE_OFFLINE=1` skips
   that request, and a failed one never fails the build.
+- `pnpm site:visit` opens the built site in a browser, as `https://zamu.dev`, and fails when a visit stores
+  anything or when a page view or a counted click does not leave once. Run `pnpm --filter site build` first. It
+  sends nothing to PostHog. See `e2e/README.md`.
 - `pnpm site:screenshots` takes the ten screenshots of the landing page (five screens at 1440 × 900, light and
   dark) on a seeded server of its own and writes them to `apps/site/src/assets/shots`. See `e2e/README.md`.
 - The upgrade spec builds older releases from git tags. Each step from 0.8.0 to 0.11.0 runs only when its
@@ -241,10 +244,18 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   theme is on `<html>` as `.light` or `.dark` and as `data-theme`, set by one script that both layouts share.
 - A visit stores nothing in the browser. Only a click on the theme toggle writes to local storage. The site
   blocks the Starlight script that saves the sidebar's state to session storage, and a test fails when a
-  Starlight update moves that script.
+  Starlight update moves that script. `pnpm site:visit` checks the built pages in a browser, the docs included.
+- Visits are counted by one inline script, `apps/site/src/lib/analytics.ts`, which posts to PostHog's EU cloud
+  in cookieless mode. The pages load no script from PostHog or any other host. The script sends a page view, and
+  an event for a click on an element that carries `counted('<event>')` from the same file. A new event goes in
+  `SiteEvents` there, in `e2e/site/visit.spec.ts` and in the website section of
+  [docs/privacy.md](docs/privacy.md). An event never holds a query string, a full referrer or anything a
+  visitor typed. Only pages on zamu.dev send, so `dev`, `preview` and a fork send nothing. The key in the file
+  is the project's public key. No other PostHog key belongs in the repository.
 - Every page carries `noindex` until the site opens to search engines. The tag is the one entry in
   `apps/site/src/lib/head.ts`.
-- The landing page ships no JavaScript framework: only inline scripts for the theme and the Copy buttons.
+- The landing page ships no JavaScript framework: only inline scripts for the theme, the Copy buttons and the
+  visit count.
 - The server's Docker image leaves the site out. `.dockerignore` keeps `apps/site` out of the build, and the
   `Dockerfile` takes its entry out of the lockfile before it installs.
 
@@ -258,7 +269,7 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
 - Open a pull request against `main`. The CI workflow (`.github/workflows/ci.yml`) runs seven jobs. Five must
   pass: `lint`, `typecheck`, `test` (with a Postgres service), `docker-build` (builds the image, starts it from
   `docker-compose.yml` and from the release's `compose.yaml`, and waits for `/api/healthz`) and `e2e`. The
-  sixth, `site`, builds `apps/site` and runs its link check. The seventh, `desktop`, packs the Linux desktop
+  sixth, `site`, builds `apps/site`, runs its link check and `pnpm site:visit`. The seventh, `desktop`, packs the Linux desktop
   app. Keep both green too.
 - `.github/workflows/site.yml` deploys `apps/site` to GitHub Pages when `main` changes the site, `docs/`,
   `CONTRIBUTING.md` or `tokens.css`, and the release workflow starts it after an `X.Y.Z` release. While Pages is

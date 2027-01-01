@@ -1,14 +1,15 @@
 # Privacy policy
 
-Last updated: 31 December 2026.
+Last updated: 1 January 2027.
 
 This policy covers the Zamu server, Zamu for desktop and the `zamu` command-line tool (CLI), which RedDevs
-publishes as open source at https://github.com/reddevsdotio/zamu.
+publishes as open source at https://github.com/reddevsdotio/zamu. It also covers the website zamu.dev.
 
 Zamu is self-hosted. The person or organization that runs a Zamu server is its **operator**. Everything people
 and agents enter goes to the operator's server and is stored in the operator's own Postgres database. RedDevs
 receives none of it, unless RedDevs itself runs that server. The software sends RedDevs no usage data,
-crash reports or license checks.
+crash reports or license checks. The website is separate. RedDevs runs it and counts its visits, as
+[The website zamu.dev](#the-website-zamudev) describes.
 
 ## Who is responsible
 
@@ -66,6 +67,42 @@ act for one. While analytics is on, every settings page says so. The switch cove
 member can't opt out alone. The operator has to inform members, and ask for consent where the law requires it.
 [Usage analytics](usage.md) lists every field.
 
+## The website zamu.dev
+
+RedDevs runs zamu.dev and is responsible for what it records. The website has no accounts and no forms.
+
+The website counts visits and a few clicks with [PostHog](https://posthog.com), on PostHog's EU cloud in
+Frankfurt, Germany. It sets no cookie for this and writes nothing to your browser's storage.
+
+Each page you open sends one event with:
+- the address of the page, without its query string and the part after `#`
+- the domain of the site that linked to the page, without the rest of that address
+
+A click sends one more event in three places:
+- the Copy button of the quick start
+- a link to the repository on GitHub, with the part of the page the link is in
+- a download button of Zamu for desktop, with the installer you chose
+
+Your browser sends its IP address and its name (user agent) with every request. PostHog combines them with
+the day and a random value that it replaces every day and then deletes. The result is an anonymous ID, so
+two pages that one visitor opens on one day count as one visit. PostHog stores neither the IP address nor
+the user agent with the event, and builds no profile of the visitor. The ID changes every day and differs on
+every website, so it can't follow you to the next day or to another site.
+[Cookieless tracking](https://posthog.com/docs/privacy/data-collection#cookieless-tracking) in PostHog's docs
+describes the method.
+
+The website records no location, screen size, language or time zone, and nothing you type into the search
+of the docs. It records no mouse movement and no session replay.
+
+The website sends nothing to PostHog when your browser sends Do Not Track or Global Privacy Control. A content
+blocker that blocks PostHog stops the events too, and the website works the same without them.
+
+The only thing the website keeps in your browser is your choice of light or dark, once you click the theme
+button. It stays in local storage on your computer.
+
+GitHub Pages serves the website. GitHub receives your IP address when it sends you a page, under the [GitHub
+privacy statement](https://docs.github.com/site-policy/privacy-policies/github-privacy-statement).
+
 ## What stays on your computer
 
 - **Browser.** A session cookie that keeps you signed in, and display choices such as sorting, collapsed
@@ -98,6 +135,7 @@ member can't opt out alone. The operator has to inform members, and ask for cons
 | Notifications                         | 90 days                                                                           |
 | Usage events                          | 180 days, or until the workspace is deleted                                       |
 | Finished background jobs              | About 7 days. They can hold the text of a pull request.                           |
+| Events of the website zamu.dev        | About 7 years, on PostHog's EU cloud. A cleanup deletes them once a month.        |
 | Backups and server logs               | The operator decides                                                              |
 
 ## Your choices

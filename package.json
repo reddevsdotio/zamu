@@ -17,7 +17,8 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "store:screenshots": "playwright test -c e2e/store/playwright.config.ts",
-    "site:screenshots": "playwright test -c e2e/site/playwright.config.ts"
+    "site:screenshots": "playwright test -c e2e/site/playwright.config.ts",
+    "site:visit": "playwright test -c e2e/site/visit.config.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.2",

@@ -1,6 +1,7 @@
 ---
 // The command card. With a title it has a header with a Copy button, which puts the commands on the clipboard and
 // leaves out what they print. The slot `after-title` sits beside the title, for a version badge.
+import { counted } from '../lib/analytics';
 import { type TerminalLine, terminalRows, terminalText } from '../lib/terminal';
 
 interface Props {
@@ -8,10 +9,12 @@ interface Props {
   lines: TerminalLine[];
   /** Shown in the header. Without it the card has no header and no Copy button. */
   title?: string;
+  /** The event that a click on Copy sends: see lib/analytics.ts. */
+  copyEvent?: 'quick_start_copied';
   class?: string;
 }
 
-const { lines, title, class: className } = Astro.props;
+const { lines, title, copyEvent, class: className } = Astro.props;
 const rowClass = { command: 'c', continued: 'k', out: undefined, error: 'e' };
 ---
 
@@ -21,7 +24,13 @@ const rowClass = { command: 'c', continued: 'k', out: undefined, error: 'e' };
       <span>{title}</span>
       <slot name="after-title" />
       <span class="sp" />
-      <button type="button" class="z-copy" data-copy={terminalText(lines)} aria-live="polite">
+      <button
+        type="button"
+        class="z-copy"
+        data-copy={terminalText(lines)}
+        aria-live="polite"
+        {...(copyEvent ? counted(copyEvent) : {})}
+      >
         Copy
       </button>
     </div>
