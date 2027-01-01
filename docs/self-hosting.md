@@ -42,7 +42,7 @@ echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" > .env
 
 The first command downloads `compose.yaml` from the newest release. The file names the image of that
 release, so the server stays on one version until you [upgrade](#upgrades). To install another release,
-replace `latest/download` in the address with `download/<version>`. Releases after 0.18.0 have the file.
+replace `latest/download` in the address with `download/<version>`. Releases from 0.18.0 on have the file.
 
 The second command generates the secret that signs sessions and writes it to `.env`. Compose reads the
 variables on this page from that file.
