@@ -44,6 +44,18 @@ describe('validateNewProject', () => {
     });
   });
 
+  it('sends a priority only when it is not the one a project starts with', () => {
+    const values = { name: 'Billing', key: 'BIL', description: '', repository: '' };
+    expect(validateNewProject({ ...values, priority: 'high' })).toEqual({
+      ok: true,
+      input: { name: 'Billing', key: 'BIL', priority: 'high' },
+    });
+    expect(validateNewProject({ ...values, priority: 'normal' })).toEqual({
+      ok: true,
+      input: { name: 'Billing', key: 'BIL' },
+    });
+  });
+
   it('reports one message per field', () => {
     expect(validateNewProject({ name: ' ', key: '', description: '', repository: '' })).toEqual({
       ok: false,

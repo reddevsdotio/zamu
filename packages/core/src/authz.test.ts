@@ -200,6 +200,32 @@ describe('M3 actions', () => {
     ).toThrow(new Forbidden('This API key is read-only'));
   });
 
+  it('lets owners and admins set a project priority through any key that writes the project, never agents', () => {
+    const action = 'project.prioritize';
+    for (const role of ['owner', 'admin'] as const) {
+      expect(can(person(role), action, project(p1))).toBe(true);
+      expect(can(person(role, { projects: 'all', access: 'write' }), action, project(p1))).toBe(true);
+      expect(can(person(role, { projects: [p1], access: 'write' }), action, project(p1))).toBe(true);
+      expect(can(person(role, { projects: [p2], access: 'write' }), action, project(p1))).toBe(false);
+      expect(can(person(role, { projects: 'all', access: 'read' }), action, project(p1))).toBe(false);
+      expect(can({ ...agent({ projects: 'all', access: 'write' }), role }, action, project(p1))).toBe(false);
+      expect(can({ ...agent(undefined), role }, action)).toBe(false);
+      // No resource: a project about to be created, which no key can name yet.
+      expect(can(person(role), action)).toBe(true);
+      expect(can(person(role, { projects: 'all', access: 'write' }), action)).toBe(true);
+      expect(can(person(role, { projects: [p1], access: 'write' }), action)).toBe(false);
+      expect(can(person(role, { projects: 'all', access: 'read' }), action)).toBe(false);
+    }
+    expect(can(person('member'), action, project(p1))).toBe(false);
+    expect(can(person('member'), action)).toBe(false);
+    expect(can(person('owner'), action, { type: 'workspace' })).toBe(false);
+    const message = "Only owners and admins set a project's priority";
+    expect(() => authorize(person('member'), action, project(p1))).toThrow(new Forbidden(message));
+    expect(() => authorize(agent({ projects: 'all', access: 'write' }), action, project(p1))).toThrow(
+      new Forbidden(message),
+    );
+  });
+
   it('lets admins and agents whose key writes the project refresh', () => {
     expect(can(person('owner'), 'backlog.refresh', project(p1))).toBe(true);
     expect(can(person('admin'), 'backlog.refresh', project(p1))).toBe(true);

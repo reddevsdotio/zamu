@@ -10,16 +10,39 @@
   [docs/desktop.md](docs/desktop.md#open-web-links-in-the-app) has the details.
 - Zamu for desktop on winget: `winget install Reddevs.Zamu` installs the Windows app, and each release opens
   the winget pull request for its version.
+- Every project has a priority: High, Normal or Low. New and existing projects are Normal. Owners and admins set
+  it in the project's General settings and in the New project dialog, and members see it in General settings. See
+  [docs/guide.md](docs/guide.md#project-priority).
+- `zamu projects update KEY --priority high|normal|low` sets it with an owner's or admin's key. `zamu projects
+  show` prints it.
+- `PATCH /projects/{project}` and `POST /projects` take `priority` from owners and admins. Anyone else who sends
+  it, agents included, gets 403 and nothing is saved. Projects return `priority` and `priorityPosition`, and the
+  `project` of a task, milestone or cycle returns `priority`.
+- `GET /projects/{project}` returns one project.
+- Home rows show a mark on Urgent and High tasks.
 
 ### Changed
 
 - `zamu open --browser`, and Open in browser instead and Open link in browser in the desktop app, add
   `?open=browser` to a task's address, so it stays in the browser with that switch on.
+- Home sorts tasks by project and task priority: Urgent and High tasks of any project first, then the other tasks
+  by their project's priority. Overdue, Due this week, Check again and Status out of date keep their own order
+  first.
+- Assigned to you on Home now sorts by priority before the due date, also in a workspace where every project is
+  Normal.
+- `zamu tasks list` and `GET /tasks` across projects follow project priority, inside each status and with
+  `sort=priority`. So does the task search of the command palette. The list of one project keeps its order.
+- A `GET /tasks` cursor from an older version is refused in the default order and with `sort=priority`. Start
+  again from the first page.
+- `zamu projects list` has a PRIORITY column and lists High projects first.
+- `zamu instructions` tells agents to take the first task of their list they can start, unless a person named
+  another.
 - The Flatpak asks for fewer permissions, the ones Flathub accepts. Open at login goes through the desktop's
   Background portal, which may ask you first, and the switch goes back off if the desktop says no.
   Notifications use the notification portal. The marker file for `zamu open` stays in the Flatpak's own
   folder, `~/.var/app/io.reddevs.Zamu/.local/state`, where `zamu open` now looks too.
 - Windows lists the app as "Zamu" in Installed apps, without the version.
+- The license and the desktop app name the publisher as RedDevs, as the privacy policy does. It was Reddevs.
 
 ## 0.17.0
 

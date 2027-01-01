@@ -14,7 +14,12 @@ export const CONNECTION: GitConnectionRef = {
 export function sourceStatus(partial: Partial<BacklogSourceStatus> = {}): BacklogSourceStatus {
   return {
     id: '00000000-0000-7000-8000-000000000b01',
-    project: { id: '00000000-0000-7000-8000-000000000001', key: 'PAY', name: 'Payments' },
+    project: {
+      id: '00000000-0000-7000-8000-000000000001',
+      key: 'PAY',
+      name: 'Payments',
+      priority: 'normal' as const,
+    },
     mode: 'mirror',
     state: 'healthy',
     repository: 'git@gitlab.com:reddevs/payments.git',

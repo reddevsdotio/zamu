@@ -21,7 +21,7 @@ import type { z } from 'zod';
 import { type Actor, authorize, type KeyOwner } from './authz';
 import type { AuthContext, DbContext } from './context';
 import { Invalid, NotFound, parseInput } from './errors';
-import { loadUsers, userRef, workspaceMember } from './internal';
+import { loadUsers, toProjectRef, userRef, workspaceMember } from './internal';
 
 const { apikey, member, project } = schema;
 
@@ -70,11 +70,11 @@ async function scopeViews(
   const ids = [...new Set(metadata.flatMap((m) => (m.projects === 'all' ? [] : m.projects)))];
   const rows = ids.length
     ? await db
-        .select({ id: project.id, key: project.key, name: project.name })
+        .select({ id: project.id, key: project.key, name: project.name, priority: project.priority })
         .from(project)
         .where(and(eq(project.workspaceId, workspaceId), inArray(project.id, ids)))
     : [];
-  const byId = new Map(rows.map((row) => [row.id, row]));
+  const byId = new Map(rows.map((row) => [row.id, toProjectRef(row)]));
   return metadata.map((m) => ({
     access: m.access,
     projects:

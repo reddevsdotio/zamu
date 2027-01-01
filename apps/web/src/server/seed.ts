@@ -1,7 +1,8 @@
 // Development data: a workspace with projects PAY and WEB, a few tasks, the agent claude-dev acting
 // for the admin, fresh API keys, and with `backlog` the mirrored Backlog.md project BACK. With
 // `secondWorkspace`, the admin also owns a second workspace (Globex) whose project has the same key,
-// PAY, and its own claude-dev agent, so links, keys and lists can be checked for isolation. With
+// PAY, and its own claude-dev agent, so links, keys and lists can be checked for isolation. Each workspace
+// has one High and one Low project, so Home and the task list show the order by project priority. With
 // `pullRequests`, PAY links a repository and gets requests in every state, archived tasks and
 // check-again days. With `waves`, PAY gets milestones planned in waves with gates in every state. With
 // `drift`, PAY gets a task for each way a status falls behind the work. With `usage`, the finished wave tasks
@@ -21,6 +22,7 @@ import {
   type CreateTaskInput,
   DEFAULT_ARCHIVE_AFTER_DAYS,
   type Priority,
+  type ProjectPriority,
   type TaskStatus,
   type UsageUiEventName,
 } from '@zamu/contracts';
@@ -80,7 +82,7 @@ export interface SeedOptions {
   dashboard?: boolean;
   /**
    * 0.10: also give the admin a second workspace (secondWorkspaceName, slug from the name) with its own
-   * PAY project and its own agent named agentName, and keys for both. Default false.
+   * PAY project, the project BEN and its own agent named agentName, and keys for both. Default false.
    */
   secondWorkspace?: boolean;
   secondWorkspaceName?: string;
@@ -207,6 +209,7 @@ interface SeedProject {
   key: string;
   name: string;
   description: string;
+  priority: ProjectPriority;
   tasks: SeedTask[];
 }
 interface SeedTask {
@@ -224,6 +227,7 @@ const PROJECTS: SeedProject[] = [
     key: 'PAY',
     name: 'Payments',
     description: 'Checkout, refunds, webhooks and payouts',
+    priority: 'high',
     tasks: [
       { title: 'Remove legacy v0 checkout routes', status: 'todo', priority: 'medium', assignee: null },
       {
@@ -290,6 +294,7 @@ const PROJECTS: SeedProject[] = [
     key: 'WEB',
     name: 'Web app',
     description: 'The customer-facing dashboard',
+    priority: 'low',
     tasks: [
       {
         title: 'Dark mode flickers on first load',
@@ -314,12 +319,13 @@ const PROJECTS: SeedProject[] = [
   },
 ];
 
-/** The second workspace's project: the same key as the first workspace's PAY, other tasks. */
+/** The second workspace's projects. PAY has the same key as the first workspace's PAY and other tasks. */
 const SECOND_PROJECTS: SeedProject[] = [
   {
     key: 'PAY',
     name: 'Payroll',
     description: 'Payslips, timesheets and year-end tax forms',
+    priority: 'high',
     tasks: [
       {
         title: 'Holiday pay rounds down for part-time staff',
@@ -342,6 +348,22 @@ const SECOND_PROJECTS: SeedProject[] = [
       },
       { title: 'Email payslips as PDF attachments', status: 'backlog', priority: 'low', assignee: null },
       { title: 'Move the payroll run to the 25th', status: 'done', priority: 'medium', assignee: 'admin' },
+    ],
+  },
+  {
+    key: 'BEN',
+    name: 'Benefits',
+    description: 'Pension, insurance and the bike plan',
+    priority: 'low',
+    tasks: [
+      {
+        title: 'Salary details show in the benefits export',
+        status: 'todo',
+        priority: 'high',
+        assignee: 'admin',
+      },
+      { title: 'Compare pension providers', status: 'todo', priority: 'medium', assignee: 'admin' },
+      { title: 'Add the bike plan to the handbook', status: 'backlog', priority: 'none', assignee: null },
     ],
   },
 ];
@@ -520,7 +542,12 @@ async function seedProjects(
   const createdProjects: SeedResult['createdProjects'] = [];
   for (const spec of specs) {
     try {
-      await createProject(ctx, admin, { key: spec.key, name: spec.name, description: spec.description });
+      await createProject(ctx, admin, {
+        key: spec.key,
+        name: spec.name,
+        description: spec.description,
+        priority: spec.priority,
+      });
     } catch (error) {
       if (error instanceof Conflict) continue;
       throw error;

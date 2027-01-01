@@ -400,6 +400,11 @@ export const cliDataSchemas = {
     settingsUrl: z.url().nullable(),
     agents: z.object({ file: z.string(), action: z.enum(['created', 'updated', 'unchanged']) }).nullable(),
   }),
+  /** zamu projects update <KEY> --priority <level> (M12): what zamu projects show prints. */
+  'projects.update': z.object({
+    project: Project,
+    repository: RepositorySettings.nullable(),
+  }),
   /** zamu tasks list [--mine] [--project ...] [--milestone ...] [--cycle ...] */
   'tasks.list': TaskListPage,
   /**

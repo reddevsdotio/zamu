@@ -6,8 +6,9 @@
 // comments of kind note, and the machine and branch a CLI change came from), and M7 (the work branch,
 // when a task closed, archiving, the merged-with-open-items flag, check-again days, the archive
 // setting of a project, and the cause of activity rows a git host or a job wrote), and M8 (the plan
-// link of a milestone and the wave of a task). Repository links and pull requests live in
-// ./pull-requests; waves and gate results in ./waves.
+// link of a milestone and the wave of a task), and M12 (the priority level of a project and its position
+// inside the level). Repository links and pull requests live in ./pull-requests; waves and gate
+// results in ./waves.
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
@@ -37,6 +38,11 @@ export type TaskStatus = (typeof TASK_STATUSES)[number];
 /** Priority is stored as 0 to 4: none, low, medium, high, urgent. */
 export const PRIORITY_MIN = 0;
 export const PRIORITY_MAX = 4;
+
+/** M12: a project's priority level is stored as 0 to 2: low, normal, high. Projects start at normal. */
+export const PROJECT_PRIORITY_MIN = 0;
+export const PROJECT_PRIORITY_MAX = 2;
+export const PROJECT_PRIORITY_DEFAULT = 1;
 
 export const ACTIVITY_TYPES = [
   'task.created',
@@ -182,6 +188,13 @@ export const project = pgTable(
      * database default: upgraded projects stay off, and core gives new projects 14 days.
      */
     archiveAfterDays: smallint('archive_after_days'),
+    /** M12: the priority level, PROJECT_PRIORITY_MIN to PROJECT_PRIORITY_MAX. Owners and admins set it. */
+    priority: smallint('priority').default(PROJECT_PRIORITY_DEFAULT).notNull(),
+    /**
+     * M12: the project's place inside its level, 0 first. Null while the project is unranked, which
+     * sorts after every ranked project of the level. Changing the level clears it.
+     */
+    priorityPosition: integer('priority_position'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -197,6 +210,11 @@ export const project = pgTable(
       'project_archive_after_days_check',
       sql`${table.archiveAfterDays} between ${sql.raw(String(ARCHIVE_AFTER_DAYS_MIN))} and ${sql.raw(String(ARCHIVE_AFTER_DAYS_MAX))}`,
     ),
+    check(
+      'project_priority_check',
+      sql`${table.priority} between ${sql.raw(String(PROJECT_PRIORITY_MIN))} and ${sql.raw(String(PROJECT_PRIORITY_MAX))}`,
+    ),
+    check('project_priority_position_check', sql`${table.priorityPosition} >= 0`),
   ],
 );
 

@@ -1,13 +1,13 @@
 // The General form of project settings: what changed, and how API errors map onto its fields. Moved
 // here from the Edit project dialog, which this page replaces; the key is editable now too.
 import { ORPCError } from '@orpc/client';
-import type { Project } from '@zamu/contracts';
+import type { Project, ProjectPriority } from '@zamu/contracts';
 
 export type GeneralField = 'name' | 'key' | 'description' | 'repository' | 'usesMilestones';
 
 export type GeneralProject = Pick<
   Project,
-  'key' | 'name' | 'description' | 'usesMilestones' | 'usesCycles' | 'repository'
+  'key' | 'name' | 'description' | 'usesMilestones' | 'usesCycles' | 'repository' | 'priority'
 > & { locked?: Project['locked'] };
 
 export interface GeneralValues {
@@ -15,6 +15,11 @@ export interface GeneralValues {
   key: string;
   description: string;
   repository: string;
+  /**
+   * The level picked in this form; absent until someone picks one. So a level that somebody else sets
+   * while the form is open shows here and is not sent back, and a member never sends one (403).
+   */
+  priority?: ProjectPriority;
   usesMilestones: boolean;
   usesCycles: boolean;
 }
@@ -25,6 +30,7 @@ export interface GeneralChanges {
   description?: string | null;
   /** null unlinks the repository. */
   repository?: string | null;
+  priority?: ProjectPriority;
   usesMilestones?: boolean;
   usesCycles?: boolean;
 }
@@ -51,6 +57,9 @@ export function projectChanges(project: GeneralProject, values: GeneralValues): 
     ...(name !== project.name ? { name } : {}),
     ...(description !== (project.description ?? null) ? { description } : {}),
     ...(repository !== (project.repository ?? null) ? { repository } : {}),
+    ...(values.priority !== undefined && values.priority !== project.priority
+      ? { priority: values.priority }
+      : {}),
     ...(values.usesMilestones !== project.usesMilestones ? { usesMilestones: values.usesMilestones } : {}),
     ...(values.usesCycles !== project.usesCycles ? { usesCycles: values.usesCycles } : {}),
   };

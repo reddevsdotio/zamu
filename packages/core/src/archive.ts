@@ -123,7 +123,7 @@ async function bulkResult(
     const row = byId.get(hit.task.id) ?? hit.task;
     return {
       task: row,
-      project: { id: hit.project.id, key: hit.project.key, name: hit.project.name },
+      project: hit.project,
       hasFinalSummary: row.finalSummary !== null,
     };
   });

@@ -1,5 +1,6 @@
-// Project settings, General (frame 127): name, key, repository, description and the features the
-// project uses (milestones, cycles), then Save changes and Discard. While the project mirrors Backlog.md
+// Project settings, General (frame 127): name, key, repository, description, priority (M12:
+// a select for owners and admins, text for members) and the features the project uses (milestones,
+// cycles), then Save changes and Discard. While the project mirrors Backlog.md
 // the key and the milestones switch are locked and say why; the repository can only be cleared, which
 // pauses the mirror. Owners and admins get the danger zone with Delete project (PM-12). No web address
 // and no archive in M5 (design notes, "Answered by the product owner").
@@ -9,6 +10,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { parseRepositoryUrl, UpdateProjectInput } from '@zamu/contracts';
 import { type FormEvent, type ReactNode, useRef, useState } from 'react';
 import { useProjectSummary } from '~/features/project-header';
+import { PriorityField, PriorityText } from '~/features/projects/PriorityField';
 import { meQuery } from '~/features/projects/queries';
 import { editRepositoryHint, RepositoryField } from '~/features/projects/RepositoryField';
 import { normalizeKeyInput, repositoryError, repositoryMessage } from '~/features/projects/validation';
@@ -40,7 +42,7 @@ export function GeneralSettings({ projectKey }: { projectKey: string }) {
   const navigate = useNavigate();
   const update = useMutation(api.orpc.projects.update.mutationOptions());
   const me = useQuery(meQuery(api));
-  const canDelete = isAdminRole(me.data?.role);
+  const isAdmin = isAdminRole(me.data?.role);
   const remove = useDeleteProject(projectKey);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -61,6 +63,8 @@ export function GeneralSettings({ projectKey }: { projectKey: string }) {
     // The rail, the header tabs, the task fields and the planning pages read the flags from these.
     await queryClient.invalidateQueries({ queryKey: api.orpc.projects.key() });
     void queryClient.invalidateQueries({ queryKey: api.orpc.tasks.key() });
+    // Home sorts by the project's priority and shows its key and name.
+    void queryClient.invalidateQueries({ queryKey: api.orpc.home.key() });
     if (changes.key) {
       void navigate({
         to: '/w/$workspace/p/$projectKey/settings',
@@ -79,9 +83,10 @@ export function GeneralSettings({ projectKey }: { projectKey: string }) {
         key={project.key}
         project={project}
         hasTasks={hasTasks}
+        canPrioritize={isAdmin}
         onSubmit={onSubmit}
       />
-      {canDelete ? (
+      {isAdmin ? (
         <>
           <DeleteProjectRow onDelete={() => setDeleteOpen(true)} />
           <DeleteProjectDialog
@@ -97,17 +102,19 @@ export function GeneralSettings({ projectKey }: { projectKey: string }) {
   );
 }
 
-const GENERAL_DESCRIPTION = 'The project’s name, key, repository and the features it uses.';
+const GENERAL_DESCRIPTION = 'The project’s name, key, repository, priority and the features it uses.';
 
 export interface GeneralFormProps {
   project: GeneralProject;
   /** undefined while the count loads; the key stays fixed until it is known. */
   hasTasks: boolean | undefined;
+  /** Owners and admins set the priority; everyone else reads it. */
+  canPrioritize: boolean;
   /** Saves the changed fields; resolves to null on success or to the error to show. */
   onSubmit: (changes: GeneralChanges) => Promise<GeneralFailure | null>;
 }
 
-export function GeneralForm({ project, hasTasks, onSubmit }: GeneralFormProps) {
+export function GeneralForm({ project, hasTasks, canPrioritize, onSubmit }: GeneralFormProps) {
   const [values, setValues] = useState<GeneralValues>(() => initialValues(project));
   const [errors, setErrors] = useState<Partial<Record<GeneralField, string>>>({});
   const [failure, setFailure] = useState<string | null>(null);
@@ -246,6 +253,14 @@ export function GeneralForm({ project, hasTasks, onSubmit }: GeneralFormProps) {
         errorMessage={errors.description}
         validationBehavior="aria"
       />
+      {canPrioritize ? (
+        <PriorityField
+          value={values.priority ?? project.priority}
+          onChange={(value) => set('priority', value)}
+        />
+      ) : (
+        <PriorityText value={project.priority} />
+      )}
       <fieldset className="m-0 flex flex-col gap-2.5 border-0 p-0">
         <legend className="mb-2 p-0 text-sm font-medium text-fg-2">Features</legend>
         <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">

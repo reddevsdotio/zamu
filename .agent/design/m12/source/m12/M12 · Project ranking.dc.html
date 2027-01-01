@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>M12 · Project ranking</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<meta name="design_doc_mode" content="canvas" />
+<link rel="stylesheet" href="../r2/margin.css" />
+<link rel="stylesheet" href="../m9/m9.css" />
+<style>
+body{margin:0;background:#ecebe7;font-family:system-ui,sans-serif}
+a{color:#1a1a1a}a:hover{color:#2a78d6}
+.cv-hd{padding:48px 56px 8px}
+.cv-t{font:600 26px/1.2 system-ui,sans-serif;color:#1a1a1a}
+.cv-d{margin-top:10px;max-width:1040px;font:14px/1.55 system-ui,sans-serif;color:rgba(0,0,0,.62)}
+.cv-sec{padding:36px 56px 28px;border-bottom:1px solid rgba(0,0,0,.08)}
+.cv-sh{display:flex;align-items:baseline;gap:12px;margin:0 0 6px}
+.cv-n{font:600 12px ui-monospace,Menlo,monospace;padding:4px 8px;background:#1a1a1a;color:#fff;border-radius:4px}
+.cv-st{font:600 20px/1.2 system-ui,sans-serif;color:#1a1a1a}
+.cv-sd{margin:0 0 18px;font:14px/1.55 system-ui,sans-serif;color:rgba(0,0,0,.62);max-width:1040px}
+.cv-rows{display:flex;flex-direction:column;gap:28px}
+.cv-row{display:flex;gap:28px;align-items:flex-start}
+.fr{display:flex;flex-direction:column;gap:8px;flex:none}
+.fcap{font:500 12px system-ui,sans-serif;color:rgba(0,0,0,.6)}
+.cv-pick{font:600 12px system-ui,sans-serif;padding:3px 8px;border-radius:4px;background:#1f7a4d;color:#fff}
+.cv-not{font:500 12px system-ui,sans-serif;color:rgba(0,0,0,.5)}
+.cvf{width:1440px;height:900px;background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.06);overflow:hidden}
+</style>
+</helmet>
+<div class="cv-hd" data-screen-label="Project ranking intro">
+<div class="cv-t">M12 · Project ranking</div>
+<div class="cv-d">Three directions for one new screen: Settings › Projects. An owner or admin gives each project a level (High, Normal or Low) and ranks the projects inside a level by drag and drop. Home and the task list follow that order. Every other member reads the same page. All three are built on the Margin kit with no new token. The product owner picked C on 2027-01-01. C comes first, with every state in light and dark. A and B follow as they were shown. The comparison and the decisions are at the bottom.</div>
+</div>
+
+<section class="cv-sec" id="m12-c">
+<div class="cv-sh"><span class="cv-n">C</span><span class="cv-st">Ladder with a Home preview</span><span class="cv-pick">Picked</span></div>
+<p class="cv-sd">One ranked list from top to bottom. Two lines mark where Normal and Low start, and the lines can be dragged too: one move changes the level of several projects. Beside the list, eight of the viewer's own tasks show in the order Home will list them, and they reorder while a project or a line moves. This is the direction to build.</p>
+<div class="cv-rows">
+<sc-for list="{{ picked }}" as="row" hint-placeholder-count="3">
+<div class="cv-row">
+<sc-for list="{{ row.frames }}" as="f" hint-placeholder-count="2">
+<div class="fr"><span class="fcap">C · {{ f.cap }}</span><div class="cvf"><dc-import name="RankC" theme="{{ f.theme }}" state="{{ f.state }}" hint-size="1440px,900px"></dc-import></div></div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section class="cv-sec" id="m12-a">
+<div class="cv-sh"><span class="cv-n">A</span><span class="cv-st">Shelves</span><span class="cv-not">Not picked</span></div>
+<p class="cv-sd">One column with three stacked sections. A project is a row with its number in the section. Unranked projects sit under a dashed line. It reads like the other settings pages and is one list for the keyboard.</p>
+<div class="cv-rows">
+<sc-for list="{{ rows }}" as="row" hint-placeholder-count="3">
+<div class="cv-row">
+<sc-for list="{{ row.frames }}" as="f" hint-placeholder-count="2">
+<div class="fr"><span class="fcap">A · {{ f.cap }}</span><div class="cvf"><dc-import name="RankA" theme="{{ f.theme }}" state="{{ f.state }}" hint-size="1440px,900px"></dc-import></div></div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section class="cv-sec" id="m12-b">
+<div class="cv-sh"><span class="cv-n">B</span><span class="cv-st">Lanes</span><span class="cv-not">Not picked</span></div>
+<p class="cv-sd">Three lanes side by side, like the board. A project is a card. The page shows at a glance how many projects sit at each level, and moving one feels like moving a task. Rank inside a lane is the card order.</p>
+<div class="cv-rows">
+<sc-for list="{{ rows }}" as="row" hint-placeholder-count="3">
+<div class="cv-row">
+<sc-for list="{{ row.frames }}" as="f" hint-placeholder-count="2">
+<div class="fr"><span class="fcap">B · {{ f.cap }}</span><div class="cvf"><dc-import name="RankB" theme="{{ f.theme }}" state="{{ f.state }}" hint-size="1440px,900px"></dc-import></div></div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section class="cv-sec" id="m12-notes">
+<div class="cv-sh"><span class="cv-n">N</span><span class="cv-st">Comparison, calls and open questions</span></div>
+<div class="nb">
+<div>
+<h3>How the three compare</h3>
+<table>
+<tr><th></th><th>A · Shelves</th><th>B · Lanes</th><th>C · Ladder</th></tr>
+<tr><td>Shows the rank inside a level</td><td>Yes, as a number per section</td><td>Only as card order</td><td>Yes, one number down the page</td></tr>
+<tr><td>Explains what the order does</td><td>One sentence and a hint per section</td><td>One sentence and a hint per lane</td><td>The preview shows it on real tasks</td></tr>
+<tr><td>Thirteen projects and more</td><td>Scrolls as one column</td><td>Lanes grow uneven; Normal gets long</td><td>Scrolls; the preview stays beside it</td></tr>
+<tr><td>Narrow window</td><td>Works unchanged</td><td>Lanes must stack, and then it is A</td><td>The preview moves under the list</td></tr>
+<tr><td>Keyboard</td><td>One list: arrows, Enter, Escape</td><td>Three lists: Tab between lanes</td><td>One list, and the lines are items too</td></tr>
+<tr><td>New work beyond the kit</td><td>None</td><td>None, it reuses the board lanes</td><td>Draggable lines, and a route for the preview</td></tr>
+</table>
+<h3 style="margin-top:16px">Decision</h3>
+<ul>
+<li><b>C.</b> The preview shows the rule on real tasks, and a line moves several projects in one drag.</li>
+<li>It costs two things the kit doesn't have yet: lines that can be dragged, and a route that gives the page the tasks to preview.</li>
+</ul>
+</div>
+<div>
+<h3>Calls made in all three</h3>
+<ul>
+<li><b>No Save button.</b> A drop saves at once, as on the board. The lead says so.</li>
+<li><b>Unranked projects</b> sit under a dashed line, by name, and show a dot where ranked ones show a number. The first drop in a section ranks the whole section as shown.</li>
+<li><b>Empty High and Low</b> say what a drop there does. Low also says that High and Urgent tasks still rise.</li>
+<li><b>Members</b> get the same list without handles and one line that names who sets the order.</li>
+<li><b>The sidebar</b> keeps its order by name.</li>
+<li><b>Open tasks</b> show on each project, so the owner sees how much work a move brings forward.</li>
+</ul>
+<h3 style="margin-top:16px">Keys</h3>
+<table>
+<tr><th>Key</th><th>Action</th></tr>
+<tr><td>Tab</td><td>Reach the handle of a project or a line. In B, also move to another lane while moving</td></tr>
+<tr><td>Enter</td><td>Lift the project or the line, then drop it</td></tr>
+<tr><td>↑ ↓</td><td>Choose the place while moving</td></tr>
+<tr><td>Esc</td><td>Cancel the move</td></tr>
+</table>
+<h3 style="margin-top:16px">Answered by the product owner</h3>
+<ul>
+<li><b>Direction:</b> C.</li>
+<li><b>No Undo toast.</b> Dragging the project or the line back is enough.</li>
+<li><b>The preview ships with the page,</b> in the same release.</li>
+</ul>
+<h3 style="margin-top:16px">Added after the pick</h3>
+<ul>
+<li><b>Nothing to preview.</b> A person with no open task of their own gets one sentence in place of the rows.</li>
+<li><b>A line can't cross the other line.</b> Normal always starts above Low. A level may be empty.</li>
+<li><b>Narrow window.</b> Under 1100 px the preview moves below the list.</li>
+</ul>
+</div>
+</div>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{}'>
+class Component extends DCLogic {
+  renderVals() {
+    const F = (state, theme, cap) => ({ state, theme, cap: cap + ' · ' + theme });
+    // A and B: the usual case in both themes; the other four states once each.
+    const rows = [
+      { frames: [F('owner', 'light', 'Owner'), F('owner', 'dark', 'Owner')] },
+      { frames: [F('drag', 'light', 'Dragging Atlas, or a line in C'), F('fresh', 'dark', 'Right after the upgrade')] },
+      { frames: [F('member', 'light', 'Member, read-only'), F('keys', 'dark', 'Moving by keyboard')] }
+    ];
+    // The picked direction: every state in light and dark.
+    const P = (state, cap) => ({ frames: [F(state, 'light', cap), F(state, 'dark', cap)] });
+    const picked = [P('owner', 'Owner'), P('drag', 'Dragging the Normal line down'), P('fresh', 'Right after the upgrade'),
+      P('member', 'Member, read-only'), P('keys', 'Moving the Low line by keyboard'), P('notasks', 'Nothing to preview')];
+    return { rows, picked };
+  }
+}
+</script>
+</body>
+</html>

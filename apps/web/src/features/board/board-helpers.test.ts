@@ -26,7 +26,12 @@ const card = (key: string, rank: number, extra: Partial<TaskListItem> = {}): Tas
   id: `00000000-0000-4000-8000-${key.replace(/\D/g, '').padStart(12, '0')}`,
   key,
   number: Number(key.replace(/\D/g, '')),
-  project: { id: '10000000-0000-4000-8000-000000000001', key: 'PAY', name: 'Payments' },
+  project: {
+    id: '10000000-0000-4000-8000-000000000001',
+    key: 'PAY',
+    name: 'Payments',
+    priority: 'normal' as const,
+  },
   title: key,
   status: 'todo',
   priority: 'none',

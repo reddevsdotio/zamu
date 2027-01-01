@@ -16,7 +16,12 @@ import {
 const ANA: UserRef = { id: '00000000-0000-4000-8000-000000000001', name: 'Ana Ruiz', kind: 'person' };
 const TOMAS: UserRef = { id: '00000000-0000-4000-8000-000000000002', name: 'Tomás Berg', kind: 'person' };
 const CLAUDE = { id: '00000000-0000-4000-8000-000000000003', name: 'claude-dev', kind: 'agent' as const };
-const PROJECT = { id: '10000000-0000-4000-8000-000000000001', key: 'PAY', name: 'Payments' };
+const PROJECT = {
+  id: '10000000-0000-4000-8000-000000000001',
+  key: 'PAY',
+  name: 'Payments',
+  priority: 'normal' as const,
+};
 
 const NOW = Date.parse('2026-11-03T10:00:00Z');
 const minutesAgo = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -84,6 +89,7 @@ describe('groups', () => {
     ).toBe('Across 2 projects');
     expect(groupHint({ key: 'blocked', items: [] }, 'mine')).toBe('Your tasks waiting on another task');
     expect(groupHint({ key: 'blocked', items: [] }, 'everyone')).toBe('');
+    expect(groupHint({ key: 'assigned', items: [] }, 'mine')).toBe('By priority, then due date');
   });
 
   it('names the older reviews', () => {

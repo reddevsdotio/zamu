@@ -128,7 +128,7 @@ in this browser. Typing in Home's search opens every group and shows every match
 
 A row shows the task's key, its title, one pill and how long it has waited. The pill is the most pressing
 of: the group's own marker, blocked, overdue, open criteria, how many tasks it blocks, and a status out of
-date. Hover a row to see its project.
+date. Hover a row to see its project. Urgent and High tasks have a priority mark before the title.
 
 Mine and Everyone start with a deadlines strip. It holds milestones and cycles that end within 2 days, and
 tasks due within 2 days or overdue.
@@ -196,6 +196,46 @@ settle the open items, clear or move the check-again day, move the task to the s
 A task leaves Merged with open criteria once every item is checked or waived, or when the task is reopened.
 
 Archived tasks never show on Home.
+
+## Project priority
+
+Every project has a priority: High, Normal or Low. New projects are Normal. The priority decides which
+project's tasks come first on Home and in `zamu tasks list` when they show several projects.
+
+Tasks sort in this order:
+1. Urgent tasks, from any project.
+2. High tasks, from any project.
+3. All other tasks, by their project's priority: High projects first, then Normal, then Low. Inside one
+   priority, Medium tasks come first, then Low, then tasks with no priority.
+
+Two Urgent tasks, or two High tasks, sort by their projects' priority.
+
+For example, Payments is a High project and Newsletter a Low one. A security task in Newsletter is marked
+High, so it comes before the Medium tasks of Payments. The other Newsletter tasks come after everything in
+Payments. So mark a task High when it matters to the whole workspace, not only to its project.
+
+### Where the order applies
+
+| Home group                                   | Sorted by                                      |
+| -------------------------------------------- | ---------------------------------------------- |
+| Assigned to you                              | This order, then the due date                  |
+| Blocked                                      | This order, then the due date                  |
+| Mentions, Merged with open criteria          | This order, then the newest comment or merge   |
+| Overdue, Due this week                       | The due date, then this order                  |
+| Check again                                  | The check-again day, then this order           |
+| Status out of date                           | The reason the task is there, then this order  |
+| Needs your review, Older than a week, Agents | Time. Project and task priority change nothing |
+
+The command palette's task search follows the order too. The list and the board of one project don't change,
+because all their tasks have the same project.
+
+### Set the priority
+
+Owners and admins set it in the project's Settings > General, or in the New project dialog. Members see it in
+Settings > General as text. `zamu projects update PAY --priority high` does the same with an owner's or
+admin's key. Agents can't set it, even when they act for an owner, so an agent can't move its own project up.
+
+A project that mirrors Backlog.md has a priority too. It is not written to the files.
 
 ## Inbox
 

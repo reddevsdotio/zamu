@@ -5,7 +5,9 @@ import {
   formatBacklogId,
   formatTaskKey,
   ProjectKeyInput,
+  type ProjectRef,
   parseBacklogId,
+  projectPriorityFromValue,
   splitTaskKey,
   type TaskKeyParts,
   TaskRefInput,
@@ -45,6 +47,14 @@ export function toDate(value: Date | string): Date {
 
 export type ProjectRow = typeof schema.project.$inferSelect;
 export type TaskRow = typeof schema.task.$inferSelect;
+
+/** The project columns toProjectRef reads. */
+export type ProjectRefRow = Pick<ProjectRow, 'id' | 'key' | 'name' | 'priority'>;
+
+/** A project as other shapes name it, with its priority level (M12). */
+export function toProjectRef(row: ProjectRefRow): ProjectRef {
+  return { id: row.id, key: row.key, name: row.name, priority: projectPriorityFromValue(row.priority) };
+}
 
 /**
  * The project with `key` in the actor's workspace. NotFound when it does not exist; Forbidden

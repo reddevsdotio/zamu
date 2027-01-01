@@ -10,7 +10,7 @@ import type { z } from 'zod';
 import { type Actor, authorize, isSession } from './authz';
 import type { UsageContext } from './context';
 import { NotFound, parseInput } from './errors';
-import { loadUsers, userRef } from './internal';
+import { loadUsers, toProjectRef, userRef } from './internal';
 import { loadNotificationSettings, saveNotificationSettings } from './notifications';
 
 export async function getMe({ db, usage }: UsageContext, actor: Actor): Promise<Me> {
@@ -36,13 +36,18 @@ export async function getMe({ db, usage }: UsageContext, actor: Actor): Promise<
     else {
       const rows = projects.length
         ? await db
-            .select({ id: schema.project.id, key: schema.project.key, name: schema.project.name })
+            .select({
+              id: schema.project.id,
+              key: schema.project.key,
+              name: schema.project.name,
+              priority: schema.project.priority,
+            })
             .from(schema.project)
             .where(
               and(eq(schema.project.workspaceId, actor.workspaceId), inArray(schema.project.id, projects)),
             )
         : [];
-      scope = { projects: rows.filter((row) => projects.includes(row.id)), access };
+      scope = { projects: rows.filter((row) => projects.includes(row.id)).map(toProjectRef), access };
     }
   }
 

@@ -66,6 +66,20 @@ key with whole-workspace access and write permission. The command refuses in the
 Keys scoped to a deleted project keep their other projects. A key that covered only deleted projects stays,
 with no projects, until you revoke it.
 
+### Set a project's priority
+
+A project's priority (High, Normal or Low) decides whose tasks come first when a list spans several projects.
+Set it in the project's Settings > General, or with a key of an owner or admin:
+
+```sh
+zamu projects update PAY --priority high     # high, normal or low
+zamu projects list                           # PRIORITY column, High projects first
+```
+
+An agent's key gets exit code 4, even when the agent acts for an owner, and so does a member's. Nothing is
+saved then. The command never waits in the [offline queue](#offline-queue). See [Project
+priority](guide.md#project-priority) for the order.
+
 ## Use zamu in an agent's environment
 
 Set up the agent's machine in three steps.
@@ -272,6 +286,10 @@ to mark read what it handled. See [The Inbox](#the-inbox).
 
 `--mine` lists the tasks assigned to the key's owner across every project the key can read. Add `--project`
 to narrow it to one or more projects.
+
+Inside each status, the list starts with Urgent and High tasks of any project, then has the other tasks by
+their project's priority. `zamu instructions` tells the agent to take the first task it can start, unless a
+person named another.
 
 ### Search before creating
 
@@ -1199,6 +1217,7 @@ The Zod schemas live in `packages/contracts` (`cliDataSchemas` in `src/cli.ts`, 
 | `zamu.v1.projects.list`     | `{ items: Project[] }` with open counts per status                                     |
 | `zamu.v1.projects.show`     | `{ project, repository }`: `repository` is null when the key can't read the settings   |
 | `zamu.v1.projects.create`   | `{ project, repository, settingsUrl, agents }`, all but `project` null when not used   |
+| `zamu.v1.projects.update`   | `{ project, repository }`, as in `projects.show`                                       |
 | `zamu.v1.projects.delete`   | `{ deleted }`: the key of the deleted project                                          |
 | `zamu.v1.tasks.list`        | `{ items: TaskListItem[], nextCursor, counts }`                                        |
 | `zamu.v1.tasks.show`        | `{ task: Task, activity: Activity[], timeline, timelineCounts }`                       |

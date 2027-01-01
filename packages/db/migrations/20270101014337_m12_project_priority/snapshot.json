@@ -1,0 +1,105 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "33839e12-e50f-48f1-a4f1-cd19218473cb",
+  "prevIds": ["e35eb458-458b-4992-b65c-7190b181c119"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "project", "priority"],
+      "writes": [
+        "s|col|public.project.priority",
+        "n|col|public.project.priority",
+        "e|col|public.project.priority"
+      ],
+      "reads": ["n|tbl|public.project", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "project", "priority_position"],
+      "writes": [
+        "s|col|public.project.priority_position",
+        "n|col|public.project.priority_position",
+        "e|col|public.project.priority_position"
+      ],
+      "reads": ["n|tbl|public.project", "n|sch|public"]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "project"],
+      "writes": [
+        "s|ck|public.project.project_priority_check",
+        "n|ck|public.project.project_priority_check",
+        "e|ck|public.project.project_priority_check",
+        "n|con|public.project.project_priority_check"
+      ],
+      "reads": ["n|tbl|public.project", "n|sch|public", "n|col|public.project.priority"]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "project"],
+      "writes": [
+        "s|ck|public.project.project_priority_position_check",
+        "n|ck|public.project.project_priority_position_check",
+        "e|ck|public.project.project_priority_position_check",
+        "n|con|public.project.project_priority_position_check"
+      ],
+      "reads": ["n|tbl|public.project", "n|sch|public", "n|col|public.project.priority_position"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "project",
+        "name": "priority",
+        "type": "smallint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "project",
+        "name": "priority_position",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "project",
+        "name": "project_priority_check",
+        "value": "\"priority\" between 0 and 2",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "project",
+        "name": "project_priority_position_check",
+        "value": "\"priority_position\" >= 0",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

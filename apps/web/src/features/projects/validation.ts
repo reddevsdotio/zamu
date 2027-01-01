@@ -1,6 +1,8 @@
 import {
   CreateProjectInput,
+  DEFAULT_PROJECT_PRIORITY,
   MAX_REPOSITORY_URL_LENGTH,
+  type ProjectPriority,
   ProjectRepository,
   REPOSITORY_URL_HINT,
   suggestProjectKey,
@@ -15,9 +17,12 @@ export interface NewProjectValues {
   description: string;
   /** Clone URL, '' for none. */
   repository: string;
+  /** M12: the level an owner or admin picked; absent for Normal. */
+  priority?: ProjectPriority;
 }
 
-export type NewProjectField = keyof NewProjectValues;
+/** The text fields, which can have an error. */
+export type NewProjectField = Exclude<keyof NewProjectValues, 'priority'>;
 export type NewProjectErrors = Partial<Record<NewProjectField, string>>;
 
 export type NewProjectValidation =
@@ -49,7 +54,11 @@ export function repositoryError(value: string): string | undefined {
   return repositoryMessage(result.error.issues[0]?.code ?? '');
 }
 
-/** Validates the form with CreateProjectInput; an empty description or repository is left out. */
+/**
+ * Validates the form with CreateProjectInput; an empty description or repository is left out,
+ * and so is the priority a project starts with: the API refuses a level from anyone but owners and
+ * admins, Normal included.
+ */
 export function validateNewProject(values: NewProjectValues): NewProjectValidation {
   const description = values.description.trim();
   const repository = values.repository.trim();
@@ -58,6 +67,7 @@ export function validateNewProject(values: NewProjectValues): NewProjectValidati
     key: values.key,
     ...(description ? { description } : {}),
     ...(repository ? { repository } : {}),
+    ...(values.priority && values.priority !== DEFAULT_PROJECT_PRIORITY ? { priority: values.priority } : {}),
   });
   if (result.success) return { ok: true, input: result.data };
   const errors: NewProjectErrors = {};
