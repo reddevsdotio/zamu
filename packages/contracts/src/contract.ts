@@ -304,7 +304,8 @@ export const contract = base.prefix(API_PREFIX).router({
         summary: 'List tasks',
         description:
           'Tasks of one or more projects, or of every readable project when project is omitted. ' +
-          'order=list (default): status, then priority (highest first), then last update. order=board: ' +
+          'order=list (default): status, then priority (Urgent and High tasks of any project, then by the ' +
+          "project's priority and the task's), then last update. order=board: " +
           'status, then board rank. sort (priority, due, updated, created, manual) orders the whole ' +
           'result by one key instead. Filters: label ids (any of), due (overdue, soon, none, set), ' +
           'blocked, topLevel and parent; archived (exclude by default, include or only) and ' +

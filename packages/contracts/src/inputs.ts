@@ -163,7 +163,7 @@ export type DriftFilter = z.infer<typeof DriftFilter>;
 export const MIN_SEARCH_TEXT_LENGTH = 2;
 
 export const TASK_LIST_ORDERS = ['list', 'board'] as const;
-/** list: status, priority desc, updated desc (M1). board: status, then rank. */
+/** list: status, the order across projects (M12), updated desc. board: status, then rank. */
 export const TaskListOrder = z.enum(TASK_LIST_ORDERS);
 export type TaskListOrder = z.infer<typeof TaskListOrder>;
 
@@ -187,7 +187,7 @@ export const DueFilter = z.enum(DUE_FILTERS);
 export type DueFilter = z.infer<typeof DueFilter>;
 
 /**
- * M5 orderings ("Order by" in display options). priority: highest first. due: soonest first, none
+ * M5 orderings ("Order by" in display options). priority: the order across projects (M12). due: soonest first, none
  * last. updated and created: newest first. manual: board rank. Ties fall back to the last update,
  * then the id. See ListTasksInput.sort.
  */

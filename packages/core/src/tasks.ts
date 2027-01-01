@@ -175,6 +175,7 @@ import {
 import { findOrCreateLabels, type LabelRow, labelsOfTasks, loadTaskLabelRows, setTaskLabels } from './labels';
 import { activateMilestoneForTask } from './milestones';
 import { notifyTaskChange, notifyTaskChanges, type TaskChangeNotice } from './notifications';
+import { priorityOrder } from './priority-order';
 import {
   assertNoDependencyLoop,
   assertParentAllowed,
@@ -739,24 +740,20 @@ async function workTextMeta(
 // Cursor
 // ---------------------------------------------------------------------------
 
-/** Position after the last row of a page in list order (status, priority desc, updated_at desc, id desc). */
-const ListCursor = z.tuple([
-  z.enum(TASK_STATUSES),
-  z.number().int().min(0).max(4),
-  /** updated_at as Postgres text, so microseconds survive the round trip. */
-  z.string().min(1).max(64),
-  z.uuid(),
-]);
+/** A row's value for one key of an ordering: a timestamp as Postgres text, no due date as null. */
+const CursorValue = z.union([z.string().max(64), z.number(), z.null()]);
+/**
+ * Position after the last row of a page in list order: 'list', then the row's value for each part of
+ * LIST_PARTS. Cursors from before M12 have no 'list' and are refused: their order is gone.
+ */
+const ListCursor = z.tuple([z.literal('list')]).rest(CursorValue);
 /** Position after the last row of a page in board order (status, rank, id). */
 const BoardCursor = z.tuple([z.literal('board'), z.enum(TASK_STATUSES), z.number(), z.uuid()]);
 /**
  * M5: position after the last row of a page in one `sort` ordering: 'sort', the sort, then the
- * row's value for each part of SORT_PARTS[sort] (timestamps as Postgres text, a null due date as
- * null).
+ * row's value for each part of SORT_PARTS[sort].
  */
-const SortCursor = z
-  .tuple([z.literal('sort'), z.enum(TASK_SORTS)])
-  .rest(z.union([z.string().max(64), z.number(), z.null()]));
+const SortCursor = z.tuple([z.literal('sort'), z.enum(TASK_SORTS)]).rest(CursorValue);
 const Cursor = z.union([ListCursor, BoardCursor, SortCursor]);
 type ListCursor = z.infer<typeof ListCursor>;
 type BoardCursor = z.infer<typeof BoardCursor>;
@@ -776,16 +773,18 @@ interface ListRow {
   hasFinalSummary: boolean;
   updatedAtText: string;
   createdAtText: string;
+  /** M12: the row's values for PRIORITY_KEYS, in that order. */
+  priorityValues: number[];
 }
 
-type SortValue = string | number | null;
+type SortValue = z.infer<typeof CursorValue>;
 
-/** One key of a `sort` ordering. Nullable keys sort nulls last. */
+/** One key of an ordering. Nullable keys sort nulls last. */
 interface SortPart {
   column: SQL;
   dir: 'asc' | 'desc';
   /** Postgres type the cursor value is cast to. */
-  type: 'smallint' | 'timestamptz' | 'uuid' | 'date' | 'double precision';
+  type: 'smallint' | 'integer' | 'timestamptz' | 'uuid' | 'date' | 'double precision' | 'task_status';
   nullable?: boolean;
   value: (row: ListRow) => SortValue;
 }
@@ -798,16 +797,27 @@ const UPDATED_PART: SortPart = {
 };
 const ID_PART: SortPart = { column: sql`${task.id}`, dir: 'desc', type: 'uuid', value: (row) => row.task.id };
 
+/** M12: the order of tasks across projects. Within one project it is the task's priority alone. */
+const PRIORITY_KEYS = priorityOrder('task', 'project');
+const PRIORITY_PARTS: SortPart[] = PRIORITY_KEYS.map((key, index) => ({
+  ...key,
+  value: (row) => row.priorityValues[index] ?? null,
+}));
+
+/** List order, the default: by status, then by priority, the last update (newest first) and the id. */
+const LIST_PARTS: SortPart[] = [
+  { column: sql`${task.status}`, dir: 'asc', type: 'task_status', value: (row) => row.task.status },
+  ...PRIORITY_PARTS,
+  UPDATED_PART,
+  ID_PART,
+];
+
 /**
  * M5 orderings of ListTasksInput.sort. Ties fall back to the last update (newest first), then the
  * id, so every ordering is total and keyset cursors stay exact.
  */
 const SORT_PARTS: Record<TaskSort, SortPart[]> = {
-  priority: [
-    { column: sql`${task.priority}`, dir: 'desc', type: 'smallint', value: (row) => row.task.priority },
-    UPDATED_PART,
-    ID_PART,
-  ],
+  priority: [...PRIORITY_PARTS, UPDATED_PART, ID_PART],
   due: [
     {
       column: sql`${task.dueDate}`,
@@ -847,6 +857,8 @@ function sortValueValid(part: SortPart, value: SortValue): boolean {
   switch (part.type) {
     case 'smallint':
       return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 4;
+    case 'integer':
+      return z.int32().min(0).safeParse(value).success;
     case 'double precision':
       return typeof value === 'number' && Number.isFinite(value);
     case 'timestamptz':
@@ -855,7 +867,14 @@ function sortValueValid(part: SortPart, value: SortValue): boolean {
       return z.uuid().safeParse(value).success;
     case 'date':
       return CalendarDate.safeParse(value).success;
+    case 'task_status':
+      return z.enum(TASK_STATUSES).safeParse(value).success;
   }
+}
+
+/** Whether `values` has one fitting value for each part. */
+function sortValuesValid(parts: SortPart[], values: SortValue[]): boolean {
+  return values.length === parts.length && parts.every((part, i) => sortValueValid(part, values[i] ?? null));
 }
 
 /** Rows after `values` in the ordering `parts`: the keyset condition, nulls last on nullable parts. */
@@ -898,29 +917,15 @@ function decodeCursor(value: string, order: 'list' | 'board', sort: TaskSort | u
   if (cursor[0] === 'sort') {
     const [, cursorSort, ...values] = cursor as SortCursor;
     if (cursorSort !== sort) throw invalidCursor();
-    const parts = SORT_PARTS[cursorSort];
-    if (values.length !== parts.length || parts.some((part, i) => !sortValueValid(part, values[i] ?? null))) {
-      throw invalidCursor();
-    }
+    if (!sortValuesValid(SORT_PARTS[cursorSort], values)) throw invalidCursor();
     return cursor;
   }
-  if (sort) throw invalidCursor();
-  const isBoard = cursor[0] === 'board';
-  if (isBoard !== (order === 'board')) throw invalidCursor();
-  if (!isBoard && Number.isNaN(Date.parse((cursor as ListCursor)[2]))) throw invalidCursor();
+  if (sort || cursor[0] !== order) throw invalidCursor();
+  if (cursor[0] === 'list') {
+    const [, ...values] = cursor as ListCursor;
+    if (!sortValuesValid(LIST_PARTS, values)) throw invalidCursor();
+  }
   return cursor;
-}
-
-function afterListCursor([status, priority, updatedAt, id]: ListCursor): SQL {
-  const sameStatus = sql`${task.status} = ${status}::task_status`;
-  const samePriority = eq(task.priority, priority);
-  const sameUpdatedAt = sql`${task.updatedAt} = ${updatedAt}::timestamptz`;
-  return or(
-    sql`${task.status} > ${status}::task_status`,
-    and(sameStatus, sql`${task.priority} < ${priority}`),
-    and(sameStatus, samePriority, sql`${task.updatedAt} < ${updatedAt}::timestamptz`),
-    and(sameStatus, samePriority, sameUpdatedAt, sql`${task.id} < ${id}::uuid`),
-  ) as SQL;
 }
 
 function afterBoardCursor([, status, rank, id]: BoardCursor): SQL {
@@ -997,9 +1002,10 @@ function assigneeCondition(db: DbOrTx, actor: Actor, values: string[]): SQL {
 const isOpenTask = () => inArray(task.status, [...OPEN_TASK_STATUSES]);
 
 /**
- * One page of tasks. Without `sort`: list order (status, then priority highest first, then last
- * update newest first) or board order (status, then rank). With `sort` (M5): one ordering over the
- * whole result (SORT_PARTS), without the status grouping. Without `project`, the page spans every
+ * One page of tasks. Without `sort`: list order (status, then priority, then last update newest
+ * first) or board order (status, then rank). With `sort` (M5): one ordering over the whole result
+ * (SORT_PARTS), without the status grouping. M12: priority, in list order and as a `sort`, follows
+ * the projects' priority too (priority-order.ts). Without `project`, the page spans every
  * project the actor can read in the workspace. `counts` covers every status for the same filters,
  * ignoring the status filter, so the UI can show group sizes. Hidden tasks (file gone from
  * Backlog.md) are left out of the page and the counts unless `hidden` is only or include.
@@ -1111,21 +1117,15 @@ export async function listTasks(
     conditions.push(eq(task.parentId, parent.task.id));
   }
   const statusCondition = filters.status ? inArray(task.status, filters.status) : undefined;
-  const sortParts = filters.sort ? SORT_PARTS[filters.sort] : null;
-  const board = filters.order === 'board';
+  const board = !filters.sort && filters.order === 'board';
+  const sortParts = filters.sort ? SORT_PARTS[filters.sort] : LIST_PARTS;
   let after: SQL | undefined;
-  if (cursor && cursor[0] === 'sort' && sortParts) {
-    const [, , ...values] = cursor as SortCursor;
+  if (cursor?.[0] === 'board') after = afterBoardCursor(cursor as BoardCursor);
+  else if (cursor) {
+    const values = cursor.slice(cursor[0] === 'sort' ? 2 : 1) as SortValue[];
     after = afterSortCursor(sortParts, values);
-  } else if (cursor) {
-    after =
-      cursor[0] === 'board' ? afterBoardCursor(cursor as BoardCursor) : afterListCursor(cursor as ListCursor);
   }
-  const orderBy = sortParts
-    ? sortOrderBy(sortParts)
-    : board
-      ? [asc(task.status), asc(task.rank), asc(task.id)]
-      : [asc(task.status), desc(task.priority), desc(task.updatedAt), desc(task.id)];
+  const orderBy = board ? [asc(task.status), asc(task.rank), asc(task.id)] : sortOrderBy(sortParts);
 
   const [rows, countRows] = await Promise.all([
     db
@@ -1135,6 +1135,10 @@ export async function listTasks(
         hasFinalSummary: sql<boolean>`${task.finalSummary} is not null`,
         updatedAtText: sql<string>`${task.updatedAt}::text`,
         createdAtText: sql<string>`${task.createdAt}::text`,
+        priorityValues: sql<number[]>`array[${sql.join(
+          PRIORITY_KEYS.map((key) => key.column),
+          sql`, `,
+        )}]::integer[]`,
       })
       .from(task)
       .innerJoin(project, eq(project.id, task.projectId))
@@ -1153,15 +1157,9 @@ export async function listTasks(
   const last = page.at(-1);
   let nextCursor: string | null = null;
   if (rows.length > filters.limit && last) {
-    if (filters.sort && sortParts) {
-      nextCursor = encodeCursor(['sort', filters.sort, ...sortParts.map((part) => part.value(last))]);
-    } else {
-      nextCursor = encodeCursor(
-        board
-          ? ['board', last.task.status, last.task.rank, last.task.id]
-          : [last.task.status, last.task.priority, last.updatedAtText, last.task.id],
-      );
-    }
+    const values = sortParts.map((part) => part.value(last));
+    if (board) nextCursor = encodeCursor(['board', last.task.status, last.task.rank, last.task.id]);
+    else nextCursor = encodeCursor(filters.sort ? ['sort', filters.sort, ...values] : ['list', ...values]);
   }
   for (const row of countRows) counts[row.status] = row.count;
 
