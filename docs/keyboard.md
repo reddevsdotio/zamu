@@ -1,8 +1,8 @@
 # Keyboard shortcuts
 
 Most of the app works from the keyboard. This page lists every key for people who use the web app, grouped
-by where the key works. The [desktop app](#desktop-app) adds four of its own. [guide.md](guide.md) explains
-the screens the keys act on.
+by where the key works. The [desktop app](#desktop-app) adds four of its own. [Using the app](guide.md)
+explains the screens the keys act on.
 
 Press ? on any page to see the list in the app, or open it from your menu at the bottom of the sidebar. On
 Windows and Linux, ⌘ is Ctrl.
@@ -60,7 +60,7 @@ there.
 
 ## Inbox
 
-These keys work on the Inbox page (G then I). See [guide.md](guide.md#inbox).
+These keys work on the Inbox page (G then I). See [Inbox](guide.md#inbox) in Using the app.
 
 | Key            | Action                                                                     |
 | -------------- | -------------------------------------------------------------------------- |
@@ -100,7 +100,7 @@ On the Inbox, V switches the tabs, since the Inbox has no board.
 | Shift+R           | Refresh now, in a project that mirrors Backlog.md                      |
 
 A project that mirrors Backlog.md reads its tasks from Markdown files in a repository. See
-[backlog-md.md](backlog-md.md).
+[Backlog.md](backlog-md.md).
 
 ## A selected or open task
 
@@ -129,10 +129,12 @@ mirrored ones.
 
 ⌘C copies the key only when no text is highlighted. With text highlighted, it copies the text as usual.
 
-The check-again day says when to look at a task again. See [guide.md](guide.md#check-again).
+The check-again day says when to look at a task again. See [Check again](guide.md#check-again) in Using the
+app.
 
 Shift+O tries to open the task in Zamu for desktop. When nothing opens, a toast offers the download. Inside
-the desktop app, Shift+O does nothing. See [guide.md](guide.md#open-in-desktop-app).
+the desktop app, Shift+O does nothing. See [Open in desktop app](guide.md#open-in-desktop-app) in Using the
+app.
 
 ## Task view
 
@@ -149,8 +151,8 @@ the desktop app, Shift+O does nothing. See [guide.md](guide.md#open-in-desktop-a
 ## Criteria and done items
 
 These keys work on the focused line of the Acceptance criteria or Definition of done list in the task view.
-Both lists belong to the task's work record, which [guide.md](guide.md#the-work-record) explains. Mirrored
-tasks show the lists read-only.
+Both lists belong to the task's [work record](guide.md#the-work-record). Mirrored tasks show the lists
+read-only.
 
 | Key           | Action                                                             |
 | ------------- | ------------------------------------------------------------------ |
@@ -179,7 +181,7 @@ items are open.
 ## Milestone page with waves
 
 These keys work on the page of a milestone whose tasks run in waves (see
-[guide.md](guide.md#milestones-in-waves)).
+[Milestones in waves](guide.md#milestones-in-waves)).
 
 | Key           | Action                                                                           |
 | ------------- | -------------------------------------------------------------------------------- |
@@ -200,7 +202,8 @@ way you do it: the status picker (S), the board, the palette or the task view.
 ## Projects page
 
 These keys work in the list of Settings > Projects in the workspace settings, for owners and admins (see
-[guide.md](guide.md#rank-the-projects)). The list is one Tab stop, and each project and each line has a handle.
+[Rank the projects](guide.md#rank-the-projects)). The list is one Tab stop, and each project and each line has
+a handle.
 
 | Key   | Action                                                                                |
 | ----- | ------------------------------------------------------------------------------------- |

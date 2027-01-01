@@ -2,7 +2,7 @@
 
 This page gets a checkout running and lists the checks a pull request has to pass.
 [AGENTS.md](AGENTS.md) holds the code and UI conventions, for people and for coding agents, and
-[docs/architecture.md](docs/architecture.md) explains how the pieces fit together.
+[Architecture](docs/architecture.md) explains how the pieces fit together.
 
 ## Set up
 

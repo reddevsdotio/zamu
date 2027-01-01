@@ -14,9 +14,9 @@ Zamu only reads from the repository. Every call it makes to the host is a `GET`.
 - approves a request or asks for changes
 - creates the webhook for you
 
-Two other pages cover the rest. [guide.md](guide.md#pull-requests-on-tasks) shows how requests look on a task,
-in the list and on Home. [agents.md](agents.md#pull-requests) says what an agent does so its requests link by
-themselves.
+Two other pages cover the rest. [Pull requests on tasks](guide.md#pull-requests-on-tasks) in Using the app
+shows how requests look on a task, in the list and on Home. [Pull requests](agents.md#pull-requests) in Agents
+says what an agent does so its requests link by themselves.
 
 ## Link a repository
 
@@ -44,7 +44,7 @@ switch and the webhook secret, and press Check now.
 
 Zamu reads the repository through a git connection of the workspace. A **git connection** is an access token
 for one host, saved by an owner or admin in Settings > Git connections (see
-[backlog-md.md](backlog-md.md#git-connections)).
+[Git connections](backlog-md.md#git-connections) in Backlog.md).
 
 Zamu picks the connection on its own, in this order:
 1. The connection of the project's Backlog.md mirror, when the project has one. A mirror is a project that
@@ -231,7 +231,7 @@ The Repository page shows how the last delivery went, in one of these lines:
 - "Zamu couldn't read the last event". Check that the webhook sends pull-request events as `application/json`.
 
 The host has to reach the server. GitHub.com and GitLab.com need a public URL. Self-hosted hosts may need to
-be allowed to call private addresses. See [self-hosting.md](self-hosting.md#webhooks).
+be allowed to call private addresses. See [Webhooks](self-hosting.md#webhooks) in Self-hosting.
 
 ## The hourly check
 
@@ -261,6 +261,7 @@ events. The Repository page says so. The repository's own payload URL works too.
 
 For a GitLab, Gitea or Forgejo on a private network, the server needs `GIT_ALLOW_PRIVATE_HOSTS=true`. A host
 reached over plain HTTP also needs `GIT_HTTP_HOSTS`.
-[self-hosting.md](self-hosting.md#git-connections-and-backlogmd) describes both.
+[Git connections and Backlog.md](self-hosting.md#git-connections-and-backlogmd) in Self-hosting describes
+both.
 
 The same rules apply to the hourly check, to links made by hand and to public reads without a connection.

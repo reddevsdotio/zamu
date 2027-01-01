@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import type { Loader, LoaderContext } from 'astro/loaders';
 import { GITHUB_URL } from '../lib/links';
 import { codeCards } from './code-cards';
+import { diagrams } from './diagrams';
 import { DOCS_PAGES, type DocsPage } from './pages';
 import { parseDoc } from './parse-doc';
 import { linkedRepositoryFiles, rewriteLinks } from './rewrite-links';
@@ -47,7 +48,8 @@ async function loadPage({ file, id }: DocsPage, root: URL, context: LoaderContex
     filePath,
   });
   const rendered = await context.renderMarkdown(rewriteLinks(body, file, 'site'), { fileURL });
-  rendered.html = tableLabels(codeCards(rendered.html));
+  // The diagrams come first: the code cards take every block that is left.
+  rendered.html = tableLabels(codeCards(diagrams(rendered.html, file)));
 
   context.store.set({
     id,

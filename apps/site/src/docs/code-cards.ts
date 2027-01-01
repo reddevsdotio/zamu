@@ -69,7 +69,8 @@ function quoteAfter(line: string, open: string | undefined): string | undefined 
   return quote;
 }
 
-function decode(html: string): string {
+/** The text of a code block, which the renderer escaped. */
+export function decode(html: string): string {
   return html
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')

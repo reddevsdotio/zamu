@@ -16,6 +16,9 @@ self-hosting, [CONTRIBUTING.md](CONTRIBUTING.md) walks through the local setup a
 ## Stack
 
 - TypeScript in strict mode, Node 24, pnpm workspaces. Dependencies are pinned to exact versions.
+- The root pins `vite` to the version `apps/web` and `apps/desktop` use, so the workspace has one Vitest build.
+  Change the three together. Without the root pin, Vitest takes the newest Vite any package brings, and
+  `apps/desktop` stops type checking.
 - Web: TanStack Start (React 19, Vite) on Nitro, TanStack Query, React Aria Components, Tailwind CSS v4.
 - API: oRPC with Zod contracts, served as REST with an OpenAPI document at `/api/v1`.
 - Auth: Better Auth (email and password, one OpenID Connect provider, workspaces, API keys).
@@ -234,6 +237,9 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   GitHub. The build fails on a link to a file the repository does not have.
 - A new file in `docs/` goes in `apps/site/src/docs/pages.ts`, which holds the routes and the sidebar. A test
   fails until it does.
+- A `mermaid` block in a docs file is a drawing on the site. `apps/site/src/docs/diagrams.ts` draws it while the
+  site builds, without a browser, and `docs.css` gives it the colours of the theme. It draws flowcharts and state,
+  sequence, class and entity diagrams. The build fails on any other kind.
 - The site imports `apps/web/src/styles/tokens.css` and uses its names, so a changed token reaches the site. The
   theme is on `<html>` as `.light` or `.dark` and as `data-theme`, set by one script that both layouts share.
 - A visit stores nothing in the browser. Only a click on the theme toggle writes to local storage. The site
