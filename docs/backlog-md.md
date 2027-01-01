@@ -35,7 +35,8 @@ This page calls a project that was created in Zamu and never read Backlog.md fil
 
 You need:
 - `APP_ENCRYPTION_KEY` set on the server, for the web app and the worker. Without it, the Git connections page
-  and the setup ask for it. See [self-hosting.md](self-hosting.md#git-connections-and-backlogmd).
+  and the setup ask for it. See
+  [Git connections and Backlog.md](self-hosting.md#git-connections-and-backlogmd) in Self-hosting.
 - A git connection for the host. Add one in Settings > Git connections > Add connection, as described in the
   next section.
 - The owner or admin role. Members can see a mirror's status but cannot set one up, change its mappings or
@@ -177,7 +178,8 @@ In a mirrored project the files own most fields, and Zamu shows those fields rea
 | Milestone | Name, description, target date, status, and creating or deleting milestones                                                              | Nothing                                                         |
 | Project   | Key (it has tasks), repository, and turning milestones off                                                                               | Name, description, cycles switch                                |
 
-The check-again day is the day you set to look at a waiting task again. [guide.md](guide.md) describes it.
+The check-again day is the day you set to look at a waiting task again. [Check again](guide.md#check-again) in
+Using the app describes it.
 
 In the web app:
 - The task view shows one small Backlog.md badge, which links to the file.
@@ -196,7 +198,7 @@ The API and `zamu` refuse the same changes with `409` and one of the codes `TASK
 
 The work record is what an agent writes on a task as it works: acceptance criteria, a definition of done, a
 plan, notes and a final summary. On a mirrored task the file's sections fill it. It is the same record agents
-write on native tasks (see [agents.md](agents.md#the-work-record)).
+write on native tasks (see [The work record](agents.md#the-work-record) in Agents).
 
 | Section in the file  | In Zamu                                                             |
 | -------------------- | ------------------------------------------------------------------- |
@@ -323,7 +325,7 @@ the next section describes.
 
 A task file under `archive/tasks/`, or the older `completed/` folder, is an archived task in Zamu. It keeps
 its status, usually Done, and leaves the list, the board, Home and the counts like any archived task (see
-[guide.md](guide.md#archive)).
+[Archive](guide.md#archive) in Using the app).
 
 To restore the task, move the file back under `tasks/` and push. The next refresh restores it. Both moves are
 history lines by Backlog.md, with the commit.
@@ -378,7 +380,7 @@ https://projects.example.com/api/webhooks/backlog/<id>
 ### Pull request events on the same webhook
 
 The same webhook carries pull request events for the project's repository, so the project needs no second
-webhook (see [repositories.md](repositories.md)). Tick one more event next to the push events:
+webhook (see [Repositories and pull requests](repositories.md)). Tick one more event next to the push events:
 
 | Host              | Event to add                                                                          |
 | ----------------- | ------------------------------------------------------------------------------------- |
@@ -618,7 +620,7 @@ Agents keep working in the files with the `backlog` CLI and push as usual. That 
 cycles.
 
 After the switch to Zamu, agents use `zamu` for everything, and `zamu instructions` tells them how. See
-[agents.md](agents.md#backlogmd-mirrors).
+[Backlog.md mirrors](agents.md#backlogmd-mirrors) in Agents.
 
 ## Upgrade notes
 

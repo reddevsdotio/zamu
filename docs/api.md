@@ -55,7 +55,7 @@ curl -H "Authorization: Bearer $ZAMU_KEY" "https://projects.example.com/api/v1/t
 ## Authentication
 
 Send an API key as a bearer token, as in the requests above. People create keys in Settings > Your API keys.
-Agents get theirs from an admin, as [agents.md](agents.md) describes.
+Agents get theirs from an admin, as [Agents](agents.md) describes.
 - A key only reaches the projects in its scope.
 - A read-only key cannot write.
 - The web app signs its requests with the session cookie instead of a key.
@@ -747,8 +747,8 @@ curl -X PUT -H "Authorization: Bearer $ZAMU_KEY" -H "Content-Type: application/j
 
 ## Repositories
 
-These routes read and change a project's repository settings. [repositories.md](repositories.md) explains
-how a repository links to a project.
+These routes read and change a project's repository settings.
+[Repositories and pull requests](repositories.md) explains how a repository links to a project.
 
 | Method and path                                      | What it does                                            |
 | ---------------------------------------------------- | ------------------------------------------------------- |
@@ -801,7 +801,8 @@ It answers with a bare status:
 | `413`  | A payload over 25 MB.                                    |
 
 The Backlog.md webhook of a mirrored project (`/api/webhooks/backlog/{id}`) takes request events too and
-answers `202` for them. Setup per host is in [repositories.md](repositories.md#webhooks).
+answers `202` for them. Setup per host is under [Webhooks](repositories.md#webhooks) in Repositories and pull
+requests.
 
 ## The nightly archive
 
@@ -837,7 +838,7 @@ can call it.
   are not in `files` are stale.
 
 A project that still mirrors Backlog.md gets `409 PROJECT_MIRRORED`. See
-[backlog-md.md](backlog-md.md#export-to-backlogmd).
+[Export to Backlog.md](backlog-md.md#export-to-backlogmd).
 
 ## Labels
 
@@ -971,7 +972,7 @@ off writes nothing; switching it back on brings nothing back.
 ## Usage (0.17.0)
 
 These routes read what a server records with `USAGE_ANALYTICS=on`, and take events from clients.
-[usage.md](usage.md) explains the switch, what an event holds and how the life cycle is computed.
+[Usage analytics](usage.md) explains the switch, what an event holds and how the life cycle is computed.
 
 | Method and path        | What it does                                                                     |
 | ---------------------- | -------------------------------------------------------------------------------- |

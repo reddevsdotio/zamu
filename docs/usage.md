@@ -401,8 +401,8 @@ zamu usage summary --since 7d
 | `POST /api/v1/usage/events`   | Takes page views (`view`) and interface events (`ui`) from a signed-in person. | Answers `204`, stores nothing |
 | `POST /api/v1/usage/cli`      | Takes reports of `zamu` commands (`cli`) from an API key.                      | Answers `204`, stores nothing |
 
-The web app calls `POST /usage/events` and `zamu` calls `POST /usage/cli`. [api.md](api.md#usage-0170) lists
-the parameters and fields of each route.
+The web app calls `POST /usage/events` and `zamu` calls `POST /usage/cli`. The [REST API](api.md#usage-0170)
+page lists the parameters and fields of each route.
 
 ### Export the events
 

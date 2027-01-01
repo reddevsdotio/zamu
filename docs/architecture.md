@@ -78,7 +78,8 @@ with the server at run time.
 - Starlight renders the docs under `/docs`, and the privacy policy at `/privacy`. The loader in `src/docs`
   reads `docs/*.md` and `CONTRIBUTING.md` in place, takes each title from the first heading and rewrites the
   links, which are written for GitHub. `src/docs/pages.ts` maps each file to its route and its place in the
-  sidebar.
+  sidebar. `src/docs/diagrams.ts` draws each Mermaid block while the site builds, so a page loads no script
+  for its diagrams.
 - Every docs page is also served as Markdown, at its address with `.md` in place of the last slash, and
   `/llms.txt` lists those copies for agents.
 - It takes its colours and type from `apps/web/src/styles/tokens.css`, and its screenshots from
@@ -611,8 +612,8 @@ moves back. Two reports use them:
   usage is recorded, it also counts the API calls of each In progress interval.
 - `usageSummary` in `usage-summary.ts` adds the time per status of each project to the counts from `usage_event`.
 
-Both run in one read-only transaction, so their queries see the same snapshot. [usage.md](usage.md) has the rules
-in words.
+Both run in one read-only transaction, so their queries see the same snapshot. [Usage analytics](usage.md) has
+the rules in words.
 
 ### Zamu for desktop
 
