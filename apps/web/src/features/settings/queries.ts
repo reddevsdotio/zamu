@@ -11,7 +11,11 @@ import type {
   CreateInvitationInput,
   Invitation,
   ListApiKeysInput,
+  ProjectRanking,
+  RankedProject,
+  SetProjectRankingInput,
 } from '@zamu/contracts';
+import { useRef } from 'react';
 import type { z } from 'zod';
 import type { WorkspaceApi } from '~/lib/orpc';
 import { useApi } from '~/lib/workspace';
@@ -41,6 +45,9 @@ const retry = (failures: number, error: unknown) => !(error instanceof SettingsE
 export const meQuery = (api: WorkspaceApi) => api.orpc.me.get.queryOptions();
 export const membersQuery = (api: WorkspaceApi) => api.orpc.members.list.queryOptions();
 export const projectsQuery = (api: WorkspaceApi) => api.orpc.projects.list.queryOptions();
+
+/** GET /projects/ranking: the projects in order, and the viewer's tasks for the preview of Home. */
+export const projectRankingQuery = (api: WorkspaceApi) => api.orpc.projects.getRanking.queryOptions();
 
 export const invitationsQuery = (api: WorkspaceApi) =>
   queryOptions({
@@ -127,4 +134,49 @@ export function useCreateApiKey(): (input: z.input<typeof CreateApiKeyInput>) =>
     void invalidate();
     return created;
   };
+}
+
+/** What a drop on the Projects page changes: the request, and the projects as it leaves them. */
+export interface RankingChange {
+  input: SetProjectRankingInput;
+  projects: RankedProject[];
+}
+
+/**
+ * PUT /projects/ranking, shown at once. Each request holds the whole ranking, so drops made while one is
+ * on its way wait their turn, and only the last answer counts: on success it becomes the list, on failure
+ * the list goes back to what the server last confirmed. The project list and Home refetch afterwards.
+ */
+export function useSaveProjectRanking() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const { queryKey } = projectRankingQuery(api);
+  const mutationKey = api.orpc.projects.setRanking.mutationKey();
+  const confirmed = useRef<ProjectRanking | undefined>(undefined);
+  // The mutation that asks counts itself.
+  const isOnlyOne = () => queryClient.isMutating({ mutationKey }) === 1;
+  return useMutation({
+    mutationKey,
+    scope: { id: `project-ranking/${api.slug}` },
+    mutationFn: ({ input }: RankingChange) => api.client.projects.setRanking(input),
+    onMutate: async ({ projects }) => {
+      if (isOnlyOne()) confirmed.current = queryClient.getQueryData(queryKey);
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData(queryKey, (data) => (data ? { ...data, projects } : data));
+    },
+    onSuccess: (ranking) => {
+      confirmed.current = ranking;
+      if (isOnlyOne()) queryClient.setQueryData(queryKey, ranking);
+    },
+    onError: () => {
+      if (isOnlyOne()) queryClient.setQueryData(queryKey, confirmed.current);
+    },
+    onSettled: () => {
+      if (!isOnlyOne()) return;
+      // projects.key() covers the ranking and the list of projects.
+      void queryClient.invalidateQueries({ queryKey: api.orpc.projects.key() });
+      void queryClient.invalidateQueries({ queryKey: api.orpc.home.key() });
+      void queryClient.invalidateQueries({ queryKey: api.orpc.tasks.key() });
+    },
+  });
 }

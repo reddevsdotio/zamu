@@ -42,6 +42,7 @@ import { Route as AppWWorkspaceSettingsGeneralRouteImport } from './routes/_app/
 import { Route as AppWWorkspaceSettingsMembersRouteImport } from './routes/_app/w/$workspace/settings/members'
 import { Route as AppWWorkspaceSettingsMyKeysRouteImport } from './routes/_app/w/$workspace/settings/my-keys'
 import { Route as AppWWorkspaceSettingsNotificationsRouteImport } from './routes/_app/w/$workspace/settings/notifications'
+import { Route as AppWWorkspaceSettingsProjectsRouteImport } from './routes/_app/w/$workspace/settings/projects'
 import { Route as AppWWorkspacePProjectKeyIndexRouteImport } from './routes/_app/w/$workspace/p/$projectKey/index'
 import { Route as AppWWorkspacePProjectKeyTaskKeyRouteImport } from './routes/_app/w/$workspace/p/$projectKey/$taskKey'
 import { Route as AppWWorkspacePProjectKeyBacklogSetupRouteImport } from './routes/_app/w/$workspace/p/$projectKey/backlog-setup'
@@ -233,6 +234,12 @@ const AppWWorkspaceSettingsNotificationsRoute =
     path: '/notifications',
     getParentRoute: () => AppWWorkspaceSettingsRouteRoute,
   } as any)
+const AppWWorkspaceSettingsProjectsRoute =
+  AppWWorkspaceSettingsProjectsRouteImport.update({
+    id: '/projects',
+    path: '/projects',
+    getParentRoute: () => AppWWorkspaceSettingsRouteRoute,
+  } as any)
 const AppWWorkspacePProjectKeyIndexRoute =
   AppWWorkspacePProjectKeyIndexRouteImport.update({
     id: '/p/$projectKey/',
@@ -349,6 +356,7 @@ export interface FileRoutesByFullPath {
   '/w/$workspace/settings/members': typeof AppWWorkspaceSettingsMembersRoute
   '/w/$workspace/settings/my-keys': typeof AppWWorkspaceSettingsMyKeysRoute
   '/w/$workspace/settings/notifications': typeof AppWWorkspaceSettingsNotificationsRoute
+  '/w/$workspace/settings/projects': typeof AppWWorkspaceSettingsProjectsRoute
   '/w/$workspace/projects/': typeof AppWWorkspaceProjectsIndexRoute
   '/w/$workspace/settings/': typeof AppWWorkspaceSettingsIndexRoute
   '/w/$workspace/p/$projectKey/settings': typeof AppWWorkspacePProjectKeySettingsRouteRouteWithChildren
@@ -395,6 +403,7 @@ export interface FileRoutesByTo {
   '/w/$workspace/settings/members': typeof AppWWorkspaceSettingsMembersRoute
   '/w/$workspace/settings/my-keys': typeof AppWWorkspaceSettingsMyKeysRoute
   '/w/$workspace/settings/notifications': typeof AppWWorkspaceSettingsNotificationsRoute
+  '/w/$workspace/settings/projects': typeof AppWWorkspaceSettingsProjectsRoute
   '/w/$workspace/projects': typeof AppWWorkspaceProjectsIndexRoute
   '/w/$workspace/settings': typeof AppWWorkspaceSettingsIndexRoute
   '/w/$workspace/p/$projectKey/$taskKey': typeof AppWWorkspacePProjectKeyTaskKeyRoute
@@ -444,6 +453,7 @@ export interface FileRoutesById {
   '/_app/w/$workspace/settings/members': typeof AppWWorkspaceSettingsMembersRoute
   '/_app/w/$workspace/settings/my-keys': typeof AppWWorkspaceSettingsMyKeysRoute
   '/_app/w/$workspace/settings/notifications': typeof AppWWorkspaceSettingsNotificationsRoute
+  '/_app/w/$workspace/settings/projects': typeof AppWWorkspaceSettingsProjectsRoute
   '/_app/w/$workspace/projects/': typeof AppWWorkspaceProjectsIndexRoute
   '/_app/w/$workspace/settings/': typeof AppWWorkspaceSettingsIndexRoute
   '/_app/w/$workspace/p/$projectKey/settings': typeof AppWWorkspacePProjectKeySettingsRouteRouteWithChildren
@@ -494,6 +504,7 @@ export interface FileRouteTypes {
     | '/w/$workspace/settings/members'
     | '/w/$workspace/settings/my-keys'
     | '/w/$workspace/settings/notifications'
+    | '/w/$workspace/settings/projects'
     | '/w/$workspace/projects/'
     | '/w/$workspace/settings/'
     | '/w/$workspace/p/$projectKey/settings'
@@ -540,6 +551,7 @@ export interface FileRouteTypes {
     | '/w/$workspace/settings/members'
     | '/w/$workspace/settings/my-keys'
     | '/w/$workspace/settings/notifications'
+    | '/w/$workspace/settings/projects'
     | '/w/$workspace/projects'
     | '/w/$workspace/settings'
     | '/w/$workspace/p/$projectKey/$taskKey'
@@ -588,6 +600,7 @@ export interface FileRouteTypes {
     | '/_app/w/$workspace/settings/members'
     | '/_app/w/$workspace/settings/my-keys'
     | '/_app/w/$workspace/settings/notifications'
+    | '/_app/w/$workspace/settings/projects'
     | '/_app/w/$workspace/projects/'
     | '/_app/w/$workspace/settings/'
     | '/_app/w/$workspace/p/$projectKey/settings'
@@ -852,6 +865,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppWWorkspaceSettingsNotificationsRouteImport
       parentRoute: typeof AppWWorkspaceSettingsRouteRoute
     }
+    '/_app/w/$workspace/settings/projects': {
+      id: '/_app/w/$workspace/settings/projects'
+      path: '/projects'
+      fullPath: '/w/$workspace/settings/projects'
+      preLoaderRoute: typeof AppWWorkspaceSettingsProjectsRouteImport
+      parentRoute: typeof AppWWorkspaceSettingsRouteRoute
+    }
     '/_app/w/$workspace/p/$projectKey/': {
       id: '/_app/w/$workspace/p/$projectKey/'
       path: '/p/$projectKey'
@@ -961,6 +981,7 @@ interface AppWWorkspaceSettingsRouteRouteChildren {
   AppWWorkspaceSettingsMembersRoute: typeof AppWWorkspaceSettingsMembersRoute
   AppWWorkspaceSettingsMyKeysRoute: typeof AppWWorkspaceSettingsMyKeysRoute
   AppWWorkspaceSettingsNotificationsRoute: typeof AppWWorkspaceSettingsNotificationsRoute
+  AppWWorkspaceSettingsProjectsRoute: typeof AppWWorkspaceSettingsProjectsRoute
   AppWWorkspaceSettingsIndexRoute: typeof AppWWorkspaceSettingsIndexRoute
 }
 
@@ -975,6 +996,7 @@ const AppWWorkspaceSettingsRouteRouteChildren: AppWWorkspaceSettingsRouteRouteCh
     AppWWorkspaceSettingsMyKeysRoute: AppWWorkspaceSettingsMyKeysRoute,
     AppWWorkspaceSettingsNotificationsRoute:
       AppWWorkspaceSettingsNotificationsRoute,
+    AppWWorkspaceSettingsProjectsRoute: AppWWorkspaceSettingsProjectsRoute,
     AppWWorkspaceSettingsIndexRoute: AppWWorkspaceSettingsIndexRoute,
   }
 
