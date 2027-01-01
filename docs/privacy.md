@@ -135,7 +135,7 @@ privacy statement](https://docs.github.com/site-policy/privacy-policies/github-p
 | Notifications                         | 90 days                                                                           |
 | Usage events                          | 180 days, or until the workspace is deleted                                       |
 | Finished background jobs              | About 7 days. They can hold the text of a pull request.                           |
-| Events of the website zamu.dev        | 12 months, on PostHog's EU cloud                                                  |
+| Events of the website zamu.dev        | About 12 months, on PostHog's EU cloud. A cleanup deletes them once a month.      |
 | Backups and server logs               | The operator decides                                                              |
 
 ## Your choices
