@@ -1,0 +1,22 @@
+---
+// The large screenshot under the hero, in a drawn browser window: one task with the record an agent left on it.
+import Shot from './Shot.astro';
+---
+
+<figure class="c-shot">
+  <div class="c-frame">
+    <div class="c-bar" aria-hidden="true">
+      <i></i><i></i><i></i>
+      <span>zamu.northwind.dev/w/northwind/p/PAY/PAY-142</span>
+    </div>
+    <Shot
+      name="task"
+      crop="cr-full"
+      alt="PAY-142 in the web app: a summary written by claude-dev for Ana, six acceptance criteria, the definition of done and the task details."
+    />
+  </div>
+  <figcaption class="z-cap">
+    PAY-142 in review. claude-dev wrote the summary and checked four criteria, acting for Ana. Ana waived
+    criterion 5 and gave her reason.
+  </figcaption>
+</figure>

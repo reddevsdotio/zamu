@@ -1,0 +1,38 @@
+---
+// The page for an address that does not exist, in the shell of the docs. GitHub Pages serves it for every such address.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import SearchField from '../components/docs/SearchField.astro';
+
+const pages = [
+  { href: '/docs/self-hosting/', title: 'Self-hosting', text: 'Install and run a server' },
+  { href: '/docs/agents/', title: 'Agents', text: 'Keys, the CLI and the work record' },
+  { href: '/docs/guide/', title: 'Using the app', text: 'Projects, tasks, waves and the Inbox' },
+  { href: '/', title: 'zamu.dev', text: 'Back to the front page' },
+];
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'This page does not exist',
+    tableOfContents: false,
+    pagefind: false,
+    prev: false,
+    next: false,
+  }}
+>
+  <div class="d-404 not-content">
+    <p class="code">404</p>
+    <h1 id="_top">This page does not exist.</h1>
+    <p>The address may be old, or the page has moved. Search the docs, or start from one of these pages.</p>
+    <SearchField />
+    <ul>
+      {pages.map(({ href, title, text }) => (
+        <li>
+          <a {href}>
+            {title} <span>{text}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</StarlightPage>

@@ -1,0 +1,416 @@
+/* The landing page: the hero, the screenshots, the six cards and "Get it". The bar, the buttons, the command card
+ * and the footer are in site.css. Every colour, radius and shadow is a token of the web app.
+ *
+ * The design has two widths, 1440px and a phone. Between them the hero stacks below 80rem, where the command card
+ * no longer fits beside the headline, and the cards go to two columns below 64rem.
+ */
+
+/* ---------- the hero ---------- */
+.c-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 648px;
+  align-items: center;
+  gap: 56px;
+  padding: 76px var(--pad) 64px;
+}
+.c-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 22px;
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  color: var(--fg-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+/* The size follows the column, so the headline keeps its four lines while the command card stays 648px wide. */
+.c-h1 {
+  font-family: var(--font-serif);
+  font-size: clamp(40px, 8.7vw - 71.3px, 54px);
+  line-height: 1.05;
+  letter-spacing: -0.018em;
+}
+.c-sub {
+  max-width: 560px;
+  margin-top: 22px;
+  color: var(--fg-2);
+  font-size: 18.5px;
+}
+.z-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+.c-qs .z-term-h {
+  min-height: 46px;
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 600;
+}
+.c-qs .z-term-b {
+  padding: 18px 18px 20px;
+  font-size: 12.5px;
+  line-height: 1.95;
+}
+.c-ver {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--kbd-bg);
+  color: var(--fg-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+.c-ver:hover {
+  color: var(--fg);
+}
+.z-qs-note {
+  margin-top: 12px;
+  color: var(--fg-3);
+  font-size: 14px;
+}
+.z-qs-note a {
+  color: var(--accent-text);
+  font-weight: 500;
+}
+.z-qs-note a:hover,
+.z-getc .more:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------- screenshots ----------
+ * A window onto one picture of 1440 x 900. --x and --y are the corner of the part to show and --w and --h its size,
+ * in the picture's pixels. The part fills the width of its box, whatever that is. */
+.z-crop {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: var(--w) / var(--h);
+  background: var(--surface);
+}
+.z-crop img {
+  position: absolute;
+  top: calc(var(--y) * -100% / var(--h));
+  left: calc(var(--x) * -100% / var(--w));
+  display: block;
+  width: calc(144000% / var(--w));
+  max-width: none;
+  height: auto;
+}
+.cr-full {
+  --x: 0;
+  --y: 0;
+  --w: 1440;
+  --h: 900;
+}
+/* The summary and the first criterion. */
+.cr-c1 {
+  --x: 284;
+  --y: 123;
+  --w: 608;
+  --h: 380;
+}
+/* The six criteria and the first line of the definition of done. */
+.cr-c2 {
+  --x: 284;
+  --y: 434;
+  --w: 632;
+  --h: 395;
+}
+/* The end of wave 2, then wave 3 down to its gate. */
+.cr-c3 {
+  --x: 244;
+  --y: 327;
+  --w: 664;
+  --h: 415;
+}
+/* The activity, where GitHub links the request and moves the task. */
+.cr-c4 {
+  --x: 284;
+  --y: 610;
+  --w: 448;
+  --h: 280;
+}
+/* The groups of Home. */
+.cr-c6 {
+  --x: 244;
+  --y: 106;
+  --w: 656;
+  --h: 410;
+}
+
+/* One picture of each pair shows. Without the script that marks <html>, the system decides, as it does in tokens.css. */
+.z-crop .on-dark,
+.dark .z-crop .on-light {
+  display: none;
+}
+.dark .z-crop .on-dark {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .z-crop .on-light {
+    display: none;
+  }
+  :root:not(.light) .z-crop .on-dark {
+    display: block;
+  }
+}
+
+.c-shot {
+  margin: 0;
+  padding: 0 var(--pad);
+}
+.c-frame {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+.c-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-lane);
+}
+.c-bar i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.c-bar span {
+  overflow: hidden;
+  margin-left: 14px;
+  padding: 3px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg-3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.z-cap {
+  margin-top: 10px;
+  color: var(--fg-3);
+  font-size: 13.5px;
+  text-wrap: pretty;
+}
+
+/* ---------- what you get ---------- */
+.c-what {
+  padding: 96px var(--pad) 0;
+}
+.c-h2 {
+  font-family: var(--font-serif);
+  font-size: 40px;
+  line-height: 1.08;
+  letter-spacing: -0.014em;
+}
+.c-what > p {
+  max-width: 640px;
+  margin: 12px 0 36px;
+  color: var(--fg-2);
+  font-size: 17px;
+}
+.c-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+.c-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.c-card .z-crop {
+  border-bottom: 1px solid var(--line-soft);
+}
+.c-card .z-term {
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  border-radius: 0;
+  background: var(--bg-lane);
+  box-shadow: none;
+}
+.c-card .z-term-b {
+  padding: 14px 16px;
+  font-size: var(--text-xs);
+}
+.c-cb {
+  padding: 20px 22px 24px;
+}
+.c-cb .who {
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.c-cb h3 {
+  margin-top: 4px;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.c-cb p {
+  margin-top: 8px;
+  color: var(--fg-2);
+  font-size: 15px;
+}
+
+/* ---------- get it ---------- */
+.c-get {
+  padding: 96px var(--pad) 0;
+}
+.c-get .c-h2 {
+  margin-bottom: 32px;
+}
+.z-get {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+.z-getc {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.z-getc h3 {
+  font-size: 18px;
+  font-weight: 600;
+}
+.z-getc .who {
+  color: var(--fg-3);
+  font-size: 13px;
+  font-weight: 500;
+}
+.z-getc p {
+  color: var(--fg-2);
+  font-size: 14.5px;
+}
+.z-getc .more {
+  margin-top: auto;
+  color: var(--accent-text);
+  font-size: 14px;
+  font-weight: 500;
+}
+.z-cmd {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.z-cmd span {
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.z-cmd div {
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-lane);
+  font-family: var(--font-code);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* One line per system: its name, then a button for each installer. */
+.z-dl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.z-dl li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.z-dl span {
+  width: 64px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* ---------- narrower than the design's desktop ---------- */
+@media (width < 80rem) {
+  .c-hero {
+    grid-template-columns: minmax(0, 648px);
+    gap: 40px;
+  }
+  .c-h1 {
+    font-size: 54px;
+  }
+}
+@media (width < 64rem) {
+  .c-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .z-get {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- phone ---------- */
+@media (width < 50rem) {
+  .c-hero {
+    gap: 32px;
+    padding: 36px var(--pad) 40px;
+  }
+  .c-h1 {
+    font-size: 38px;
+  }
+  .c-sub {
+    margin-top: 16px;
+    font-size: 16.5px;
+  }
+  .c-qs .z-term-b {
+    padding: 14px;
+    font-size: var(--text-xs);
+  }
+  .c-bar {
+    gap: 5px;
+    padding: 0 10px;
+  }
+  .c-bar span {
+    margin-left: 6px;
+    padding: 3px 8px;
+    font-size: 10.5px;
+  }
+  .c-what,
+  .c-get {
+    padding-top: 56px;
+  }
+  .c-h2 {
+    font-size: 30px;
+  }
+  .c-what > p {
+    margin-bottom: 24px;
+    font-size: 15.5px;
+  }
+  .c-get .c-h2 {
+    margin-bottom: 20px;
+  }
+  .c-grid,
+  .z-get {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .z-getc {
+    padding: 18px;
+  }
+}

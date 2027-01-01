@@ -1,0 +1,32 @@
+---
+// The document around every page that Starlight does not render: the head, the theme and the styles. Tags for one
+// page, such as Open Graph, go in the slot `head`.
+import '../styles/site.css';
+import ThemeScript from '../components/ThemeScript.astro';
+import { sharedHead } from '../lib/head';
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{title}</title>
+    <meta name="description" content={description}>
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)}>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    {sharedHead.map(({ tag: Tag, attrs }) => <Tag {...attrs} />)}
+    <ThemeScript />
+    <slot name="head" />
+  </head>
+  <body class="zs">
+    <slot />
+  </body>
+</html>

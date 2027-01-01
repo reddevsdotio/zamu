@@ -1,0 +1,15 @@
+---
+// The footer of the site: the links, the licence and who builds Zamu.
+import { GITHUB_URL, RELEASES_URL } from '../lib/links';
+import Brand from './Brand.astro';
+---
+
+<footer class="z-foot">
+  <Brand />
+  <a href="/docs/guide/">Docs</a>
+  <a href={GITHUB_URL}>GitHub</a>
+  <a href={RELEASES_URL}>Releases</a>
+  <a href="/privacy/">Privacy</a>
+  <span class="sp"></span>
+  <span class="lic">MIT licensed. Built by <a class="rd" href="https://reddevs.io">RedDevs</a>.</span>
+</footer>

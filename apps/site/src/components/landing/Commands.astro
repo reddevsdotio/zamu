@@ -1,0 +1,14 @@
+---
+// A short list of commands under a label, in the cards of "Get it".
+interface Props {
+  label: string;
+  commands: string[];
+}
+
+const { label, commands } = Astro.props;
+---
+
+<div class="z-cmd">
+  <span>{label}</span>
+  {commands.map((command) => <div>{command}</div>)}
+</div>

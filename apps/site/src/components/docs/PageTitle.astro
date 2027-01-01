@@ -1,0 +1,14 @@
+---
+// The title of a docs page with the name of its sidebar group above it. The 404 page writes its own title.
+const { entry, sidebar } = Astro.locals.starlightRoute;
+const group = sidebar.find(
+  (item) => item.type === 'group' && item.entries.some((page) => page.type === 'link' && page.isCurrent),
+);
+---
+
+{entry.id !== '404' && (
+  <div class="d-head">
+    {group && <p class="d-crumb">{group.label}</p>}
+    <h1 id="_top">{entry.data.title}</h1>
+  </div>
+)}

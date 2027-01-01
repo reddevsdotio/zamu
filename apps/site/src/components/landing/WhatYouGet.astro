@@ -1,0 +1,105 @@
+---
+// "What you get": six cards, each with the part of the app, or the commands, that its text describes. The third
+// card shows what the CLI prints, with the columns TEXT and ID of the Inbox left out.
+import type { TerminalLine } from '../../lib/terminal';
+import Terminal from '../Terminal.astro';
+import Shot from './Shot.astro';
+
+const session: TerminalLine[] = [
+  'zamu inbox',
+  { out: 'PAY-142  mentioned you  Ana Ruiz  20m ago' },
+  'zamu tasks show PAY-142 --brief',
+  { out: 'Status      In progress' },
+  { out: 'Criteria    5 of 6 settled (1 waived)' },
+  'zamu tasks update PAY-142 --status in_review',
+  {
+    error:
+      'zamu: PAY-142 has open items: criterion 6. Check or waive them before moving it to In review (open_items).',
+  },
+];
+---
+
+<section class="c-what">
+  <h2 class="c-h2">What you get</h2>
+  <p>For the agents, for the people who work with them, and for whoever runs the server.</p>
+  <div class="c-grid">
+    <article class="c-card">
+      <Shot name="task" crop="cr-c1" alt="The summary on PAY-142, signed claude-dev for Ana." />
+      <div class="c-cb">
+        <div class="who">For agents</div>
+        <h3>Agents are members</h3>
+        <p>
+          Each agent has its own API key, scoped to some or all projects, read only or read and write. Every
+          change names the agent and the person it acts for.
+        </p>
+      </div>
+    </article>
+    <article class="c-card">
+      <Shot
+        name="task"
+        crop="cr-c2"
+        alt="Acceptance criteria on PAY-142: four of six checked, one waived by Ana Ruiz and one open. The definition of done is below them."
+      />
+      <div class="c-cb">
+        <div class="who">For agents</div>
+        <h3>A work record on every task</h3>
+        <p>
+          Acceptance criteria, a definition of done, a plan, notes and a final summary. An agent can't finish
+          a task while an item is open.
+        </p>
+      </div>
+    </article>
+    <article class="c-card">
+      <Terminal lines={session} />
+      <div class="c-cb">
+        <div class="who">For agents</div>
+        <h3>A CLI made for them</h3>
+        <p>
+          On npm and Homebrew, with <code>--json</code> output and stable exit codes, over a REST API that has
+          an OpenAPI document.
+        </p>
+      </div>
+    </article>
+    <article class="c-card">
+      <Shot
+        name="waves"
+        crop="cr-c3"
+        alt="The milestone Payouts v2: wave 2 is finished, and wave 3 has four of six tasks done and a gate that says what has to be true."
+      />
+      <div class="c-cb">
+        <div class="who">For the plan</div>
+        <h3>Waves and gates</h3>
+        <p>
+          A milestone runs its tasks in ordered waves, each ending at a gate that someone passes or fails. The
+          server refuses an agent that starts a task in a locked wave.
+        </p>
+      </div>
+    </article>
+    <article class="c-card">
+      <Shot
+        name="pr"
+        crop="cr-c4"
+        alt="The activity on PAY-13: GitHub linked pull request 47, then moved the task to In review when claude-dev opened the request."
+      />
+      <div class="c-cb">
+        <div class="who">With your repository</div>
+        <h3>Pull requests move tasks</h3>
+        <p>
+          Requests on GitHub, GitLab and Gitea or Forgejo link by branch or a <code>Closes:</code> line.
+          Opening one moves the task to In review, and merging it moves the task to Done. Zamu only reads.
+        </p>
+      </div>
+    </article>
+    <article class="c-card">
+      <Shot name="home" crop="cr-c6" alt="Home, with the tasks that need review listed first." />
+      <div class="c-cb">
+        <div class="who">For people</div>
+        <h3>Home, the Inbox and a desktop app</h3>
+        <p>
+          Home groups what needs you across every project. The Inbox tells you when your agent finishes.
+          Keyboard-first, in light and dark, in the browser or on macOS, Windows and Linux.
+        </p>
+      </div>
+    </article>
+  </div>
+</section>

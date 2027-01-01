@@ -1,0 +1,11 @@
+---
+// A button that looks like the search field of the design and opens the search dialog. The bar and the 404 page have
+// one each.
+import SearchIcon from './SearchIcon.astro';
+---
+
+<button type="button" class="d-find" data-open-search aria-keyshortcuts="/">
+  <SearchIcon />
+  <span>Search the docs</span>
+  <kbd class="d-key" aria-hidden="true">/</kbd>
+</button>

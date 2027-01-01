@@ -70,6 +70,20 @@ step.
 own pages and talks to the server only through them and the API. See
 [Zamu for desktop](#zamu-for-desktop) below and [apps/desktop/README.md](../apps/desktop/README.md).
 
+`apps/site` is the public website, zamu.dev. It is a static site built with Astro, and it shares no code
+with the server at run time.
+- The landing page is `src/pages/index.astro`. At build time `src/lib/release.ts` asks GitHub for the newest
+  release, for the version next to the quick start and the installer links. When the request fails, the page
+  links to the releases page.
+- Starlight renders the docs under `/docs`, and the privacy policy at `/privacy`. The loader in `src/docs`
+  reads `docs/*.md` and `CONTRIBUTING.md` in place, takes each title from the first heading and rewrites the
+  links, which are written for GitHub. `src/docs/pages.ts` maps each file to its route and its place in the
+  sidebar.
+- Every docs page is also served as Markdown, at its address with `.md` in place of the last slash, and
+  `/llms.txt` lists those copies for agents.
+- It takes its colours and type from `apps/web/src/styles/tokens.css`, and its screenshots from
+  `pnpm site:screenshots`, which runs the web app on seeded data.
+
 ### Packages
 
 `packages/contracts` holds the Zod schemas for every entity and input, the oRPC contract, the error codes,
@@ -133,6 +147,10 @@ configuration.
 
 The desktop app is not in the image. The release workflow builds it on macOS, Windows and Linux runners
 and attaches the packages to the GitHub release.
+
+The site is not in the image either. `.github/workflows/site.yml` builds it from `main`, checks its links
+and deploys the files to GitHub Pages. It runs when a push changes the site or the docs, and after each
+release, so the landing page names the new version.
 
 ## Where data lives
 

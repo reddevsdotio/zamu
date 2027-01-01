@@ -21,6 +21,7 @@ self-hosting, [CONTRIBUTING.md](CONTRIBUTING.md) walks through the local setup a
 - Auth: Better Auth (email and password, one OpenID Connect provider, workspaces, API keys).
 - Data: Postgres 18, Drizzle ORM, pg-boss for background jobs.
 - Desktop: Electron with electron-builder and electron-updater, pinned exactly.
+- Site: Astro with Starlight, built to static files for zamu.dev.
 - Tools: Biome (lint and format), Vitest, Playwright, Docker.
 
 ## Layout
@@ -31,6 +32,7 @@ self-hosting, [CONTRIBUTING.md](CONTRIBUTING.md) walks through the local setup a
 | `apps/worker`            | pg-boss worker that runs the background jobs                                       |
 | `apps/cli`               | The `zamu` CLI, bundled with tsdown; `scripts/` packages it for npm and Homebrew   |
 | `apps/desktop`           | Zamu for desktop (Electron): main process, two preloads, the app's own pages       |
+| `apps/site`              | zamu.dev: the landing page, and the docs at `/docs` read from `docs/`              |
 | `packages/core`          | Business rules: every service the API, server functions and jobs call              |
 | `packages/contracts`     | Zod schemas, the oRPC contract, error codes and the CLI's `--json` shapes          |
 | `packages/db`            | Drizzle schema, SQL migrations and the throwaway test database helper              |
@@ -97,6 +99,12 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   server of its own, and with `INTAKE_PASS` pushes them to Capture Intake. The slots live in
   `apps/desktop/store/intake-definitions.json`; after changing them, run `intake project sync`. See
   `e2e/README.md`.
+- The site: `pnpm --filter site dev` serves zamu.dev locally, `build` writes `apps/site/dist`, and `check-links`
+  then fails on an internal link, anchor or image of the built pages that has no target. The build asks GitHub for
+  the newest release, for the version and the installer links on the landing page. `SITE_RELEASE_OFFLINE=1` skips
+  that request, and a failed one never fails the build.
+- `pnpm site:screenshots` takes the ten screenshots of the landing page (five screens at 1440 × 900, light and
+  dark) on a seeded server of its own and writes them to `apps/site/src/assets/shots`. See `e2e/README.md`.
 - The upgrade spec builds older releases from git tags. Each step from 0.8.0 to 0.11.0 runs only when its
   tag exists (`0.8.0` to `0.11.0`), or `E2E_0_<minor>_IMAGE` or `E2E_0_<minor>_REF` points at a build;
   otherwise it is skipped with a message.
@@ -215,6 +223,25 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   exactly as before.
 - Design hand-offs for UI work live under `.agent/design/<milestone>/`.
 
+## Site conventions
+
+- The docs pages are the files in `docs/` and `CONTRIBUTING.md`, read where they are by the loader in
+  `apps/site/src/docs`. Write them for GitHub: relative links, no front matter, the title as the first heading.
+  The site turns a link to another docs file into its route and a link to any other file into its address on
+  GitHub. The build fails on a link to a file the repository does not have.
+- A new file in `docs/` goes in `apps/site/src/docs/pages.ts`, which holds the routes and the sidebar. A test
+  fails until it does.
+- The site imports `apps/web/src/styles/tokens.css` and uses its names, so a changed token reaches the site. The
+  theme is on `<html>` as `.light` or `.dark` and as `data-theme`, set by one script that both layouts share.
+- A visit stores nothing in the browser. Only a click on the theme toggle writes to local storage. The site
+  blocks the Starlight script that saves the sidebar's state to session storage, and a test fails when a
+  Starlight update moves that script.
+- Every page carries `noindex` until the site opens to search engines. The tag is the one entry in
+  `apps/site/src/lib/head.ts`.
+- The landing page ships no JavaScript framework: only inline scripts for the theme and the Copy buttons.
+- The server's Docker image leaves the site out. `.dockerignore` keeps `apps/site` out of the build, and the
+  `Dockerfile` takes its entry out of the lockfile before it installs.
+
 ## Commits and pull requests
 
 - Commit messages follow Conventional Commits: `type(scope): summary`, lowercase, present tense, no final
@@ -222,9 +249,14 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   scope is the app or package (`web`, `cli`, `core`, `db`, `contracts`, `worker`, `backlog`, `e2e`). Mark
   breaking changes with `!`, as in `refactor!: rename project-management to Zamu`.
 - Branch from `main` with a prefix that matches the type: `feat/...`, `fix/...`, `docs/...`, `chore/...`.
-- Open a pull request against `main`. The CI workflow (`.github/workflows/ci.yml`) runs five jobs, and all
-  must pass: `lint`, `typecheck`, `test` (with a Postgres service), `docker-build` (builds the image, starts
-  it from `docker-compose.yml` and from the release's `compose.yaml`, and waits for `/api/healthz`) and `e2e`.
+- Open a pull request against `main`. The CI workflow (`.github/workflows/ci.yml`) runs seven jobs. Five must
+  pass: `lint`, `typecheck`, `test` (with a Postgres service), `docker-build` (builds the image, starts it from
+  `docker-compose.yml` and from the release's `compose.yaml`, and waits for `/api/healthz`) and `e2e`. The
+  sixth, `site`, builds `apps/site` and runs its link check. The seventh, `desktop`, packs the Linux desktop
+  app. Keep both green too.
+- `.github/workflows/site.yml` deploys `apps/site` to GitHub Pages when `main` changes the site, `docs/`,
+  `CONTRIBUTING.md` or `tokens.css`, and the release workflow starts it after an `X.Y.Z` release. While Pages is
+  off in the repository settings it builds and checks the site and deploys nothing.
 
 ## Security
 

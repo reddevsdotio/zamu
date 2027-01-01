@@ -1,0 +1,2 @@
+# Types and caches that Astro writes on dev, build and check
+.astro/

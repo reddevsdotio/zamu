@@ -1,0 +1,27 @@
+---
+// The pages of the docs in their six groups, which are always open.
+const { sidebar } = Astro.locals.starlightRoute;
+---
+
+<div class="d-side">
+  {sidebar.map(
+    (group, index) =>
+      group.type === 'group' && (
+        <section class="d-grp" aria-labelledby={`docs-group-${index}`}>
+          <p id={`docs-group-${index}`}>{group.label}</p>
+          <ul>
+            {group.entries.map(
+              (entry) =>
+                entry.type === 'link' && (
+                  <li>
+                    <a href={entry.href} aria-current={entry.isCurrent ? 'page' : undefined}>
+                      {entry.label}
+                    </a>
+                  </li>
+                ),
+            )}
+          </ul>
+        </section>
+      ),
+  )}
+</div>

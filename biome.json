@@ -36,6 +36,9 @@
       "quoteStyle": "single"
     }
   },
+  "html": {
+    "experimentalFullSupportEnabled": true
+  },
   "linter": {
     "enabled": true,
     "rules": {
@@ -49,5 +52,15 @@
         "organizeImports": "on"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.astro"],
+      "html": {
+        "formatter": {
+          "enabled": true
+        }
+      }
+    }
+  ]
 }

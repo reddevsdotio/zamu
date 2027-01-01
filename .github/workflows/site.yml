@@ -1,0 +1,96 @@
+# zamu.dev: builds apps/site from main and deploys it to GitHub Pages. It runs when a push changes the site or a
+# file the site is built from, and release.yml starts it after an X.Y.Z release, because the landing page shows
+# the newest version and links to its installers.
+#
+# While Pages is off in the repository settings, the run builds and checks the site, says that Pages is off and
+# ends green without a deploy.
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/site/**
+      - docs/**
+      - CONTRIBUTING.md
+      - apps/web/src/styles/tokens.css
+      - .github/workflows/site.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time, so an older build can't deploy over a newer one. A new run waits for the one in progress
+# and replaces a run that is still waiting.
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # To read the Pages setting below. It allows no deploy.
+      pages: read
+    outputs:
+      deploy: ${{ steps.pages.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # The build asks GitHub for the newest release. Without the token, runners share a low request limit.
+      - run: pnpm --filter site build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Check the links of the built site
+        run: pnpm --filter site check-links
+      # GitHub answers 404 for the Pages setting when Pages is off, and also when the token may not read it. Every
+      # token can read has_pages on a public repository, so that field decides whether Pages is off.
+      - name: Check that GitHub Pages is on
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          has_pages=$(gh api "repos/${GITHUB_REPOSITORY}" --jq .has_pages)
+          if [[ "$has_pages" == false ]]; then
+            echo "::notice::GitHub Pages is off for ${GITHUB_REPOSITORY}, so the site was built and checked but not deployed"
+            echo "GitHub Pages is off, so the site was not deployed. Turn it on under Settings, Pages, with the source GitHub Actions, then run this workflow again." >> "$GITHUB_STEP_SUMMARY"
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          build_type=$(gh api "repos/${GITHUB_REPOSITORY}/pages" --jq .build_type)
+          if [[ "$build_type" != workflow ]]; then
+            echo "::error::GitHub Pages is on with the source \"Deploy from a branch\"; set it to \"GitHub Actions\" under Settings, Pages"
+            exit 1
+          fi
+          echo "deploy=true" >> "$GITHUB_OUTPUT"
+      - name: Upload the Pages artifact
+        if: steps.pages.outputs.deploy == 'true'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: apps/site/dist
+
+  # Publishes the artifact. The only job that may write to Pages, and it runs no code of the repository.
+  deploy:
+    needs: build
+    if: needs.build.outputs.deploy == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      # Pages checks with the job's OIDC token which branch and workflow the deploy comes from.
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

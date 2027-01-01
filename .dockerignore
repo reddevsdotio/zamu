@@ -32,3 +32,6 @@ docker-compose*.yml
 e2e
 docs
 playwright.config.ts
+
+# zamu.dev is a static site of its own. The server image neither installs nor builds it.
+apps/site

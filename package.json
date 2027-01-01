@@ -16,7 +16,8 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p e2e/tsconfig.json && pnpm -r --if-present typecheck",
     "test": "vitest run",
     "e2e": "playwright test",
-    "store:screenshots": "playwright test -c e2e/store/playwright.config.ts"
+    "store:screenshots": "playwright test -c e2e/store/playwright.config.ts",
+    "site:screenshots": "playwright test -c e2e/site/playwright.config.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.2",
