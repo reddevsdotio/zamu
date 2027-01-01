@@ -1,0 +1,52 @@
+---
+// The command card. With a title it has a header with a Copy button, which puts the commands on the clipboard and
+// leaves out what they print. The slot `after-title` sits beside the title, for a version badge.
+import { type TerminalLine, terminalRows, terminalText } from '../lib/terminal';
+
+interface Props {
+  /** The commands and their output. A command may run over several lines that end in a backslash. */
+  lines: TerminalLine[];
+  /** Shown in the header. Without it the card has no header and no Copy button. */
+  title?: string;
+  class?: string;
+}
+
+const { lines, title, class: className } = Astro.props;
+const rowClass = { command: 'c', continued: 'k', out: undefined, error: 'e' };
+---
+
+<div class:list={['z-term', className]}>
+  {title && (
+    <div class="z-term-h">
+      <span>{title}</span>
+      <slot name="after-title" />
+      <span class="sp" />
+      <button type="button" class="z-copy" data-copy={terminalText(lines)} aria-live="polite">
+        Copy
+      </button>
+    </div>
+  )}
+  <div class="z-term-b">
+    {terminalRows(lines).map((row) => <div class={rowClass[row.kind]}>{row.text}</div>)}
+  </div>
+</div>
+
+<script>
+for (const button of document.querySelectorAll<HTMLButtonElement>('.z-copy[data-copy]')) {
+  let timer: number | undefined;
+  button.addEventListener('click', async () => {
+    let answer = 'Copied';
+    try {
+      await navigator.clipboard.writeText(button.dataset.copy ?? '');
+    } catch {
+      // The browser refuses on a page without HTTPS, or when the reader has blocked the clipboard.
+      answer = 'Not copied';
+    }
+    button.textContent = answer;
+    clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      button.textContent = 'Copy';
+    }, 2000);
+  });
+}
+</script>

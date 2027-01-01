@@ -1,0 +1,24 @@
+---
+// A placeholder for the landing page. It shows the bar, the command card and the footer on the shared layout.
+import Footer from '../components/Footer.astro';
+import Nav from '../components/Nav.astro';
+import Terminal from '../components/Terminal.astro';
+import Base from '../layouts/Base.astro';
+
+const quickStart = [
+  'curl -fsSLO \\\n  https://github.com/reddevsdotio/zamu/releases/latest/download/compose.yaml',
+  'echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" > .env',
+  'docker compose up -d',
+];
+---
+
+<Base title="Zamu" description="Project management for teams where AI coding agents work next to people.">
+  <Nav />
+  <main id="get" style="padding: 76px var(--pad) 0">
+    <h1 style="margin-bottom: 32px; font-family: var(--font-serif); font-size: var(--text-3xl)">
+      Project management for teams where AI coding agents work next to people.
+    </h1>
+    <Terminal title="Start a server in three commands" lines={quickStart} />
+  </main>
+  <Footer />
+</Base>

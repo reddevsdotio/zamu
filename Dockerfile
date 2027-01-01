@@ -21,13 +21,18 @@ RUN npm install --global --no-fund --no-audit --allow-scripts=pnpm \
 # ---------------------------------------------------------------------------------------------------------
 FROM base AS build
 # Fill the pnpm store from the lockfile alone, so the install below stays offline and fast after source changes.
+# apps/site, the public website, is not part of this image (see .dockerignore). `pnpm fetch` has no filter that
+# leaves a project out, so sed takes its entry out of the lockfile, up to the blank line that ends it. The
+# install needs the same lockfile again: pnpm checks a changed one against the registry, which fails offline.
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm fetch --store-dir /pnpm/store
+    sed -i '/^  apps\/site:$/,/^$/d' pnpm-lock.yaml \
+ && pnpm fetch --store-dir /pnpm/store
 
 COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --offline --store-dir /pnpm/store
+    sed -i '/^  apps\/site:$/,/^$/d' pnpm-lock.yaml \
+ && pnpm install --frozen-lockfile --offline --store-dir /pnpm/store
 
 # The version /api/healthz reports and the one `zamu --version` prints inside the image; empty outside a
 # release build (both then read 0.0.0-dev).

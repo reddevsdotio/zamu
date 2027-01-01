@@ -1,0 +1,36 @@
+/* Starlight's variables, set from the app's tokens. The tokens change with the theme, so one list serves light
+ * and dark. Starlight keeps its own values in a cascade layer, and these win because they are outside one. */
+:root {
+  --sl-font: var(--font-sans);
+  --sl-font-mono: var(--font-code);
+
+  --sl-color-white: var(--fg);
+  --sl-color-gray-1: var(--fg);
+  --sl-color-gray-2: var(--fg-2);
+  --sl-color-gray-3: var(--fg-3);
+  --sl-color-gray-4: var(--fg-3);
+  --sl-color-gray-5: var(--line);
+  --sl-color-gray-6: var(--bg-lane);
+  --sl-color-gray-7: var(--bg-lane);
+  --sl-color-black: var(--bg);
+  --sl-color-accent-low: var(--accent-soft);
+  --sl-color-accent: var(--accent);
+  --sl-color-accent-high: var(--accent-text);
+
+  --sl-color-text: var(--fg-2);
+  --sl-color-text-accent: var(--accent-text);
+  --sl-color-text-invert: var(--accent-ink);
+  --sl-color-bg: var(--bg);
+  --sl-color-bg-nav: var(--bg);
+  --sl-color-bg-sidebar: var(--bg-side);
+  --sl-color-bg-inline-code: var(--kbd-bg);
+  --sl-color-bg-accent: var(--accent);
+  --sl-color-hairline-light: var(--line);
+  --sl-color-hairline: var(--line-soft);
+  --sl-color-hairline-shade: var(--line-soft);
+  --sl-color-backdrop-overlay: var(--scrim);
+
+  --sl-shadow-sm: var(--shadow-card);
+  --sl-shadow-md: var(--shadow-pop);
+  --sl-shadow-lg: var(--shadow-lift);
+}

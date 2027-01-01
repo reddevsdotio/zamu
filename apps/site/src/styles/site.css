@@ -1,0 +1,302 @@
+/* The base of zamu.dev: the app's tokens and typefaces, then the parts that the landing page and the docs share.
+ *
+ * Every colour, radius and shadow comes from tokens.css of the web app. Its last comment lists the names the
+ * design source uses for them, such as --text for --fg and --r for --radius-md.
+ *
+ * Starlight loads this file too. The reset applies only inside an element with the class `zs`, because rules
+ * outside a cascade layer win over all of Starlight's. The landing layout puts `zs` on <body>. In the docs it
+ * belongs on the bar and never on the article. The z-* parts work in both.
+ */
+@import '@fontsource-variable/onest';
+@import '@fontsource-variable/newsreader/opsz.css';
+@import '../../../web/src/styles/tokens.css';
+
+:root {
+  /* Page gutter: 20px on a phone of 390px, 112px at 1440px, and beyond that the content stays 1216px wide. */
+  --pad: max(clamp(20px, 8.762vw - 14.17px, 112px), 50% - 608px);
+}
+
+html {
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* ---------- reset and text ---------- */
+.zs {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+.zs,
+.zs * {
+  box-sizing: border-box;
+}
+:where(.zs) a {
+  color: inherit;
+  text-decoration: none;
+}
+:where(.zs) :is(p, h1, h2, h3) {
+  margin: 0;
+}
+:where(.zs) :is(h1, h2, h3) {
+  font-weight: 500;
+  text-wrap: balance;
+}
+:where(.zs) p {
+  text-wrap: pretty;
+}
+:where(.zs) button {
+  font: inherit;
+  cursor: pointer;
+}
+.zs code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--kbd-bg);
+  color: var(--fg);
+  font-family: var(--font-code);
+  font-size: 0.86em;
+  white-space: nowrap;
+}
+.zs :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- the bar ---------- */
+.z-nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  height: 68px;
+  padding-inline: var(--pad);
+  border-bottom: 1px solid var(--line-soft);
+}
+.z-nav .sp {
+  flex: 1;
+}
+.z-nav a.l {
+  color: var(--fg-2);
+  font-size: 14.5px;
+  font-weight: 500;
+}
+.z-nav a.l:hover {
+  color: var(--fg);
+}
+.z-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--fg);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+.z-brand svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.z-mark-ink {
+  fill: var(--fg);
+}
+.z-mark-acc {
+  fill: var(--accent);
+}
+.z-tog {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--fg-2);
+  cursor: pointer;
+}
+.z-tog:hover {
+  background: var(--bg-lane);
+  color: var(--fg);
+}
+.z-tog svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- buttons ---------- */
+.z-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: 15.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.z-btn.go {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.z-btn.go:hover {
+  background: color-mix(in oklch, var(--accent) 88%, var(--fg));
+}
+.z-btn.sec {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--fg);
+}
+.z-btn.sec:hover {
+  background: var(--bg-lane);
+}
+.z-btn.sm {
+  height: 34px;
+  padding: 0 13px;
+  font-size: 14px;
+}
+.z-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* ---------- the command card ---------- */
+.z-term {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.z-term-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.z-term-h .sp {
+  flex: 1;
+}
+.z-term-b {
+  overflow: hidden;
+  padding: 14px 16px 16px;
+  color: var(--fg-2);
+  font-family: var(--font-code);
+  font-size: 13px;
+  line-height: 1.75;
+}
+.z-term-b div {
+  min-height: 1.75em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* c: a command, with its prompt · k: the rest of a command that runs over several lines · e: an error */
+.z-term-b .c {
+  color: var(--fg);
+}
+.z-term-b .c::before {
+  content: '$ ';
+  color: var(--fg-3);
+}
+.z-term-b .k {
+  padding-left: 2ch;
+  color: var(--fg);
+}
+.z-term-b .e {
+  color: var(--danger);
+}
+.z-copy {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--fg-2);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+.z-copy:hover {
+  background: var(--bg-lane);
+  color: var(--fg);
+}
+
+/* ---------- the footer ---------- */
+.z-foot {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin-top: 88px;
+  padding: 28px var(--pad) 36px;
+  border-top: 1px solid var(--line);
+  color: var(--fg-3);
+  font-size: 14px;
+}
+.z-foot .sp {
+  flex: 1;
+}
+.z-foot a {
+  color: var(--fg-2);
+  font-weight: 500;
+  text-decoration: none;
+}
+.z-foot a:hover,
+.z-foot a.rd {
+  color: var(--fg);
+}
+.z-foot .z-brand {
+  font-size: var(--text-lg);
+}
+.z-foot .z-brand svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- phone ----------
+ * The design has one phone layout. It starts below 50rem, where Starlight folds its sidebar away too. */
+@media (width < 50rem) {
+  .zs {
+    font-size: 15.5px;
+  }
+  .z-nav {
+    gap: 10px;
+    height: 58px;
+  }
+  .z-nav a.l {
+    display: none;
+  }
+  .z-term-b {
+    padding: 12px 12px 14px;
+    font-size: var(--text-xs);
+  }
+  .z-foot {
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    margin-top: 56px;
+  }
+  .z-foot .sp {
+    display: none;
+  }
+  .z-foot .lic {
+    flex-basis: 100%;
+  }
+}

@@ -1,0 +1,7 @@
+---
+// The theme script, inline in the head so the page never shows the wrong theme first. The landing layout renders
+// it, and Starlight does in place of its ThemeProvider.
+import { themeScript } from '../lib/theme';
+---
+
+<script is:inline set:html={themeScript} />
