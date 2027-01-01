@@ -30,6 +30,7 @@ import { writeMarker } from './marker';
 import { appMenuTemplate } from './menu';
 import { Notifier, notificationPath } from './notify';
 import { createInboxClient, InboxPoller, markRead, type PollTarget, type SessionFetch } from './poller';
+import { saveResume, takeResume } from './resume';
 import { checkServer } from './server-check';
 import { partitionFor, type SavedServer, ServerStore } from './servers';
 import { type SettingsPatch, SettingsStore } from './settings';
@@ -289,9 +290,10 @@ function start(): void {
   });
 
   // --- Navigation between servers and pages ------------------------------------------------------
-  const showHome = () => {
+  const resumeFile = join(userData, 'resume.json');
+  const showHome = (path?: string) => {
     const active = servers.active();
-    if (active) window.showServer(active.id, active.url);
+    if (active) window.showServer(active.id, active.url, path);
     else window.showAppPage(APP_PAGES.welcome);
   };
 
@@ -474,6 +476,9 @@ function start(): void {
     updateStatus: () => updater.status(),
     checkForUpdates: () => updater.check(),
     restartToUpdate: () => {
+      const active = servers.active();
+      const url = active ? window.serverPageUrl(active.id) : null;
+      if (active && url && updater.readyVersion()) saveResume(resumeFile, active, url);
       quitting = true;
       updater.restart();
     },
@@ -517,7 +522,7 @@ function start(): void {
     platform === 'mac' && app.getLoginItemSettings().wasOpenedAtLogin === true,
   );
   window.ensure(!hidden);
-  showHome();
+  showHome(takeResume(resumeFile, servers.active()));
   poller.setTarget(targetOf(servers.active()));
   poller.setVisible(!hidden);
   poller.start();

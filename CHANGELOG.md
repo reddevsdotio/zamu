@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The docs install Zamu for desktop with `winget install Reddevs.Zamu --source winget`. Without `--source`, the
+  winget version on a fresh Windows 11 can stop at the Microsoft Store source and install nothing.
+- App settings mentions Flathub and the `.deb` on Linux only.
+
+### Fixed
+
+- Restart now, on the desktop app's update card, opens the app again on the page you were on. It opened Home.
+- Uninstalling the desktop app on Windows also removes its `zamu://` link handler, its Open at login entry, its
+  downloaded updates (over 200 MB) and the marker file for `zamu open`. They stayed behind.
+
 ## 0.18.0
 
 Project priority and task links in the desktop app. Owners and admins set a project to High, Normal or Low, and

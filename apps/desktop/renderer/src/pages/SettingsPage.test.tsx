@@ -283,6 +283,15 @@ describe('settings › general', () => {
     expect(screen.queryByText(/Installed from Flathub or a .deb\?/)).not.toBeInTheDocument();
   });
 
+  it('mentions Linux packages on Linux only', async () => {
+    const { unmount } = renderApp('/settings', twoServers({}, 'linux'));
+    expect(await screen.findByText(/Installed from Flathub or a .deb\?/)).toBeInTheDocument();
+    unmount();
+    renderApp('/settings', twoServers({}, 'win'));
+    await screen.findByRole('button', { name: 'Check for updates' });
+    expect(screen.queryByText(/Installed from Flathub or a .deb\?/)).not.toBeInTheDocument();
+  });
+
   it('offers a restart once an update is ready', async () => {
     const api = twoServers({
       update: { state: 'ready', version: '0.15.0', current: '0.14.0', checkedAt: '2026-11-28T11:00:00.000Z' },

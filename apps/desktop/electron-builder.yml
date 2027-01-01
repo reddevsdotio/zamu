@@ -99,6 +99,8 @@ nsis:
   # "Zamu" in Installed apps, as winget's PackageName, instead of "Zamu 0.15.0".
   uninstallDisplayName: ${productName}
   deleteAppDataOnUninstall: false
+  # Removes what the app registered for itself: zamu:// links, Open at login, the updater's folder.
+  include: build/installer.nsh
 
 linux:
   icon: icons
