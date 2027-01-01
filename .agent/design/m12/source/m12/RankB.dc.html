@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Projects ranking, direction B: lanes</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="stylesheet" href="../r2/margin.css" />
+<link rel="stylesheet" href="../r2/screens.css" />
+<link rel="stylesheet" href="../m9/m9.css" />
+<link rel="stylesheet" href="./m12.css" />
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootClass }}" data-screen-label="Projects ranking B, lanes">
+<dc-import name="SideR" theme="{{ theme }}" who="{{ who }}" hint-size="236px,900px"></dc-import>
+<main class="main">
+<header class="vh"><div class="crumb"><span class="crumb-proj">Settings</span></div><span class="spacer"></span></header>
+<div class="setg">
+<nav class="set-nav" aria-label="Settings">
+<div class="sec">Workspace</div>
+<div class="nav-i"><span class="nav-n">General</span></div>
+<div class="nav-i"><span class="nav-n">Members</span></div>
+<div class="nav-i on"><span class="nav-n">Projects</span></div>
+<sc-if value="{{ edit }}" hint-placeholder-val="{{ true }}"><div class="nav-i"><span class="nav-n">API keys</span></div></sc-if>
+<div class="nav-i"><span class="nav-n">Git connections</span></div>
+<div class="sec">You</div>
+<div class="nav-i"><span class="nav-n">Your API keys</span></div>
+<div class="nav-i"><span class="nav-n">Appearance</span></div>
+<div class="nav-i"><span class="nav-n">Notifications</span></div>
+</nav>
+<div class="set-c">
+<div class="rk-col wide">
+<div class="set-t">Projects</div>
+<p class="rk-lead">{{ lead }}</p>
+<sc-if value="{{ member }}" hint-placeholder-val="{{ false }}"><div class="rk-note">Owners and admins set this order.</div></sc-if>
+<div class="rkb-lanes">
+<sc-for list="{{ lanes }}" as="ln" hint-placeholder-count="3">
+<section class="{{ ln.cls }}">
+<div class="rkb-hd"><h2 class="rk-lv">{{ ln.name }}</h2><span class="rk-n">{{ ln.count }}</span></div>
+<div class="rkb-sub">{{ ln.hint }}</div>
+<sc-for list="{{ ln.items }}" as="c" hint-placeholder-count="3">
+<sc-if value="{{ c.isCard }}" hint-placeholder-val="{{ true }}">
+<div class="{{ c.cls }}">
+<sc-if value="{{ c.edit }}" hint-placeholder-val="{{ true }}"><button type="button" class="{{ c.gripCls }}" aria-label="{{ c.grip }}"><span class="grip"></span></button></sc-if>
+<span class="{{ c.noCls }}">{{ c.no }}</span>
+<span class="{{ c.tile }}" aria-hidden="true">{{ c.initial }}</span>
+<span class="t"><span class="rk-nm">{{ c.name }}</span><span class="rk-open">{{ c.key }} · {{ c.open }} open</span></span>
+</div>
+</sc-if>
+<sc-if value="{{ c.isUn }}" hint-placeholder-val="{{ false }}"><div class="{{ c.cls }}">Not ranked. These tie.</div></sc-if>
+<sc-if value="{{ c.isSlot }}" hint-placeholder-val="{{ false }}"><div class="rkb-card slot"></div></sc-if>
+<sc-if value="{{ c.isEmpty }}" hint-placeholder-val="{{ false }}"><div class="rkb-empty">{{ c.text }}</div></sc-if>
+</sc-for>
+</section>
+</sc-for>
+</div>
+</div>
+<sc-if value="{{ keys }}" hint-placeholder-val="{{ false }}">
+<div class="rk-keys" role="status"><b>Moving CLI to High, after Harbor</b><span><span class="kbd">Tab</span>lane</span><span><span class="kbd">↑</span><span class="kbd">↓</span>place</span><span><span class="kbd">↵</span>drop</span><span><span class="kbd">Esc</span>cancel</span></div>
+</sc-if>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{
+  "theme": { "editor": "enum", "options": ["light", "dark"], "default": "light" },
+  "state": { "editor": "enum", "options": ["owner", "drag", "fresh", "member", "keys"], "default": "owner" }
+}'>
+class Component extends DCLogic {
+  renderVals() {
+    const theme = this.props.theme ?? 'light';
+    const s = this.props.state ?? 'owner';
+    const member = s === 'member';
+    const edit = !member;
+    const PJ = {
+      HBR: ['Harbor', 'c1', 38], PAY: ['Payments', 'c6', 24], ATL: ['Atlas', 'c3', 18], CLI: ['CLI', 'c4', 21], DOC: ['Docs site', 'c5', 12],
+      LHT: ['Lighthouse', 'c2', 9], WEB: ['Marketing site', 'c5', 7], OPS: ['Platform ops', 'c4', 46], LAB: ['Experiments', 'c3', 5]
+    };
+    // A card: key, its number in the lane ('' when unranked) and an extra class (ghost, drag, moving).
+    const card = (k, no, extra) => {
+      const p = PJ[k];
+      return { isCard: true, edit, cls: 'rkb-card' + (edit ? '' : ' flat') + (extra ? ' ' + extra : ''), no: no || '·', noCls: 'rk-no' + (no ? '' : ' none'),
+        tile: 'tile ' + p[1], initial: p[0].charAt(0), name: p[0], key: k, open: p[2], grip: 'Move ' + p[0], gripCls: 'rk-grip' + (extra === 'moving' ? ' focus' : '') };
+    };
+    const un = (first) => ({ isUn: true, cls: 'rkb-un' + (first ? ' first' : '') });
+    const slot = { isSlot: true };
+    const empty = (text) => ({ isEmpty: true, text });
+    const lane = (name, hint, items, over) => ({
+      name, hint, items, cls: 'rkb-lane' + (over ? ' over' : ''),
+      count: items.filter((i) => i.isCard && i.cls.indexOf('drag') < 0).length
+    });
+    const tail = [un(false), card('DOC'), card('LHT'), card('WEB')];
+    let high = [card('HBR', '1'), card('PAY', '2')];
+    let normal = [card('ATL', '1'), card('CLI', '2')].concat(tail);
+    let low = [card('OPS', '1'), card('LAB', '2')];
+    let over = false;
+    if (s === 'drag') {
+      high = [card('HBR', '1'), card('PAY', '2'), slot, card('ATL', '3', 'drag')];
+      normal = [card('ATL', '1', 'ghost'), card('CLI', '2')].concat(tail);
+      over = true;
+    }
+    if (s === 'keys') {
+      high = [card('HBR', '1'), slot, card('PAY', '2')];
+      normal = [card('ATL', '1'), card('CLI', '2', 'moving')].concat(tail);
+      over = true;
+    }
+    if (s === 'fresh') {
+      high = [empty('Drag a project here to put its tasks first.')];
+      normal = [un(true)].concat(['ATL', 'CLI', 'DOC', 'LAB', 'HBR', 'LHT', 'WEB', 'PAY', 'OPS'].map((k) => card(k)));
+      low = [empty('Drag a project here to put its tasks last. Its High and Urgent tasks still rise.')];
+    }
+    const lead = member
+      ? 'Home and the task list show tasks of higher projects first. A task marked High or Urgent rises in any project.'
+      : 'Home and the task list show tasks of higher projects first. A task marked High or Urgent rises in any project. Drag a project to another lane, or up and down inside one. Changes save as you make them.';
+    return {
+      rootClass: 'app ' + theme, theme, who: member ? 'member' : 'owner', member, edit, keys: s === 'keys', lead,
+      lanes: [
+        lane('High', 'Their tasks come first', high, over),
+        lane('Normal', 'Where a new project starts', normal, false),
+        lane('Low', 'Their tasks come last', low, false)
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
