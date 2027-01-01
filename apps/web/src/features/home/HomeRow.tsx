@@ -2,16 +2,17 @@ import type { HomeGroupKey, HomeItem, HomeTab } from '@zamu/contracts';
 import type { MouseEvent, Ref } from 'react';
 import { useWorkspaceSlug } from '~/lib/workspace';
 import { workspacePath } from '~/lib/workspace-paths';
-import { CheckAgainChip, cn, DueChip, localToday, Pill, StatusGlyph } from '~/ui';
+import { CheckAgainChip, cn, DueChip, localToday, Pill, PriorityGlyph, StatusGlyph } from '~/ui';
 import { ageText, rowPill, showsStatus } from './format';
 
 // A Home row (.agent/design/home-calm, "Calls made in the design"):
 //
-//   HBR-110  [◔]  Point the mobile client at the new bank-connection routes      3 of 5 criteria   21 h
+//   HBR-110  [◔]  [!]  Point the mobile client at the new bank-connection routes   3 of 5 criteria   21 h
 //
-// The key, the status glyph (left out in groups whose rows share one status), the title, one pill
-// (format.ts rowPill) and the age (format.ts ageText). The key's prefix names the project; its name
-// shows on hover. The row is a link to the task: a click opens it, Shift and ⌘/Ctrl clicks select.
+// The key, the status glyph (left out in groups whose rows share one status), the priority mark on
+// Urgent and High tasks (M12), the title, one pill (format.ts rowPill) and the age (format.ts ageText).
+// The key's prefix names the project; its name shows on hover. The row is a link to the task: a click
+// opens it, Shift and ⌘/Ctrl clicks select.
 
 export interface HomeRowProps {
   item: HomeItem;
@@ -71,6 +72,7 @@ export function HomeRow({
     >
       <span className="w-17.5 shrink-0 text-xs font-medium text-fg-3 tabular-nums">{task.key}</span>
       {showsStatus(group) ? <StatusGlyph status={task.status} /> : null}
+      <PriorityGlyph priority={task.priority} context="compact" keepSpace={false} />
       {/* 450: the design's row title weight, between font-normal and font-medium (margin.css .row-t). */}
       <span className="min-w-0 flex-1 truncate font-[450]">{task.title}</span>
       <span className="flex shrink-0 items-center gap-3">

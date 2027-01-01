@@ -23,6 +23,9 @@
 // "Unanswered" means no later comment or activity row by the mentioned person (the dashboard rule).
 // "Today" is the calendar day of the injected clock in APP_TIME_ZONE (cycles.ts todayIn).
 //
+// Order (M12). Inside a group, tasks sort by the order of priority-order.ts (task and project
+// priority) wherever priority counts. GROUP_ORDER says which keys each group puts before and after it.
+//
 // Query budget per getHome: readableProjects (plus one label lookup with the label filter), one
 // ranked query for the tab's groups (each group's uncapped total and first HOME_GROUP_ITEM_LIMIT
 // items), a fixed set of batch lookups for the rows (users, milestones, cycles, labels, blockers,
@@ -33,9 +36,9 @@
 // no count includes it, so the count queries leave the branch out.
 //
 // Plans: candidates come from index-backed branches (task assignee, project and status, project
-// and due date, comment_mention user, task_dependency), stay narrow while they are ranked, and the
-// full rows are read for the returned items only. Measured with scripts/dashboard-stress.ts
-// --suite home.
+// and due date, comment_mention user, task_dependency), stay narrow while they are ranked (the ranking
+// joins the small project table for the level and the position), and the full rows are read for the
+// returned items only. Measured with scripts/dashboard-stress.ts --suite home.
 import {
   type CycleState,
   DRIFT_KINDS,
@@ -93,6 +96,7 @@ import { driftKindSql, driftOf, driftStatusSql, lastTouchSql } from './drift';
 import { parseInput } from './errors';
 import { loadUsers, mirroredProjectIds, readableProjects, toDate, type UserRow, userRef } from './internal';
 import { mentionedUserIds } from './mentions';
+import { priorityOrder } from './priority-order';
 import { type RequestSummary, requestSummariesOf } from './tasks';
 import { taskWaveOf, type WaveState, waveStates } from './waves';
 
@@ -472,19 +476,33 @@ function waitingSource(params: Params): SQL {
 const DRIFT_KIND_ARRAY = sql.raw(`array[${DRIFT_KINDS.map((kind) => `'${kind}'`).join(', ')}]::text[]`);
 
 /**
- * Order inside a group. review: newest move to In review first; reviewOlder: oldest first (rows
- * show their age, not their priority). overdue, assigned, dueThisWeek: due date first (none last);
- * checkAgain: the check-again day first (longest waiting first). drift: by kind in the order of
- * DRIFT_KINDS, the quickest to fix first. Then priority (highest first)
- * except on review, reviewOlder and waiting. blocked: then due date. Then newest first: the comment
- * time for mentions, the last update for waiting, the merge for mergedOpen. Then last update and id.
+ * M12: the keys of priority-order.ts for the groups that sort by priority. Null, so a tie, in review,
+ * reviewOlder and waiting, which sort by time. c is the candidate and cp its project.
+ */
+const PRIORITY_KEYS = sql.join(
+  priorityOrder('c', 'cp').map(
+    ({ column, dir }) =>
+      sql`case when c.g not in (${G.review}, ${G.reviewOlder}, ${G.waiting}) then ${column} end ${sql.raw(dir)}`,
+  ),
+  sql`, `,
+);
+
+/**
+ * Order inside a group; "priority" is the order of priority-order.ts.
+ *   review: newest move to In review first. reviewOlder: oldest first. waiting: newest first.
+ *   overdue, dueThisWeek: due date, then priority.
+ *   checkAgain: check-again day (longest waiting first), then priority.
+ *   drift: kind in the order of DRIFT_KINDS (the quickest to fix first), then priority.
+ *   assigned, blocked: priority, then due date (none last).
+ *   mentions, mergedOpen: priority, then the newest comment or merge.
+ * Ties in every group go to the newest last update, then to the id.
  */
 const GROUP_ORDER = sql`case when c.g = ${G.reviewOlder} then c.sort_at end asc nulls last,
-  case when c.g in (${G.overdue}, ${G.assigned}, ${G.dueThisWeek}) then c.due_date
+  case when c.g in (${G.overdue}, ${G.dueThisWeek}) then c.due_date
     when c.g = ${G.checkAgain} then c.check_again_on end asc nulls last,
   case when c.g = ${G.drift} then array_position(${DRIFT_KIND_ARRAY}, c.drift) end asc nulls last,
-  case when c.g not in (${G.review}, ${G.reviewOlder}, ${G.waiting}) then c.priority end desc nulls last,
-  case when c.g = ${G.blocked} then c.due_date end asc nulls last,
+  ${PRIORITY_KEYS},
+  case when c.g in (${G.assigned}, ${G.blocked}) then c.due_date end asc nulls last,
   c.sort_at desc nulls last, c.updated_at desc, c.id desc`;
 
 /**
@@ -518,7 +536,8 @@ async function rankedRows(db: Db, params: Params, tab: HomeTab): Promise<Row[]> 
       from (
         select c.*, count(*) over (partition by c.g) as "groupTotal",
           row_number() over (partition by c.g order by ${GROUP_ORDER}) as rn
-        from (${classified(params, tab, true)}) c) r
+        from (${classified(params, tab, true)}) c
+        join project cp on cp.id = c.project_id) r
       join task t on t.id = r.id
       join project p on p.id = t.project_id
       left join task pt on pt.id = t.parent_id

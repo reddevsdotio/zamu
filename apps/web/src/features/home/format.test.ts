@@ -89,6 +89,7 @@ describe('groups', () => {
     ).toBe('Across 2 projects');
     expect(groupHint({ key: 'blocked', items: [] }, 'mine')).toBe('Your tasks waiting on another task');
     expect(groupHint({ key: 'blocked', items: [] }, 'everyone')).toBe('');
+    expect(groupHint({ key: 'assigned', items: [] }, 'mine')).toBe('By priority, then due date');
   });
 
   it('names the older reviews', () => {

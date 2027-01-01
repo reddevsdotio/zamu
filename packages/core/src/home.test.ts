@@ -191,7 +191,7 @@ describe('Mine', () => {
     // overdue: mine, and one I created that nobody holds.
     t.overdue = await rawTask(world, p, { assigneeId: me, dueDate: day(-2), priority: 4 });
     t.needsOwner = await rawTask(world, p, { createdById: me, dueDate: day(-1) });
-    // assigned: by due date (none last), then priority.
+    // assigned: by priority, then due date (none last).
     t.dueToday = await rawTask(world, p, { assigneeId: me, dueDate: day(0), priority: 1 });
     t.dueLater = await rawTask(world, p, { assigneeId: me, dueDate: day(9), priority: 4 });
     // my agent's own work: not in Mine (Agents tab), even when overdue or blocked.
@@ -229,9 +229,9 @@ describe('Mine', () => {
     expect(keys(group(result, 'blocked').items)).toEqual([k('blocked')]);
     expect(keys(group(result, 'overdue').items)).toEqual([k('overdue'), k('needsOwner')]);
     expect(keys(group(result, 'assigned').items)).toEqual([
-      k('dueToday'),
       k('dueLater'),
       k('notBlocked'),
+      k('dueToday'),
       k('ownReview'),
     ]);
     for (const name of [
