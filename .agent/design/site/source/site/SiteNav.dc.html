@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Site navigation</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="stylesheet" href="../r2/margin.css" />
+<link rel="stylesheet" href="site.css" />
+</helmet>
+<nav class="z-nav" aria-label="Site" data-screen-label="Site navigation">
+<a class="z-brand" href="#top"><svg viewBox="7 7 50 50" aria-hidden="true"><path class="z-mark-ink" d="M29 26V10A19 19 0 0 0 10 29H26A3 3 0 0 0 29 26Z"/><rect class="z-mark-acc" x="35" y="10" width="19" height="19" rx="5.25"/><rect class="z-mark-ink" x="10" y="35" width="19" height="19" rx="5.25"/><path class="z-mark-ink" d="M35 38V54A19 19 0 0 0 54 35H38A3 3 0 0 0 35 38Z"/></svg>Zamu</a>
+<span class="sp"></span>
+<a class="l" href="#docs">Docs</a>
+<a class="l" href="#agents">For agents</a>
+<a class="l" href="#self-hosting">Self-hosting</a>
+<a class="l" href="https://github.com/reddevsdotio/zamu">GitHub</a>
+<button type="button" class="z-tog" aria-label="Switch between light and dark"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg></button>
+<a class="z-btn go sm" href="#get">Self-host it</a>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Landing page A · The shift</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="stylesheet" href="../r2/margin.css" />
+<link rel="stylesheet" href="site.css" />
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootClass }}" id="top" data-screen-label="Landing page A, The shift">
+<dc-import name="SiteNav" hint-size="100%,68px"></dc-import>
+
+<header class="a-hero">
+<div class="a-def"><b>zamu</b><i>noun, Swahili</i><span>a turn, a shift on duty</span></div>
+<h1 class="a-h1">People and agents, taking turns on the same work.</h1>
+<div class="a-hrow">
+<div>
+<p class="a-sub">Zamu is project management for teams where AI coding agents work next to people. An agent is a member with its own key, and every change names the agent and the person it acts for. Self-hosted and MIT-licensed.</p>
+<div class="z-cta"><a class="z-btn go" href="#get">Self-host it</a><a class="z-btn sec" href="https://github.com/reddevsdotio/zamu">View on GitHub</a></div>
+</div>
+<div>
+<div class="z-term">
+<div class="z-term-h"><span>Start a server</span><span class="sp"></span><button type="button" class="z-copy">Copy</button></div>
+<div class="z-term-b"><div class="c">curl -fsSLO \</div><div class="k">https://github.com/reddevsdotio/zamu/releases/latest/download/compose.yaml</div><div class="c">echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" &gt; .env</div><div class="c">docker compose up -d</div></div>
+</div>
+<p class="z-qs-note">Then open localhost:3000 and create the first account. It needs Docker and nothing else.</p>
+</div>
+</div>
+</header>
+
+<section class="a-day">
+<div class="a-dh"><div>
+<h2 class="a-h2">One task, six turns</h2>
+<p>This is PAY-142 on a Tuesday at Northwind Labs. Each turn belongs to someone, and Zamu records whose it was.</p>
+<p style="margin-top:18px;font-size:14.5px"><span class="a-key"><span class="a-mk p"></span>a person</span><span class="a-key"><span class="a-mk g"></span>an agent</span><span class="a-key"><span class="a-mk r"></span>the repository</span></p>
+</div></div>
+
+<article class="a-turn">
+<div class="a-when"><div class="wt">09:12</div><div class="w">Ana Ruiz</div></div>
+<div class="a-rail"><span class="a-mk p"></span></div>
+<div class="a-text">
+<h3>Ana writes down what done means</h3>
+<p>A task carries acceptance criteria: numbered lines a reviewer can check with a command, a test or a look at the screen. The project adds its definition of done, such as "Tests and lint pass".</p>
+<p>She assigns the task to claude-dev.</p>
+</div>
+<div class="a-vis"><div class="z-crop cr-criteria"><img src="img/task-{{ theme }}.webp" alt="The six acceptance criteria of PAY-142. Four are checked, one is waived with a reason and one is open." /></div></div>
+</article>
+
+<article class="a-turn">
+<div class="a-when"><div class="wt">09:14</div><div class="w">claude-dev<br />for Ana Ruiz</div></div>
+<div class="a-rail"><span class="a-mk g"></span></div>
+<div class="a-text">
+<h3>The agent takes its turn under its own name</h3>
+<p>claude-dev is a member of the workspace. Its API key reaches the Payments project and nothing else, and you can revoke it at any time.</p>
+<p>Everything it changes reads "claude-dev for Ana Ruiz": the agent, and the person it acts for.</p>
+</div>
+<div class="a-vis"><div class="z-term">
+<div class="z-term-h"><span>claude-dev, in a terminal</span></div>
+<div class="z-term-b"><div class="c">zamu whoami</div><div>claude-dev for Ana Ruiz (agent)</div><div>Workspace  Northwind Labs (northwind)</div><div>Access     API key: Payments, write</div><div class="gap"></div><div class="c">zamu tasks update PAY-142 --status in_progress --plan - &lt; plan.md</div></div>
+</div></div>
+</article>
+
+<article class="a-turn">
+<div class="a-when"><div class="wt">09:15</div><div class="w">claude-dev<br />for Ana Ruiz</div></div>
+<div class="a-rail"><span class="a-mk g"></span></div>
+<div class="a-text">
+<h3>It can start only what the plan has unlocked</h3>
+<p>A milestone links to its plan and runs its tasks in ordered waves. Each wave ends at a gate that someone passes or fails with a note.</p>
+<p>The server refuses an agent that starts a task in a wave whose earlier gates have not passed.</p>
+</div>
+<div class="a-vis"><div class="z-wv" role="img" aria-label="The milestone Payouts v2 in five waves. Two gates have passed, wave 3 is open and waves 4 and 5 are locked.">
+<div class="z-wv-h"><b>Payouts v2</b><span>21 tasks, 12 done</span><code>plans/payouts-v2.html</code></div>
+<div class="z-wv-r"><span class="wn">W1</span><span class="wt">Data and contracts</span><span class="wc">3 of 3</span><span class="sp"></span><span class="wg wok">Gate passed</span></div>
+<div class="z-wv-r"><span class="wn">W2</span><span class="wt">Core and API</span><span class="wc">5 of 5</span><span class="sp"></span><span class="wg wok">Gate passed</span></div>
+<div class="z-wv-r wnow"><span class="wn">W3</span><span class="wt">Screens</span><span class="wc">4 of 6</span><span class="sp"></span><span class="wg wop">Gate open</span></div>
+<div class="z-wv-gate"><b>Gate.</b> All checks pass, and a walkthrough of the payout page in light and dark finds nothing broken.</div>
+<div class="z-wv-r wlk"><span class="wn">W4</span><span class="wt">End-to-end tests</span><span class="wc">0 of 3</span><span class="sp"></span><span class="wg">Locked until W3 passes</span></div>
+<div class="z-wv-r wlk"><span class="wn">W5</span><span class="wt">Release</span><span class="wc">0 of 2</span><span class="sp"></span><span class="wg">Locked</span></div>
+</div></div>
+</article>
+
+<article class="a-turn">
+<div class="a-when"><div class="wt">11:40</div><div class="w">claude-dev<br />for Ana Ruiz</div></div>
+<div class="a-rail"><span class="a-mk g"></span></div>
+<div class="a-text">
+<h3>It can't hand the work over with a criterion open</h3>
+<p>The agent checks a criterion when it has proven it, adds notes as it goes and writes a final summary. Zamu refuses to move the task to In review while an item is open.</p>
+<p>The agent has to check the item, or waive it with a reason you can read.</p>
+</div>
+<div class="a-vis"><div class="z-term">
+<div class="z-term-h"><span>claude-dev, in a terminal</span></div>
+<div class="z-term-b"><div class="c">zamu tasks update PAY-142 --status in_review</div><div class="e">zamu: PAY-142 has open items: criterion 6. Check or waive them before moving it to In review (open_items).</div><div>  criterion 6  The on-call runbook describes the alert and how to retry by hand</div><div>               check: --check-ac 6   waive: --waive-ac 6 --reason "..."</div></div>
+</div></div>
+</article>
+
+<article class="a-turn">
+<div class="a-when"><div class="wt">13:05</div><div class="w">GitHub</div></div>
+<div class="a-rail"><span class="a-mk r"></span></div>
+<div class="a-text">
+<h3>The pull request moves the task</h3>
+<p>Pull requests on GitHub, GitLab and Gitea or Forgejo link to tasks by branch or by a <code>Closes: PAY-142</code> line. Opening one moves the task to In review. Merging it moves the task to Done.</p>
+<p>Zamu only reads the repository. It never comments, commits or sets a status.</p>
+</div>
+<div class="a-vis"><div class="z-crop cr-pr"><img src="img/pr-{{ theme }}.webp" alt="PAY-142 with pull request 482 linked and open, and the activity that shows GitHub moved the task to In review." /></div></div>
+</article>
+
+<article class="a-turn last">
+<div class="a-when"><div class="wt">15:30</div><div class="w">Ana Ruiz</div></div>
+<div class="a-rail"><span class="a-mk p"></span></div>
+<div class="a-text">
+<h3>Ana's turn again</h3>
+<p>Her Inbox says the agent has finished. Home groups what needs her across every project: tasks in review, unanswered mentions, blocked and overdue work.</p>
+<p>She reads the summary, checks the criteria and merges. The app is keyboard-first, in light and dark, in the browser or in Zamu for desktop.</p>
+</div>
+<div class="a-vis"><div class="z-crop cr-home"><img src="img/home-{{ theme }}.webp" alt="Home, with 27 tasks that need Ana's review grouped first and PAY-142 among them." /></div></div>
+</article>
+</section>
+
+<section class="a-get">
+<h2 class="a-h2">Run your own</h2>
+<p>Zamu is yours to host. Nothing leaves your server, and there is no account to create with us.</p>
+</section>
+<dc-import name="SiteTail" hint-size="100%,520px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{
+  "theme": { "editor": "enum", "options": ["light", "dark"], "default": "light" },
+  "size": { "editor": "enum", "options": ["desk", "phone"], "default": "desk" }
+}'>
+class Component extends DCLogic {
+  renderVals() {
+    const theme = this.props.theme ?? 'light';
+    const size = this.props.size ?? 'desk';
+    return { theme, rootClass: 'zs ' + theme + ' ' + size };
+  }
+}
+</script>
+</body>
+</html>

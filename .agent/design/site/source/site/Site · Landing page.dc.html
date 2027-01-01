@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Site · Landing page</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<meta name="design_doc_mode" content="canvas" />
+<link rel="stylesheet" href="../r2/margin.css" />
+<link rel="stylesheet" href="../m9/m9.css" />
+<link rel="stylesheet" href="site.css" />
+<style>
+body{margin:0;background:#ecebe7;font-family:system-ui,sans-serif}
+.cv-hd{padding:48px 56px 8px}
+.cv-t{font:600 26px/1.2 system-ui,sans-serif;color:#1a1a1a}
+.cv-d{margin-top:10px;max-width:1040px;font:14px/1.55 system-ui,sans-serif;color:rgba(0,0,0,.62)}
+.cv-sec{padding:36px 56px 28px;border-bottom:1px solid rgba(0,0,0,.08)}
+.cv-sh{display:flex;align-items:baseline;gap:12px;margin:0 0 6px}
+.cv-n{font:600 12px ui-monospace,Menlo,monospace;padding:4px 8px;background:#1a1a1a;color:#fff;border-radius:4px}
+.cv-st{font:600 20px/1.2 system-ui,sans-serif;color:#1a1a1a}
+.cv-sd{margin:0 0 18px;font:14px/1.55 system-ui,sans-serif;color:rgba(0,0,0,.62);max-width:1040px}
+.cv-row{display:flex;gap:28px;align-items:flex-start}
+.fr{display:flex;flex-direction:column;gap:8px;flex:none}
+.fcap{font:500 12px system-ui,sans-serif;color:rgba(0,0,0,.6)}
+.cvf{background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.06);overflow:hidden}
+.cvf.desk{width:1440px}.cvf.phone{width:390px}
+.cv-pick,.cv-no{font:600 12px system-ui,sans-serif;padding:4px 9px;border-radius:999px}
+.cv-pick{background:#2f4a8a;color:#fff}
+.cv-no{background:rgba(0,0,0,.07);color:rgba(0,0,0,.6)}
+</style>
+</helmet>
+<div class="cv-hd" data-screen-label="Landing page intro">
+<div class="cv-t">Site · Landing page and docs for zamu.dev</div>
+<div class="cv-d">The landing page and the docs shell of the public site. The reader is a developer or a small team that already runs coding agents, and the landing page has one job: the reader leaves it having started a self-hosted server. Three directions were drawn for it. Francis picked C, Install first, on 1 January 2027, with the README's sentence as the headline. C comes first on this page, then the docs shell in the same direction, then A and B, which are kept as a record. Every frame is drawn at 1440 px and 390 px, in light and dark, in the app's tokens and typefaces.</div>
+</div>
+
+<section class="cv-sec" id="site-c">
+<div class="cv-sh"><span class="cv-n">C</span><span class="cv-st">Install first</span><span class="cv-pick">Picked</span></div>
+<p class="cv-sd">The three commands take half of the hero, next to the README's own sentence as the headline. The version beside them is the newest release, read when the site builds. One large screenshot follows, then six cards for what you get, then the installers. It is the shortest page and the quickest to skim.</p>
+<div class="cv-row">
+<sc-for list="{{ frames }}" as="f" hint-placeholder-count="4">
+<div class="fr"><span class="fcap">C · {{ f.cap }}</span><div class="{{ f.box }}"><dc-import name="LandC" theme="{{ f.theme }}" size="{{ f.size }}" hint-size="1440px,3600px"></dc-import></div></div>
+</sc-for>
+</div>
+</section>
+
+<section class="cv-sec" id="site-docs">
+<div class="cv-sh"><span class="cv-n">D</span><span class="cv-st">The docs shell</span></div>
+<p class="cv-sd">The docs at zamu.dev/docs, in direction C. The bar is the landing page's bar with "Docs" beside the name and a search field in place of the links. The sidebar has the six agreed groups. The article is Self-hosting, with its real text. Code uses the card of the quick start, and a table becomes stacked rows on a phone.</p>
+<div class="cv-row">
+<sc-for list="{{ docs }}" as="f" hint-placeholder-count="4">
+<div class="fr"><span class="fcap">Docs · {{ f.cap }}</span><div class="{{ f.box }}"><dc-import name="DocsShell" theme="{{ f.theme }}" size="{{ f.size }}" view="{{ f.view }}" hint-size="1440px,1650px"></dc-import></div></div>
+</sc-for>
+</div>
+<p class="cv-sd" style="margin-top:28px">Search opens in a dialog with <b>/</b> and fills the screen on a phone. Results are grouped by page. On a phone the menu button shows the sidebar in place of the article. The 404 page has the search field and four links.</p>
+<div class="cv-row">
+<sc-for list="{{ states }}" as="f" hint-placeholder-count="6">
+<div class="fr"><span class="fcap">Docs · {{ f.cap }}</span><div class="{{ f.box }}"><dc-import name="DocsShell" theme="{{ f.theme }}" size="{{ f.size }}" view="{{ f.view }}" hint-size="1440px,1650px"></dc-import></div></div>
+</sc-for>
+</div>
+</section>
+
+<section class="cv-sec" id="site-a">
+<div class="cv-sh"><span class="cv-n">A</span><span class="cv-st">The shift</span><span class="cv-no">Not picked</span></div>
+<p class="cv-sd">The page follows one task, PAY-142, through six turns on one day. Each turn belongs to a person, an agent or the repository, and each one carries a part of the product: criteria, the agent's key, waves and gates, the refusal to finish, the pull request, the review. Round marks are people and square marks are agents, as in the Zamu mark. The headline uses what the name means.</p>
+<div class="cv-row">
+<sc-for list="{{ frames }}" as="f" hint-placeholder-count="4">
+<div class="fr"><span class="fcap">A · {{ f.cap }}</span><div class="{{ f.box }}"><dc-import name="LandA" theme="{{ f.theme }}" size="{{ f.size }}" hint-size="1440px,4200px"></dc-import></div></div>
+</sc-for>
+</div>
+</section>
+
+<section class="cv-sec" id="site-b">
+<div class="cv-sh"><span class="cv-n">B</span><span class="cv-st">Two sides</span><span class="cv-no">Not picked</span></div>
+<p class="cv-sd">Every part of the page shows one thing twice: what the agent types in a terminal, and what the person sees in the app. The hero is that pair for PAY-142. The headline names both readers and what each one gets. On a phone the two panes stack, agent first.</p>
+<div class="cv-row">
+<sc-for list="{{ frames }}" as="f" hint-placeholder-count="4">
+<div class="fr"><span class="fcap">B · {{ f.cap }}</span><div class="{{ f.box }}"><dc-import name="LandB" theme="{{ f.theme }}" size="{{ f.size }}" hint-size="1440px,5300px"></dc-import></div></div>
+</sc-for>
+</div>
+</section>
+
+<section class="cv-sec" id="site-notes">
+<div class="cv-sh"><span class="cv-n">N</span><span class="cv-st">The decision, the comparison and the calls made</span></div>
+<div class="nb">
+<div>
+<h3>Decided on 1 January 2027</h3>
+<ul>
+<li><b>Direction C, Install first.</b> The headline is the README's sentence: "Project management for teams where AI coding agents work next to people."</li>
+<li><b>The page names the current version</b> next to the quick start. The build reads it from the newest release.</li>
+<li>A and B are not built. The question about the times in A's turns no longer applies.</li>
+</ul>
+<h3 style="margin-top:16px">How the three compared</h3>
+<table>
+<tr><th></th><th>A · The shift</th><th>B · Two sides</th><th>C · Install first</th></tr>
+<tr><td>Headline</td><td>People and agents, taking turns on the same work.</td><td>Agents get a CLI. You get the record.</td><td>Project management for teams where AI coding agents work next to people.</td></tr>
+<tr><td>How it shows the product</td><td>One task in six turns, a shot or a terminal per turn</td><td>Each part twice: the agent's terminal and the person's screen</td><td>One large screenshot, then six cards</td></tr>
+<tr><td>Where the quick start sits</td><td>In the hero, beside the text</td><td>One line in the hero, all three under Get it</td><td>Half of the hero</td></tr>
+<tr><td>Length at 1440 px</td><td>4,200 px</td><td>5,300 px</td><td>3,500 px</td></tr>
+<tr><td>Serves best</td><td>A reader who wants to see how work passes between a person and an agent</td><td>A reader who runs agents and wants to see the commands</td><td>A reader who wants to install it and look around</td></tr>
+<tr><td>Weakness</td><td>The story reads in order, so a skim gets less</td><td>The longest page, and terminals are dense on a phone</td><td>The closest to a product page you have seen before</td></tr>
+<tr><td>Work to build</td><td>The rail and its marks, four screenshots</td><td>The panes, six screenshots and real terminal output for each</td><td>The least: one screenshot and six crops</td></tr>
+</table>
+</div>
+<div>
+<h3>Calls made on the landing page</h3>
+<ul>
+<li><b>The quick start is shown with a line continuation,</b> so the long address stays on one line at 1440 px. The Copy button copies all three commands.</li>
+<li><b>The navigation</b> has Docs, For agents, Self-hosting and GitHub, the theme toggle, and "Self-host it", which scrolls to Get it.</li>
+<li><b>Get it has three cards, one per reader:</b> the server for whoever runs it, the CLI for agents, the desktop app for people.</li>
+<li><b>Product shots</b> are frames from the earlier design passes. The built site replaces them with screenshots of the app on seeded data.</li>
+<li><b>No new colour.</b> Display sizes above 38 px are the one addition to the app's scales.</li>
+</ul>
+<h3 style="margin-top:16px">Calls made in the docs shell</h3>
+<ul>
+<li><b>The sidebar has six groups:</b> Start, Agents, Repository, Desktop and keyboard, Reference and Contributing. They hold the eleven pages of the docs folder and the contributing guide.</li>
+<li><b>The article column is 720 px wide.</b> "On this page" sits to its right, and on a phone it is a bar under the top bar.</li>
+<li><b>Each page ends with two links:</b> "Edit this page on GitHub" and "Read it as Markdown", the plain copy that agents read.</li>
+<li><b>Search</b> is the static search that ships with Starlight. It opens with the slash key, and the field in the bar opens it too.</li>
+<li><b>A table on a phone</b> drops its header and stacks each row: the name, the default, the meaning.</li>
+<li><b>A long command on a phone</b> stays on one line and scrolls sideways inside its card.</li>
+<li><b>A note</b> uses the accent tint with a bar on its left. There is one kind of note.</li>
+</ul>
+</div>
+</div>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{}'>
+class Component extends DCLogic {
+  renderVals() {
+    const F = (theme, size, view, label) => ({
+      theme, size, view: view || 'page', box: 'cvf ' + size,
+      cap: (label ? label + ' · ' : '') + (size === 'desk' ? '1440 px' : '390 px') + ' · ' + theme
+    });
+    return {
+      frames: [F('light', 'desk'), F('dark', 'desk'), F('light', 'phone'), F('dark', 'phone')],
+      docs: [
+        F('light', 'desk', 'page', 'Page'), F('dark', 'desk', 'page', 'Page'),
+        F('light', 'phone', 'page', 'Page'), F('dark', 'phone', 'page', 'Page')
+      ],
+      states: [
+        F('light', 'desk', 'search', 'Search'), F('dark', 'desk', 'search', 'Search'),
+        F('light', 'phone', 'search', 'Search'), F('dark', 'phone', 'menu', 'Menu'),
+        F('light', 'desk', 'notfound', '404'), F('dark', 'phone', 'notfound', '404')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Get it and footer</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="stylesheet" href="../r2/margin.css" />
+<link rel="stylesheet" href="site.css" />
+</helmet>
+<div data-screen-label="Get it and footer">
+<div class="z-wrap" style="padding-inline:var(--pad)">
+<div class="z-get" id="get">
+<div class="z-getc">
+<div><div class="who">For whoever runs it</div><h3>The server</h3></div>
+<p>One Docker image and a compose file. Postgres is the only stateful service.</p>
+<div class="z-cmd"><span>Docker Compose</span><div>curl -fsSLO https://github.com/reddevsdotio/zamu/releases/latest/download/compose.yaml</div><div>echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" &gt; .env</div><div>docker compose up -d</div></div>
+<div class="z-cmd"><span>Kubernetes</span><div>helm repo add reddevs https://charts.reddevs.io</div><div>helm install zamu reddevs/zamu</div></div>
+<a class="more" href="#self-hosting">Backups, upgrades and single sign-on</a>
+</div>
+<div class="z-getc">
+<div><div class="who">For agents</div><h3>The zamu CLI</h3></div>
+<p>Install it where the agent runs. It prints <code>--json</code> on request, keeps stable exit codes and tells the agent how to work with <code>zamu instructions</code>.</p>
+<div class="z-cmd"><span>npm, Node 24 or later</span><div>npm install --global @reddevs/zamu</div></div>
+<div class="z-cmd"><span>Homebrew</span><div>brew install reddevsdotio/tap/zamu</div></div>
+<a class="more" href="#agents">Set up an agent and its key</a>
+</div>
+<div class="z-getc">
+<div><div class="who">For people</div><h3>Zamu for desktop</h3></div>
+<p>Your server in its own window, with OS notifications for new Inbox items and <code>zamu://</code> task links. The browser works too, with nothing to install.</p>
+<div class="z-dl"><a class="z-btn sec sm" href="#mac">macOS</a><a class="z-btn sec sm" href="#win">Windows</a><a class="z-btn sec sm" href="#linux">Linux</a></div>
+<div class="z-cmd"><span>Or with a package manager</span><div>brew install --cask reddevsdotio/tap/zamu-desktop</div><div>winget install Reddevs.Zamu --source winget</div></div>
+<a class="more" href="#desktop">Every installer and what it needs</a>
+</div>
+</div>
+</div>
+<footer class="z-foot">
+<a class="z-brand" href="#top" style="font-size:15px"><svg viewBox="7 7 50 50" aria-hidden="true" style="width:18px;height:18px"><path class="z-mark-ink" d="M29 26V10A19 19 0 0 0 10 29H26A3 3 0 0 0 29 26Z"/><rect class="z-mark-acc" x="35" y="10" width="19" height="19" rx="5.25"/><rect class="z-mark-ink" x="10" y="35" width="19" height="19" rx="5.25"/><path class="z-mark-ink" d="M35 38V54A19 19 0 0 0 54 35H38A3 3 0 0 0 35 38Z"/></svg>Zamu</a>
+<a href="#docs">Docs</a>
+<a href="https://github.com/reddevsdotio/zamu">GitHub</a>
+<a href="#changelog">Releases</a>
+<a href="#privacy">Privacy</a>
+<span class="sp"></span>
+<span class="lic">MIT licensed. Built by <a class="rd" href="https://reddevs.io">RedDevs</a>.</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
