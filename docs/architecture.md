@@ -374,8 +374,8 @@ A request reaches Zamu in three ways, and all three end in one function, `applyR
 flowchart TD
   hook["Repository webhook"] --> receive["receiveRepositoryWebhook"]
   receive --> event["repository.event job"]
-  backlog["Backlog.md webhook of a mirror"] --> event
-  poll["repository.poll, hourly at :45"] --> sync["repository.sync job, one per link"]
+  backlog["Backlog.md webhook<br/>of a mirror"] --> event
+  poll["repository.poll,<br/>hourly at :45"] --> sync["repository.sync job,<br/>one per link"]
   hand["Link by hand"] --> apply["applyRequest"]
   event --> apply
   sync --> apply

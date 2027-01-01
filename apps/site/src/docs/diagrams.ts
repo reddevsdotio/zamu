@@ -43,7 +43,7 @@ export function diagrams(html: string, file: string): string {
 }
 
 function figure(source: string, index: number): string {
-  const drawn = renderMermaidSVG(source, { transparent: true, padding: 2 })
+  const drawn = renderMermaidSVG(source, { transparent: true, padding: 2, nodeSpacing: 16 })
     .replace(/<style>[\s\S]*?<\/style>\s*/, '')
     .replace(/^<svg([^>]*?) style="[^"]*"/, '<svg$1')
     .replace(' xmlns="http://www.w3.org/2000/svg"', '');
