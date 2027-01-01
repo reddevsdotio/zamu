@@ -1,6 +1,7 @@
 ---
 // The bar of the docs: the mark, "Docs", search, GitHub, the theme toggle and "Self-host it". A phone shows the
 // toggle and a search button, and MenuToggle.astro puts the menu button beside them.
+import { counted } from '../../lib/analytics';
 import { GITHUB_URL } from '../../lib/links';
 import Brand from '../Brand.astro';
 import ThemeToggle from '../ThemeToggle.astro';
@@ -14,7 +15,7 @@ import SearchIcon from './SearchIcon.astro';
   <a class="d-sec" href="/docs/guide/">Docs</a>
   <span class="sp"></span>
   <SearchField />
-  <a class="l" href={GITHUB_URL}>GitHub</a>
+  <a class="l" href={GITHUB_URL} {...counted('github_link_clicked', { place: 'docs' })}>GitHub</a>
   <ThemeToggle />
   <a class="z-btn go sm" href="/#get">Self-host it</a>
   <button type="button" class="d-ib" data-open-search aria-label="Search the docs">

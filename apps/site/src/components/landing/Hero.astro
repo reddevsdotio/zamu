@@ -1,5 +1,6 @@
 ---
 // The top of the landing page: what Zamu is, and the three commands that start a server.
+import { counted } from '../../lib/analytics';
 import { GITHUB_URL } from '../../lib/links';
 import type { Release } from '../../lib/release';
 import Terminal from '../Terminal.astro';
@@ -22,11 +23,18 @@ const { release } = Astro.props;
     </p>
     <div class="z-cta">
       <a class="z-btn go" href="#get">Self-host it</a>
-      <a class="z-btn sec" href={GITHUB_URL}>View on GitHub</a>
+      <a class="z-btn sec" href={GITHUB_URL} {...counted('github_link_clicked', { place: 'hero' })}>
+        View on GitHub
+      </a>
     </div>
   </div>
   <div class="c-start">
-    <Terminal title="Start a server in three commands" lines={QUICK_START} class="c-qs">
+    <Terminal
+      title="Start a server in three commands"
+      lines={QUICK_START}
+      copyEvent="quick_start_copied"
+      class="c-qs"
+    >
       <Fragment slot="after-title">
         {release.version && (
           <a class="c-ver" href={release.url}>
