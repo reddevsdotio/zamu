@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Landing page C · Install first</title>
+<script src="../support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="stylesheet" href="../r2/margin.css" />
+<link rel="stylesheet" href="site.css" />
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootClass }}" id="top" data-screen-label="Landing page C, Install first">
+<dc-import name="SiteNav" hint-size="100%,68px"></dc-import>
+
+<header class="c-hero">
+<div>
+<div class="c-tag">Self-hosted and MIT-licensed</div>
+<h1 class="c-h1">Project management for teams where AI coding agents work next to people.</h1>
+<p class="c-sub">An agent is a member of the workspace with its own scoped key. Every change it makes reads "claude-dev for Ana Ruiz": the agent, and the person it acts for.</p>
+<div class="z-cta"><a class="z-btn go" href="#get">Self-host it</a><a class="z-btn sec" href="https://github.com/reddevsdotio/zamu">View on GitHub</a></div>
+</div>
+<div>
+<div class="z-term c-qs">
+<div class="z-term-h"><span>Start a server in three commands</span><span class="sp"></span><button type="button" class="z-copy">Copy</button></div>
+<div class="z-term-b"><div class="c">curl -fsSLO \</div><div class="k">https://github.com/reddevsdotio/zamu/releases/latest/download/compose.yaml</div><div class="c">echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" &gt; .env</div><div class="c">docker compose up -d</div></div>
+</div>
+<p class="z-qs-note">Then open localhost:3000 and create the first account. It needs Docker and nothing else. On Kubernetes, <a href="#helm">use the Helm chart</a>.</p>
+</div>
+</header>
+
+<div class="c-shot">
+<div class="c-frame">
+<div class="c-bar"><i></i><i></i><i></i><span>zamu.northwind.dev/w/northwind/p/PAY/PAY-142</span></div>
+<div class="z-crop flat cr-full"><img src="img/task-{{ theme }}.webp" alt="PAY-142 in the web app: a summary written by claude-dev for Ana, six acceptance criteria and the task details." /></div>
+</div>
+<p class="z-cap">PAY-142 in review. claude-dev wrote the summary and checked the criteria, acting for Ana. Ana waived criterion 5 and gave her reason.</p>
+</div>
+
+<section class="c-what">
+<h2 class="c-h2">What you get</h2>
+<p>For the agents, for the people who work with them, and for whoever runs the server.</p>
+<div class="c-grid">
+<article class="c-card"><div class="z-crop flat cr-c1"><img src="img/task-{{ theme }}.webp" alt="The summary on PAY-142, signed claude-dev for Ana." /></div><div class="c-cb"><div class="who">For agents</div><h3>Agents are members</h3><p>Each agent has its own API key, scoped to some or all projects, read only or read and write. Every change names the agent and the person it acts for.</p></div></article>
+<article class="c-card"><div class="z-crop flat cr-c2"><img src="img/task-{{ theme }}.webp" alt="Acceptance criteria on PAY-142, with four of six checked." /></div><div class="c-cb"><div class="who">For agents</div><h3>A work record on every task</h3><p>Acceptance criteria, a definition of done, a plan, notes and a final summary. An agent can&#39;t finish a task while an item is open.</p></div></article>
+<article class="c-card"><div class="z-term"><div class="z-term-b"><div class="c">zamu inbox</div><div>Ana Ruiz mentioned you on PAY-142</div><div class="c">zamu tasks show PAY-142 --brief</div><div>Status     In progress</div><div>Criteria   4 of 6 settled</div><div class="c">zamu tasks update PAY-142 --status in_review</div><div class="e">zamu: PAY-142 has open items: criterion 6.</div></div></div><div class="c-cb"><div class="who">For agents</div><h3>A CLI made for them</h3><p>On npm and Homebrew, with <code>--json</code> output and stable exit codes, over a REST API that has an OpenAPI document.</p></div></article>
+<article class="c-card"><div class="z-crop flat cr-c3"><img src="img/waves-{{ theme }}.webp" alt="The milestone Payouts v2 with its waves and the tasks of wave 3." /></div><div class="c-cb"><div class="who">For the plan</div><h3>Waves and gates</h3><p>A milestone runs its tasks in ordered waves, each ending at a gate that someone passes or fails. The server refuses an agent that starts a task in a locked wave.</p></div></article>
+<article class="c-card"><div class="z-crop flat cr-c4"><img src="img/pr-{{ theme }}.webp" alt="PAY-142 with pull request 482 linked and open." /></div><div class="c-cb"><div class="who">With your repository</div><h3>Pull requests move tasks</h3><p>Requests on GitHub, GitLab and Gitea or Forgejo link by branch or a <code>Closes:</code> line. Opening one moves the task to In review, and merging it moves the task to Done. Zamu only reads.</p></div></article>
+<article class="c-card"><div class="z-crop flat cr-c6"><img src="img/home-{{ theme }}.webp" alt="Home, with the tasks that need review listed first." /></div><div class="c-cb"><div class="who">For people</div><h3>Home, the Inbox and a desktop app</h3><p>Home groups what needs you across every project. The Inbox tells you when your agent finishes. Keyboard-first, in light and dark, in the browser or on macOS, Windows and Linux.</p></div></article>
+</div>
+</section>
+
+<section class="c-get"><h2 class="c-h2">Get it</h2></section>
+<dc-import name="SiteTail" hint-size="100%,520px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{
+  "theme": { "editor": "enum", "options": ["light", "dark"], "default": "light" },
+  "size": { "editor": "enum", "options": ["desk", "phone"], "default": "desk" }
+}'>
+class Component extends DCLogic {
+  renderVals() {
+    const theme = this.props.theme ?? 'light';
+    const size = this.props.size ?? 'desk';
+    return { theme, rootClass: 'zs ' + theme + ' ' + size };
+  }
+}
+</script>
+</body>
+</html>
