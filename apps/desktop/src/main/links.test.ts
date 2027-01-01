@@ -134,9 +134,14 @@ describe('LinkRouter', () => {
     router.openInBrowser();
     expect(deps.openExternal).toHaveBeenCalledWith('https://zamu.side-projects.test/w/side?n=1');
     expect(router.pendingLink()).toBeNull();
+    router.handle('zamu://zamu.side-projects.test/w/side/p/SP/SP-12?n=1');
+    router.openInBrowser();
+    expect(deps.openExternal).toHaveBeenLastCalledWith(
+      'https://zamu.side-projects.test/w/side/p/SP/SP-12?n=1&open=browser',
+    );
     router.handle('zamu://zamu.side-projects.test/w/side');
     router.dismiss();
     expect(router.pendingLink()).toBeNull();
-    expect(deps.back).toHaveBeenCalledTimes(2);
+    expect(deps.back).toHaveBeenCalledTimes(3);
   });
 });

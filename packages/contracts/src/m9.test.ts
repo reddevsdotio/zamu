@@ -15,6 +15,7 @@ import { contract } from './contract';
 import {
   DESKTOP_URL_SCHEME,
   desktopLinkFromWebUrl,
+  stayInBrowser,
   taskWebPath,
   webUrlFromDesktopLink,
 } from './desktop-links';
@@ -390,5 +391,20 @@ describe('the desktop app marker file and zamu:// links', () => {
     const link = desktopLinkFromWebUrl(web);
     expect(link?.startsWith('zamu://')).toBe(true);
     expect(webUrlFromDesktopLink(link as string)).toBe(web);
+  });
+
+  it('marks a task address that stays in the browser, and nothing else', () => {
+    const task = 'https://projects.northwind.test/w/acme/p/PAY/PAY-142';
+    expect(stayInBrowser(task)).toBe(`${task}?open=browser`);
+    expect(stayInBrowser(`${task}?n=1#c`)).toBe(`${task}?n=1&open=browser#c`);
+    expect(stayInBrowser(`${task}.1?open=browser`)).toBe(`${task}.1?open=browser`);
+    for (const other of [
+      'https://projects.northwind.test/w/acme/p/PAY/milestones',
+      'https://example.com/docs',
+      'mailto:ana@example.com',
+      'not a url',
+    ]) {
+      expect(stayInBrowser(other)).toBe(other);
+    }
   });
 });

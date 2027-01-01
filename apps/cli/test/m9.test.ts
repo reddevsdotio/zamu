@@ -397,7 +397,8 @@ describe('zamu open', () => {
     await writeMarker('{"version": 1');
     const human = await zamu(['open', 'PAY-142']);
     expect(human.stdout).toBe(`Opened PAY-142 in the browser: ${URL}/w/acme/p/PAY/PAY-142\n`);
-    expect(opened).toEqual([`${URL}/w/acme/p/PAY/PAY-142`, `${URL}/w/acme/p/PAY/PAY-142`]);
+    // Only --browser asks for the browser: its address tells the web app not to hand it to the desktop app.
+    expect(opened).toEqual([`${URL}/w/acme/p/PAY/PAY-142?open=browser`, `${URL}/w/acme/p/PAY/PAY-142`]);
   });
 
   it('--print prints the https address and opens nothing', async () => {

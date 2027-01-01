@@ -1,6 +1,7 @@
 // The right-click menu of every view. Electron shows none by default, so without it text can't be cut,
 // copied or pasted with the mouse. Links get Copy link and Open link in browser.
 
+import { stayInBrowser } from '@zamu/contracts/desktop-links';
 import { type ContextMenuParams, clipboard, Menu, type MenuItemConstructorOptions, shell } from 'electron';
 
 const EXTERNAL = /^(https?|mailto):/i;
@@ -11,7 +12,11 @@ export function contextMenuTemplate(params: ContextMenuParams): MenuItemConstruc
     const url = params.linkURL;
     items.push({ label: 'Copy link', click: () => clipboard.writeText(url) });
     if (EXTERNAL.test(url))
-      items.push({ label: 'Open link in browser', click: () => void shell.openExternal(url) });
+      // stayInBrowser: the web app may be set to hand task addresses right back to this app.
+      items.push({
+        label: 'Open link in browser',
+        click: () => void shell.openExternal(stayInBrowser(url)),
+      });
     items.push({ type: 'separator' });
   }
   const { editFlags, isEditable, selectionText } = params;
