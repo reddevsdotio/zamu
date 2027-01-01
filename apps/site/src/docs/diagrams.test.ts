@@ -57,6 +57,12 @@ it('says what a flowchart shows, for a screen reader', () => {
   expect(html).toContain('role="img" aria-label="Flowchart. A &amp; B leads to &lt;C&gt; (yes)."');
 });
 
+it('breaks a label where the Markdown says so', () => {
+  const html = diagrams(block('flowchart TD\n  a["One line<br/>and another"] --> b["B"]'), 'a.md');
+  expect(html).toMatch(/<tspan[^>]*>One line<\/tspan><tspan[^>]*>and another<\/tspan>/);
+  expect(html).toContain('aria-label="Flowchart. One line and another leads to B."');
+});
+
 it('keeps the ids of two drawings apart', () => {
   const html = diagrams(block(flowchart) + block(flowchart), 'a.md');
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);

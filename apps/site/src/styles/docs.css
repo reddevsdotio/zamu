@@ -361,7 +361,8 @@
 /* ---------- diagrams ----------
  * diagrams.ts draws them while the site builds. A drawing reads these variables for its colours, so it follows the
  * theme: boxes are cards on the page, and lines and arrows use the text colours. A drawing shrinks to fit the
- * column, down to 640px wide. A phone shows it at its full size, and it scrolls inside its figure. */
+ * column, down to 560px wide, which is the column of a 1280px window. A phone shows it at its full size, and it
+ * scrolls inside its figure. */
 .sl-markdown-content .d-diagram {
   margin-block: 18px 0;
   margin-inline: 0;
@@ -386,7 +387,7 @@
   --_key-badge: var(--kbd-bg);
   display: block;
   width: 100%;
-  min-width: min(var(--d-width), 640px);
+  min-width: min(var(--d-width), 560px);
   max-width: var(--d-width);
   height: auto;
   margin-inline: auto;
