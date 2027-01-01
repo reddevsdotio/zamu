@@ -215,6 +215,29 @@ The image has no `intake`, so push the folder from the host afterwards:
 node e2e/store/intake.ts 0.15.0/linux/store test-results/store-screenshots/linux
 ```
 
+## Site visit
+
+`e2e/site/visit.spec.ts` checks what a visit to zamu.dev leaves in the browser and what it sends. It is not part of
+`pnpm e2e`, and the `site` job of CI runs it:
+
+```sh
+pnpm --filter site build
+pnpm site:visit
+```
+
+It needs Playwright's Chromium and no server. The spec answers `https://zamu.dev` from the files in `apps/site/dist`,
+because the analytics script sends only from that host. It answers PostHog's address itself and keeps what arrives,
+so a run sends nothing to PostHog. It fails when:
+- a visit to the landing page, the docs, the privacy policy or a missing page leaves a cookie, or anything in local
+  storage, session storage, IndexedDB or the cache. It searches the docs and changes page on the way.
+- anything but the theme toggle writes to local storage
+- a page view, the Copy button of the quick start, a GitHub link or a desktop download does not send its event
+  exactly once
+- a page asks another host for anything
+
+The config starts Chromium with `--disable-blink-features=AutomationControlled`. Without it the page sees a browser
+that a program drives, and the analytics script sends nothing there.
+
 ## Site screenshots
 
 `e2e/site/` takes the screenshots on the landing page of zamu.dev. Like the store screenshots, it is not part of
