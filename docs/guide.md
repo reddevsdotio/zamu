@@ -3,8 +3,8 @@
 This page is for people who use Zamu in the browser. It goes through the screens in the order you meet
 them, from your workspace and Home down to a single task, and says what you can do on each.
 
-Every key is in [keyboard.md](keyboard.md). On Windows and Linux, press Ctrl where this page shows ⌘. AI
-coding agents work through the `zamu` CLI instead, and [agents.md](agents.md) is their page.
+Every key is in [Keyboard shortcuts](keyboard.md). On Windows and Linux, press Ctrl where this page shows ⌘.
+AI coding agents work through the `zamu` CLI instead, and [Agents](agents.md) is their page.
 
 [Zamu for desktop](desktop.md) shows the same pages in its own window, with OS notifications for your Inbox.
 Everything on this page works there too.
@@ -61,7 +61,7 @@ An address follows these rules:
   workspace used before is taken too.
 
 On servers set to `WORKSPACE_CREATION=owners`, only people who already own a workspace see "New workspace".
-See [self-hosting.md](self-hosting.md#workspaces).
+See [Workspaces](self-hosting.md#workspaces) in Self-hosting.
 
 ### Join from an invitation
 
@@ -99,7 +99,8 @@ numbered, dated period of work, usually two weeks.
 
 The "+" next to Projects creates a project or a project from Backlog.md (see
 [Projects that mirror Backlog.md](#projects-that-mirror-backlogmd)). From a clone, `zamu projects create` does
-the same and links the repository (see [agents.md](agents.md#create-the-project-from-the-clone)).
+the same and links the repository (see
+[Create the project from the clone](agents.md#create-the-project-from-the-clone)).
 
 Home's count is a filled pill: things that wait on you now. The Inbox count is a plain number, 99+ above 99,
 and it counts what you haven't read yet. In the collapsed sidebar the Inbox icon gets a small dot instead.
@@ -257,7 +258,8 @@ A drop saves at once. There is no Save button, and to undo a move you drag the p
 ranks every project of a level that gained a project or changed its order, in the order shown. A level that only
 lost a project keeps the positions it had.
 
-The handles work from the keyboard too. [keyboard.md](keyboard.md#projects-page) lists the keys.
+The handles work from the keyboard too. [Projects page](keyboard.md#projects-page) in Keyboard shortcuts lists
+the keys.
 
 "On Home", beside the list, previews Assigned to you: the first eight of your own open tasks in the order Home
 gives them. While you move a project or a line, the preview shows the order the drop would give and marks the
@@ -347,7 +349,7 @@ make them.
 A switched-off kind writes nothing. Switching it back on brings back nothing from the time it was off.
 
 Agents have no switches. They read their notifications, mentions and assignments only, with `zamu inbox`
-(see [agents.md](agents.md#the-inbox)).
+(see [The Inbox](agents.md#the-inbox) in Agents).
 
 ### Open in desktop app
 
@@ -360,7 +362,8 @@ task in the app when it is installed, else in the browser.
 
 To open the task links you click in chat or email in the app, turn on Open task links in the desktop app in
 Settings > You > Notifications. It counts for the browser you turn it on in.
-[desktop.md](desktop.md#open-web-links-in-the-app) says what stays in the browser and where Chrome needs a click.
+[Open web links in the app](desktop.md#open-web-links-in-the-app) says what stays in the browser and where
+Chrome needs a click.
 
 Inside the desktop app, Open in desktop app and Shift+O are gone: the task is already there. Settings > You >
 Notifications then links to App settings, where the app's own notifications have their switch.
@@ -589,8 +592,9 @@ Subtasks go one level deep. A subtask can't have subtasks of its own.
 
 A milestone can run in waves: ordered groups of its tasks, each ending at a gate. The gate says what must be
 checked before the next wave starts, such as "Every payout screen works in light and dark". Agents usually
-set the waves up from the CLI after writing the plan (see [agents.md](agents.md#plans-waves-and-gates)). The
-milestone page shows where the plan stands and lets people change it.
+set the waves up from the CLI after writing the plan (see
+[Plans, waves and gates](agents.md#plans-waves-and-gates)). The milestone page shows where the plan stands and
+lets people change it.
 
 ### The milestone page
 
@@ -692,7 +696,7 @@ The Waiting and Ready to check filters list the tasks on either side of the day.
 
 Whoever looks on the day may not know the task, so say how to check it in a note headed "How to check".
 Agents read that note when they go through the tasks whose day has come (see
-[agents.md](agents.md#the-sweep)).
+[The sweep](agents.md#the-sweep)).
 
 The day stays until someone changes or clears it, or the task moves to Done or Canceled. That move clears
 the day and adds a line to the history.
@@ -703,7 +707,8 @@ field.
 ## The work record
 
 The **work record** is what a task needs and what happened while someone worked on it. Agents write most of
-it through `zamu` (see [agents.md](agents.md#the-work-record)). People read and edit it in the task view.
+it through `zamu` (see [The work record](agents.md#the-work-record) in Agents). People read and edit it in the
+task view.
 
 It has five parts:
 - **Acceptance criteria** say what must be true when the task is done. They are numbered.
@@ -788,7 +793,7 @@ In a project that mirrors Backlog.md the defaults apply once it is switched to Z
 
 When a project links its repository, the task view lists the task's pull requests between the description
 and the criteria. GitLab calls them merge requests. A project links its repository in Settings > Repository,
-and [repositories.md](repositories.md) covers the setup.
+and [Repositories and pull requests](repositories.md) covers the setup.
 
 Each request shows the host, the number, the title, how the request was linked and its state: Open, Draft,
 Merged or Closed. A click opens the request on the host.
@@ -888,12 +893,12 @@ its days again from the restore.
 
 In a project that mirrors Backlog.md, the files decide. A task file under `archive/tasks/` (or the older
 `completed/`) is archived here, and moving it back restores it. There is no archive setting and no Archive
-button there. See [backlog-md.md](backlog-md.md#archived-tasks).
+button there. See [Archived tasks](backlog-md.md#archived-tasks) in Backlog.md.
 
 ## Projects that mirror Backlog.md
 
 Backlog.md keeps a project's tasks as Markdown files in a repository. A project that mirrors Backlog.md
-reads its tasks from those files. [backlog-md.md](backlog-md.md) covers the setup.
+reads its tasks from those files. The [Backlog.md page](backlog-md.md) covers the setup.
 
 Mirrored projects show the same fields as native ones, filled from the task files:
 - labels, due dates, blockers and the parent

@@ -612,8 +612,8 @@ moves back. Two reports use them:
   usage is recorded, it also counts the API calls of each In progress interval.
 - `usageSummary` in `usage-summary.ts` adds the time per status of each project to the counts from `usage_event`.
 
-Both run in one read-only transaction, so their queries see the same snapshot. [usage.md](usage.md) has the rules
-in words.
+Both run in one read-only transaction, so their queries see the same snapshot. [Usage analytics](usage.md) has
+the rules in words.
 
 ### Zamu for desktop
 

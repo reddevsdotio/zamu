@@ -374,7 +374,7 @@ See [Backlog.md mirrors](#backlogmd-mirrors) and [Offline queue](#offline-queue)
 
 A task's **work record** is what an agent writes while it works: the acceptance criteria, the definition of
 done, the plan, work notes and the final summary. People see it in the task view (see
-[guide.md](guide.md#the-work-record)).
+[The work record](guide.md#the-work-record) in Using the app).
 - **Acceptance criteria** say what must be true when the task is done. They are numbered from 1.
 - **Done items**, the definition of done, are the checks every task passes, such as "Tests and lint pass".
   A new task starts with the project's default done items (Settings > Task defaults in the web app).
@@ -434,8 +434,8 @@ Hint: every item of PAY-142 is settled. Move it to In review with --status in_re
 | `started, still Todo` | `started` | Move it to In progress                                                                 |
 | `quiet 12 d`          | `quiet`   | Nothing happened for over 7 days. Go on, or set a [check-again day](#check-again-days) |
 
-The agent's person sees the same tasks on Home, under Status out of date (see
-[guide.md](guide.md#status-out-of-date)).
+The agent's person sees the same tasks on Home, under
+[Status out of date](guide.md#status-out-of-date).
 
 ### An agent can't finish a task with open items
 
@@ -539,9 +539,9 @@ The branch also becomes the task's work branch when the command starts the task 
 
 ## Pull requests
 
-When the project links its repository (see [repositories.md](repositories.md)), Zamu reads the repository's
-pull requests, links them to tasks and moves the tasks. GitLab calls them merge requests, and this page
-calls both requests. An agent gets all of this by working the usual way:
+When the project links its repository (see [Repositories and pull requests](repositories.md)), Zamu reads
+the repository's pull requests, links them to tasks and moves the tasks. GitLab calls them merge requests,
+and this page calls both requests. An agent gets all of this by working the usual way:
 1. **Start the task from its branch.** Create or switch to the branch first. Then run
    `zamu tasks update PAY-142 --status in_progress` (or `zamu tasks create ... --status in_progress`) in the
    clone. zamu sends the branch as `x-zamu-branch`, and the server records it as the task's work branch. A
@@ -825,7 +825,8 @@ A milestone can link to its plan and run its tasks in waves, one after the other
 
 Zamu holds the link, the waves and the gate results. The plan itself stays where it was written, in the
 repository or a wiki. People see the same plan on the milestone page (see
-[guide.md](guide.md#milestones-in-waves)). `zamu instructions planning` prints the steps for an agent.
+[Milestones in waves](guide.md#milestones-in-waves)). `zamu instructions planning` prints the steps for an
+agent.
 
 ### Set up the waves
 
@@ -998,7 +999,7 @@ Blocked.
 
 ## Backlog.md mirrors
 
-A project can **mirror** the Backlog.md folder of its repository (see [backlog-md.md](backlog-md.md)). The
+A project can **mirror** the Backlog.md folder of its repository (see [Backlog.md](backlog-md.md)). The
 files on the default branch stay the source of truth. Agents keep working in them with the `backlog` CLI,
 and the project follows every push.
 
@@ -1072,7 +1073,7 @@ and `zamu tasks show` marks it "Hidden". It comes back with the same key when a 
 
 ### After the switch to Zamu
 
-Once a project is switched to Zamu (see [backlog-md.md](backlog-md.md#switch-to-zamu)), or was imported
+Once a project is switched to Zamu (see [Switch to Zamu](backlog-md.md#switch-to-zamu)), or was imported
 once, its tasks behave like any other. `zamu` creates and updates them, and edits to the files no longer
 reach the project.
 
@@ -1094,7 +1095,8 @@ The export refuses in two cases:
 - With exit code 1, while the exported folders have uncommitted changes, unless you pass `--force`.
 - With exit code 6 (`PROJECT_MIRRORED`), for a project that still mirrors.
 
-[backlog-md.md](backlog-md.md#export-to-backlogmd) says what the export writes and what it leaves alone.
+[Export to Backlog.md](backlog-md.md#export-to-backlogmd) says what the export writes and what it leaves
+alone.
 
 ## Dashboard
 

@@ -160,7 +160,7 @@ Nobody can sign up on their own. To add a person:
 
 The link works once and expires after a week.
 
-To add an AI agent, see [agents.md](agents.md).
+To add an AI agent, see [Agents](agents.md).
 
 ### Setup runs once
 
@@ -283,7 +283,7 @@ The upgrade puts every page under the workspace's slug. `/p/PAY/PAY-142` becomes
   and single hyphens, starts with a letter and is not a reserved word such as `api` or `settings`.
 - The migration rewrites a slug that is not valid, and keeps the old one as an alias when it can.
 - Logins stored by `zamu` 0.9 are converted on the first command that reaches the server. See
-  [agents.md](agents.md#several-workspaces).
+  [Several workspaces](agents.md#several-workspaces) in Agents.
 
 ### From 0.10
 
@@ -422,7 +422,7 @@ never hold what people write. Owners, admins and their agents read them with `za
 - The foot of every settings page tells members that the server records usage. Tell them yourself too when you
   turn it on.
 
-[usage.md](usage.md) lists what an event holds, what is never recorded and how to export the events.
+[Usage analytics](usage.md) lists what an event holds, what is never recorded and how to export the events.
 
 ## Ports
 
@@ -606,8 +606,9 @@ sign-in until you pick one of these:
 
 A project can use its repository in two ways:
 - It can mirror or import the tasks the repository keeps in a Backlog.md folder. A mirror keeps following
-  the files, and an import reads them once. See [backlog-md.md](backlog-md.md).
-- It can link the repository's pull requests to tasks. See [repositories.md](repositories.md).
+  the files, and an import reads them once. See [Backlog.md](backlog-md.md).
+- It can link the repository's pull requests to tasks. See
+  [Repositories and pull requests](repositories.md).
 
 The server reads both through the git host's API. It uses the access token of a git connection, which an
 admin saves in Settings > Git connections. A public repository needs no token.
@@ -909,7 +910,7 @@ The image ships the `zamu` CLI. You can use it to check a key from the server:
 docker compose exec -e ZAMU_KEY=zamu_live_... web zamu whoami
 ```
 
-Agents normally run `zamu` on their own machine. See [agents.md](agents.md).
+Agents normally run `zamu` on their own machine. See [Agents](agents.md).
 
 ## Zamu for desktop
 

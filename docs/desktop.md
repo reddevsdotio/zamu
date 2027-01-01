@@ -128,7 +128,7 @@ Below them, Updates shows the version and the last check, with Check for updates
 ## Notifications
 
 The app shows an OS notification for each new item in your Inbox. What reaches the Inbox is set on the
-server, in Settings > You > Notifications (see [guide.md](guide.md#notification-settings)).
+server, in Settings > You > Notifications (see [Notification settings](guide.md#notification-settings)).
 - The app follows the workspace on screen. It checks that workspace's Inbox every 30 seconds while the
   window is open, and every 60 seconds once it is closed to the tray, then it keeps to the last workspace it
   showed. Notifications from other workspaces wait until you open one of their pages.
@@ -185,7 +185,7 @@ Three things open them:
 - Open in desktop app in a task's menu or the palette, or Shift+O in the task view, in the browser.
 - `zamu open PAY-142` at the terminal. The app writes a small marker file on every launch, and when the CLI
   finds it, it opens the `zamu://` link instead of the browser. `--browser` opens the browser anyway. See
-  [agents.md](agents.md#the-inbox).
+  [The Inbox](agents.md#the-inbox) in Agents.
 - Any `zamu://` link you click elsewhere, such as in chat.
 
 With [Open task links in the desktop app](#open-web-links-in-the-app) on, a task's https address opens in the
@@ -260,8 +260,8 @@ state, with Check for updates.
 | ⌘Q       | Quit                              |
 
 On Windows and Linux, ⌘ is Ctrl. Windows hides the menu bar and Linux shows it when you press Alt; the keys
-work either way. Every key of the web app works in the window too, and [keyboard.md](keyboard.md) lists
-them all.
+work either way. Every key of the web app works in the window too, and [Keyboard shortcuts](keyboard.md)
+lists them all.
 
 ## Where data lives
 
@@ -304,7 +304,7 @@ and, if you turned on Open at login on Linux, `~/.config/autostart/io.reddevs.Za
 
 Nothing to configure. The app connects to the server's public address, the `BETTER_AUTH_URL` people use in
 the browser, and reads its version from `/api/healthz`. See
-[self-hosting.md](self-hosting.md#zamu-for-desktop).
+[Zamu for desktop](self-hosting.md#zamu-for-desktop) in Self-hosting.
 
 On a server with [usage analytics](usage.md) on, the pages in the app send the same events as in a browser, marked
 as `desktop` with the app's version.
