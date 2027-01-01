@@ -228,7 +228,7 @@ describe('zamu projects list', () => {
     expect(lines[0]).toMatch(
       /^KEY\s+PRIORITY\s+OPEN\s+BACKLOG\s+TODO\s+IN PROGRESS\s+IN REVIEW\s+ACTIVE\s+NAME$/,
     );
-    expect(lines.some((line) => /^PAY\s+Normal\s+\d+/.test(line) && line.endsWith('Payments'))).toBe(true);
+    expect(lines.some((line) => /^PAY\s+High\s+\d+/.test(line) && line.endsWith('Payments'))).toBe(true);
     // Not a terminal: no ANSI colour.
     expect(human.stdout).not.toContain('\u001b[');
   });

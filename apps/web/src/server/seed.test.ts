@@ -58,13 +58,16 @@ afterAll(async () => {
 });
 
 describe('dev seed with a second workspace', () => {
-  it('creates Globex with its own PAY and its own claude-dev', () => {
+  it('creates Globex with its own PAY, a second project and its own claude-dev', () => {
     expect(first.workspace).toMatchObject({ name: 'Reddevs', slug: 'reddevs' });
     expect(first.second).toMatchObject({
       workspace: { name: 'Globex', slug: 'globex' },
       created: true,
       agent: { name: 'claude-dev' },
-      createdProjects: [{ key: 'PAY', tasks: 5 }],
+      createdProjects: [
+        { key: 'PAY', tasks: 5 },
+        { key: 'BEN', tasks: 3 },
+      ],
     });
     expect(first.second?.agent.id).not.toBe(first.agent.id);
   });
@@ -84,7 +87,7 @@ describe('dev seed with a second workspace', () => {
     const names = async (key: string) =>
       (await get('/api/v1/projects', key)).body.items.map((p: { key: string; name: string }) => p.name);
     expect(await names(first.adminKey)).toEqual(expect.arrayContaining(['Payments', 'Web app']));
-    expect(await names(second.adminKey)).toEqual(['Payroll']);
+    expect((await names(second.adminKey)).sort()).toEqual(['Benefits', 'Payroll']);
 
     const mismatch = await get('/api/v1/me', second.adminKey, { 'x-zamu-workspace': 'reddevs' });
     expect(mismatch.status).toBe(403);
@@ -241,6 +244,19 @@ describe('dev seed with pull requests, archive and check again', () => {
     }[];
     expect(projects.find((p) => p.key === 'PAY')?.archiveAfterDays).toBe(14);
     expect(projects.find((p) => p.key === 'WEB')?.archiveAfterDays).toBeNull();
+  });
+
+  it('gives each workspace one High and one Low project', async () => {
+    const second = first.second as NonNullable<SeedResult['second']>;
+    const levels = async (key: string) =>
+      Object.fromEntries(
+        ((await get('/api/v1/projects', key)).body.items as { key: string; priority: string }[]).map((p) => [
+          p.key,
+          p.priority,
+        ]),
+      );
+    expect(await levels(first.adminKey)).toMatchObject({ PAY: 'high', WEB: 'low' });
+    expect(await levels(second.adminKey)).toEqual({ PAY: 'high', BEN: 'low' });
   });
 });
 

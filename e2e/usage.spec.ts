@@ -17,9 +17,18 @@
 // The server writes events every 2 seconds, so the checks poll the export. The other specs' calls are in the
 // same export: the API and CLI parts look only at events about this spec's project, or from its own machine
 // name, since it was created.
-import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { type CliResult, createCli, parseJson } from './cli';
-import { addAgent, api, settle, signInAsAdmin, w, workspaceHomeURL } from './session';
+import {
+  addAgent,
+  api,
+  createOwnKey,
+  joinAsMember,
+  settle,
+  signInAsAdmin,
+  w,
+  workspaceHomeURL,
+} from './session';
 import { baseURL } from './stack';
 
 const project = { name: 'Card disputes', key: 'DSP' };
@@ -177,47 +186,6 @@ async function recorded(what: string, matches: (event: UsageEvent) => boolean): 
   return event as UsageEvent;
 }
 
-/** Creates a key for the whole workspace in Settings > Your API keys, as the person signed in on `target`. */
-async function createOwnKey(target: Page, name: string): Promise<string> {
-  await target.goto(w('/settings/my-keys'));
-  await settle(target);
-  await target.getByRole('button', { name: 'New key' }).first().click();
-  const dialog = target.getByRole('dialog', { name: 'New key' });
-  await dialog.getByLabel('Name').fill(name);
-  await dialog.getByRole('button', { name: 'Create key' }).click();
-  const reveal = target.getByRole('alertdialog');
-  await expect(reveal).toContainText('Scope: whole workspace');
-  await reveal.getByRole('button', { name: 'Copy API key' }).click();
-  const key = await target.evaluate(() => navigator.clipboard.readText());
-  expect(key).toMatch(/^zamu_live_\S{20,}$/);
-  await reveal.getByRole('button', { name: 'I copied the key' }).click();
-  return key;
-}
-
-/** Invites Nia as a member and joins as her in a context of its own. */
-async function joinAsMember(browser: Browser): Promise<Page> {
-  await page.goto(w('/settings/members'));
-  await settle(page);
-  await page.getByRole('button', { name: 'Invite person' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Invite person' });
-  await dialog.getByLabel('Email').fill(nia.email);
-  await dialog.getByRole('button', { name: 'Create invitation link' }).click();
-  const shown = page.getByRole('dialog', { name: 'Invitation link' });
-  const link = shown.locator('code, pre').filter({ hasText: '/invite/' }).first();
-  await expect(link).toBeVisible();
-  const href = (await link.textContent())?.trim() ?? '';
-
-  memberContext = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
-  const guest = await memberContext.newPage();
-  await guest.goto(href);
-  await settle(guest);
-  await guest.getByLabel('Your name').fill(nia.name);
-  await guest.getByLabel('Password').fill(nia.password);
-  await guest.getByRole('button', { name: 'Join workspace' }).click();
-  await expect(guest).toHaveURL(workspaceHomeURL(), { timeout: 15_000 });
-  return guest;
-}
-
 test.beforeAll(async ({ browser }) => {
   context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
   page = await context.newPage();
@@ -252,7 +220,9 @@ test('an owner, a member and an agent get their keys; the server says it records
 
   keys.agent = await addAgent(page, agentName, [project.key]);
   keys.owner = await createOwnKey(page, 'usage-export');
-  keys.member = await createOwnKey(await joinAsMember(browser), 'nia-script');
+  const guest = await joinAsMember(browser, page, nia);
+  memberContext = guest.context();
+  keys.member = await createOwnKey(guest, 'nia-script');
 
   const answer = await send('GET', '/me', { key: keys.agent });
   expect(answer.headers.get('x-zamu-usage')).toBe('on');
