@@ -106,7 +106,7 @@ export async function signInAs(page: Page, person: { email: string; password: st
  */
 export async function api<T>(
   request: APIRequestContext,
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   data?: unknown,
   { workspace }: { workspace?: string } = {},
@@ -187,14 +187,16 @@ export async function addAgent(
 
 /**
  * Invites `person` as a member from `page`, the admin's, and joins as them in a context of their own, which
- * the caller closes. Returns their page, signed in on the workspace's Home.
+ * the caller closes. Returns their page, signed in on the workspace's Home. `slug` names another workspace
+ * than the first one.
  */
 export async function joinAsMember(
   browser: Browser,
   page: Page,
   person: { name: string; email: string; password: string },
+  { slug = workspaceSlug }: { slug?: string } = {},
 ): Promise<Page> {
-  await page.goto(w('/settings/members'));
+  await page.goto(w('/settings/members', slug));
   await settle(page);
   await page.getByRole('button', { name: 'Invite person' }).click();
   const dialog = page.getByRole('dialog', { name: 'Invite person' });
@@ -212,7 +214,7 @@ export async function joinAsMember(
   await guest.getByLabel('Your name').fill(person.name);
   await guest.getByLabel('Password').fill(person.password);
   await guest.getByRole('button', { name: 'Join workspace' }).click();
-  await expect(guest).toHaveURL(workspaceHomeURL(), { timeout: 15_000 });
+  await expect(guest).toHaveURL(workspaceHomeURL(slug), { timeout: 15_000 });
   return guest;
 }
 
