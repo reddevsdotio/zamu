@@ -32,7 +32,7 @@ npmRebuild: false
 
 extraMetadata:
   main: dist/main/index.cjs
-  homepage: https://github.com/reddevsdotio/zamu
+  homepage: https://zamu.dev
   author:
     name: RedDevs
     email: contact@reddevs.io

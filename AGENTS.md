@@ -252,8 +252,11 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   [docs/privacy.md](docs/privacy.md). An event never holds a query string, a full referrer or anything a
   visitor typed. Only pages on zamu.dev send, so `dev`, `preview` and a fork send nothing. The key in the file
   is the project's public key. No other PostHog key belongs in the repository.
-- Every page carries `noindex` until the site opens to search engines. The tag is the one entry in
-  `apps/site/src/lib/head.ts`.
+- The site is open to search engines. `apps/site/public/robots.txt` allows every page and names the sitemap,
+  which Starlight writes to `/sitemap-index.xml` for the landing page and the docs. No page carries `noindex`.
+- Links to the docs from outside `docs/` point at zamu.dev: the README, the web app, the CLI's README, the
+  compose file of a release and the package metadata. Inside `docs/` and `CONTRIBUTING.md` the links stay
+  relative.
 - The landing page ships no JavaScript framework: only inline scripts for the theme, the Copy buttons and the
   visit count.
 - The server's Docker image leaves the site out. `.dockerignore` keeps `apps/site` out of the build, and the

@@ -10,7 +10,7 @@ cask "zamu-desktop" do
   url "https://github.com/reddevsdotio/zamu/releases/download/#{version}/Zamu-#{version}-#{arch}.dmg"
   name "Zamu"
   desc "Desktop app for Zamu, self-hosted project management for AI agents"
-  homepage "https://github.com/reddevsdotio/zamu"
+  homepage "https://zamu.dev"
 
   livecheck do
     url :url

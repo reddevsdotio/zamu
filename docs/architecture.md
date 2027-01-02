@@ -82,6 +82,8 @@ with the server at run time.
   for its diagrams.
 - Every docs page is also served as Markdown, at its address with `.md` in place of the last slash, and
   `/llms.txt` lists those copies for agents.
+- Search engines may index every page. `robots.txt` allows them all and names the sitemap at
+  `/sitemap-index.xml`, which the build writes for the landing page and the docs.
 - It takes its colours and type from `apps/web/src/styles/tokens.css`, and its screenshots from
   `pnpm site:screenshots`, which runs the web app on seeded data.
 - Every page carries one inline script from `src/lib/analytics.ts`, about 1 KB, that counts the visit. It posts a

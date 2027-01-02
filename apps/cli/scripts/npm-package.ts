@@ -76,7 +76,7 @@ function publishedManifest(
       'Command-line client for Zamu, the self-hosted project management tool for teams that work with AI coding agents',
     keywords: ['zamu', 'cli', 'project-management', 'ai-agents', 'tasks'],
     license: workspace.license ?? 'MIT',
-    homepage: `https://github.com/${REPOSITORY}#readme`,
+    homepage: 'https://zamu.dev',
     bugs: { url: `https://github.com/${REPOSITORY}/issues` },
     repository: { type: 'git', url: `git+https://github.com/${REPOSITORY}.git`, directory: 'apps/cli' },
     type: 'module',

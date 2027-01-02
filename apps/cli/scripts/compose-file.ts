@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), '../../../docker-compose.yml');
-const DOCS = 'https://github.com/reddevsdotio/zamu/blob/main/docs/self-hosting.md';
+const DOCS = 'https://zamu.dev/docs/self-hosting/';
 const LATEST = 'https://github.com/reddevsdotio/zamu/releases/latest/download/compose.yaml';
 
 /** `image: ${ZAMU_IMAGE:-zamu:local}`: the tag a checkout builds and runs. */

@@ -28,11 +28,11 @@
     </p>
   </description>
   <launchable type="desktop-id">io.reddevs.Zamu.desktop</launchable>
-  <url type="homepage">https://github.com/reddevsdotio/zamu</url>
+  <url type="homepage">https://zamu.dev</url>
   <url type="bugtracker">https://github.com/reddevsdotio/zamu/issues</url>
-  <url type="help">https://github.com/reddevsdotio/zamu/blob/main/docs/desktop.md</url>
+  <url type="help">https://zamu.dev/docs/desktop/</url>
   <url type="vcs-browser">https://github.com/reddevsdotio/zamu</url>
-  <url type="contribute">https://github.com/reddevsdotio/zamu/blob/main/CONTRIBUTING.md</url>
+  <url type="contribute">https://zamu.dev/docs/contributing/</url>
   <branding>
     <color type="primary" scheme_preference="light">#a4beef</color>
     <color type="primary" scheme_preference="dark">#314c7e</color>
