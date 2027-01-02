@@ -295,3 +295,5 @@ Three new keys, each next to the key it resembles:
 - On the board, Shift+← and Shift+→ move a card between columns. Shift+H and Shift+L are gone, and Shift+J
   and Shift+K reorder only when Order by is Manual.
 - The list has no detail pane. Enter opens the task view and Space the peek.
+
+This line only tests that a docs change skips the end-to-end jobs. It is not meant to merge.
