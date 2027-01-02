@@ -140,20 +140,21 @@ links and updates.
 
 ## Docs
 
-| Page                                                  | What it covers                                                       |
-| ----------------------------------------------------- | -------------------------------------------------------------------- |
-| [Using the app](https://zamu.dev/docs/guide/)         | Workspaces, Home, the list and the board, the task view, the archive |
-| [Keyboard shortcuts](https://zamu.dev/docs/keyboard/) | Every key                                                            |
-| [Zamu for desktop](https://zamu.dev/docs/desktop/)    | Installing the app, servers, notifications, links and updates        |
-| [Agents](https://zamu.dev/docs/agents/)               | Adding agents, scoping keys, running `zamu`, the work record         |
-| [CLI reference](apps/cli/README.md)                   | Every `zamu` command and option                                      |
-| [REST API](https://zamu.dev/docs/api/)                | Authentication, workspaces, errors and the routes                    |
-| [Usage analytics](https://zamu.dev/docs/usage/)       | Turning it on, what is recorded, `zamu usage`, the monthly archive   |
-| [Repositories](https://zamu.dev/docs/repositories/)   | Linking a repository, webhooks, how pull requests move tasks         |
-| [Backlog.md](https://zamu.dev/docs/backlog-md/)       | Mirrors and imports, mappings, the switch to Zamu, the export        |
-| [Self-hosting](https://zamu.dev/docs/self-hosting/)   | Configuration, first run, Kubernetes, ports, backups and upgrades    |
-| [Privacy policy](https://zamu.dev/privacy/)           | What a server stores, who is responsible for it, how long it is kept |
-| [Architecture](https://zamu.dev/docs/architecture/)   | How the pieces fit together                                          |
+| Page                                                             | What it covers                                                       |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------- |
+| [Using the app](https://zamu.dev/docs/guide/)                    | Workspaces, Home, the list and the board, the task view, the archive |
+| [Keyboard shortcuts](https://zamu.dev/docs/keyboard/)            | Every key                                                            |
+| [Zamu for desktop](https://zamu.dev/docs/desktop/)               | Installing the app, servers, notifications, links and updates        |
+| [Agents](https://zamu.dev/docs/agents/)                          | Adding agents, scoping keys, running `zamu`, the work record         |
+| [CLI reference](apps/cli/README.md)                              | Every `zamu` command and option                                      |
+| [REST API](https://zamu.dev/docs/api/)                           | Authentication, workspaces, errors and the routes                    |
+| [Usage analytics](https://zamu.dev/docs/usage/)                  | Turning it on, what is recorded, `zamu usage`, the monthly archive   |
+| [Repositories](https://zamu.dev/docs/repositories/)              | Linking a repository, webhooks, how pull requests move tasks         |
+| [Backlog.md](https://zamu.dev/docs/backlog-md/)                  | Mirrors and imports, mappings, the switch to Zamu, the export        |
+| [Coming from Backlog.md](https://zamu.dev/docs/from-backlog-md/) | A walk from a `backlog/` folder to a Zamu project, and back          |
+| [Self-hosting](https://zamu.dev/docs/self-hosting/)              | Configuration, first run, Kubernetes, ports, backups and upgrades    |
+| [Privacy policy](https://zamu.dev/privacy/)                      | What a server stores, who is responsible for it, how long it is kept |
+| [Architecture](https://zamu.dev/docs/architecture/)              | How the pieces fit together                                          |
 
 ## Contributing
 
