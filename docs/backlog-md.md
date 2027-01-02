@@ -4,6 +4,9 @@
 repository, usually in a `backlog/` folder. This page is for the owners and admins who connect a Zamu project
 to those files. You can follow the files, read them in once, and write a project back out as files.
 
+New to Zamu with a `backlog/` folder in your repository? [Coming from Backlog.md](from-backlog-md.md) walks
+through both ways in, and the way back.
+
 ## Mirror or import
 
 A **mirror** follows the repository's default branch. Agents keep editing the files with the `backlog` CLI,

@@ -14,7 +14,7 @@ const doc = (name: string): DocsPage => ({ file: `docs/${name}.md`, id: `docs/${
 export const DOCS_GROUPS: { label: string; pages: DocsPage[] }[] = [
   { label: 'Start', pages: [doc('guide'), doc('self-hosting')] },
   { label: 'Agents', pages: [doc('agents'), doc('api')] },
-  { label: 'Repository', pages: [doc('repositories'), doc('backlog-md')] },
+  { label: 'Repository', pages: [doc('repositories'), doc('backlog-md'), doc('from-backlog-md')] },
   { label: 'Desktop and keyboard', pages: [doc('desktop'), doc('keyboard')] },
   {
     label: 'Reference',

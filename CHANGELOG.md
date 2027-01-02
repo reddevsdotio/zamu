@@ -8,6 +8,9 @@
   the files in `docs/` at https://zamu.dev/docs. Each docs page has a search and a Markdown copy, and
   https://zamu.dev/llms.txt lists the copies for agents. The site counts visits without cookies; the
   [privacy policy](docs/privacy.md#the-website-zamudev) says what it records.
+- The docs have a page for people who use Backlog.md: [Coming from Backlog.md](docs/from-backlog-md.md) takes
+  a repository with a `backlog/` folder to a Zamu project, by mirroring or importing, and back with
+  `zamu backlog export`.
 
 ### Changed
 
