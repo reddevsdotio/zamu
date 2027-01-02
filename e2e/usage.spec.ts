@@ -514,7 +514,7 @@ test('a browser session becomes views, interface events and calls that name thei
   ).toBeVisible();
   await expect(page.getByRole('link', { name: 'What is recorded' })).toHaveAttribute(
     'href',
-    /\/docs\/usage\.md$/,
+    'https://zamu.dev/docs/usage/',
   );
 
   const me = await read<Me>('/me', keys.owner);
