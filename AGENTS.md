@@ -269,11 +269,20 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   scope is the app or package (`web`, `cli`, `core`, `db`, `contracts`, `worker`, `backlog`, `e2e`). Mark
   breaking changes with `!`, as in `refactor!: rename project-management to Zamu`.
 - Branch from `main` with a prefix that matches the type: `feat/...`, `fix/...`, `docs/...`, `chore/...`.
-- Open a pull request against `main`. The CI workflow (`.github/workflows/ci.yml`) runs seven jobs. Five must
-  pass: `lint`, `typecheck`, `test` (with a Postgres service), `docker-build` (builds the image, starts it from
-  `docker-compose.yml` and from the release's `compose.yaml`, and waits for `/api/healthz`) and `e2e`. The
-  sixth, `site`, builds `apps/site`, runs its link check and `pnpm site:visit`. The seventh, `desktop`, packs the Linux desktop
-  app. Keep both green too.
+- Open a pull request against `main`. The CI workflow (`.github/workflows/ci.yml`) reports seven checks. Six
+  must pass: `lint`, `typecheck`, `test`, `docker-build` (builds the image, starts it from `docker-compose.yml`
+  and from the release's `compose.yaml`, and waits for `/api/healthz`), `e2e` and `site` (builds `apps/site`,
+  runs its link check and `pnpm site:visit`). The seventh, `desktop`, packs the Linux desktop app. Keep it
+  green too.
+- `test` and `e2e` run as shards on runners of their own: `test 1/3` to `test 3/3`, each with a Postgres
+  service, and `e2e 1/6` to `e2e 6/6` plus `e2e upgrade`, which runs only the upgrade spec. The jobs named
+  `test` and `e2e` report for their shards. Vitest and Playwright deal the files out, so a new test file needs
+  no change to the workflow. Every e2e shard starts a stack of its own on an empty database, so a spec file
+  can't use data another spec file made.
+- A pull request that changes only `apps/site`, `docs/`, `e2e/site`, `.agent`, `assets` or Markdown at the root
+  skips `docker-build` and the e2e shards, and both checks still pass. `docs/backlog-md.md` is the exception:
+  `e2e/m10.spec.ts` runs the script in it. The `changes` job of `ci.yml` holds the list. Add a path to it only
+  when neither the image nor a spec reads that path.
 - `.github/workflows/site.yml` deploys `apps/site` to GitHub Pages when `main` changes the site, `docs/`,
   `CONTRIBUTING.md` or `tokens.css`, and the release workflow starts it after an `X.Y.Z` release. While Pages is
   off in the repository settings it builds and checks the site and deploys nothing.

@@ -103,15 +103,17 @@ The release workflow (`.github/workflows/release.yml`) builds the app for every 
 | `X.Y.Z`      | `:X.Y.Z` and `:latest` | Yes             | Into the GitHub release, then published | Yes          |
 | `X.Y.Z-rc.N` | `:X.Y.Z-rc.N` only     | No              | Into a GitHub pre-release               | No           |
 
-The jobs, in order:
+The jobs, in order. The first three start with CI instead of after it, because the Mac build takes longer
+than CI does. They only fill a draft, which maintainers alone can see:
 1. `github-release` creates the release for the tag as a draft (a pre-release for `-rc.N`).
 2. `desktop` builds on `macos-26` (dmg and zip, arm64 and x64), `windows-2022` (NSIS) and `ubuntu-24.04`
    (AppImage and `.deb`), sets the version from the tag and uploads with `--publish always`, together with
    the `latest*.yml` files electron-updater reads.
 3. `flatpak` builds the `.flatpak` on its own runner and uploads it with `gh`. It may fail without failing
    the release; the job summary says so, and a re-run of the job adds the bundle later.
-4. `publish-release` publishes the draft once every `desktop` build is in, and marks it latest only for an
-   `X.Y.Z` newer than every published release.
+4. `publish-release` publishes the draft once CI has passed and every `desktop` build is in, and marks it
+   latest only for an `X.Y.Z` newer than every published release. When CI fails, the draft stays unpublished:
+   delete it, or run the workflow for the tag again after the fix.
 5. `update-cask` writes `Casks/zamu-desktop.rb` in `reddevsdotio/homebrew-tap` from
    `docker/homebrew/zamu-desktop.rb.template` and the two dmgs' sha256, with `HOMEBREW_TAP_TOKEN`.
 6. `update-winget` runs Komac (pinned by version and sha256) to open a pull request in

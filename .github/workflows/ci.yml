@@ -29,6 +29,55 @@ defaults:
     shell: bash
 
 jobs:
+  # Says whether a pull request can change the server, its image or the end-to-end suite. One that touches only
+  # the site, the docs or Markdown at the root cannot: .dockerignore keeps those out of the image, and the suite
+  # reads one docs file, docs/backlog-md.md. docker-build and the e2e shards are skipped for such a pull request.
+  # A push to main and a release always run them. The list is the diff of the merge commit against the base
+  # branch, so it needs no token.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      server: ${{ steps.files.outputs.server }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Look at what the pull request changes
+        id: files
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT" != pull_request ]]; then
+            echo "server=true" >> "$GITHUB_OUTPUT"
+            echo "not a pull request: every job runs"
+            exit 0
+          fi
+          # A renamed file counts under both names.
+          git diff --name-only --no-renames HEAD^1 HEAD > "${RUNNER_TEMP}/files"
+          server=false
+          [[ -s "${RUNNER_TEMP}/files" ]] || server=true
+          while IFS= read -r file; do
+            case "$file" in
+              # e2e/m10.spec.ts runs the script this page prints.
+              docs/backlog-md.md) reason=$file; server=true ;;
+              apps/site/* | docs/* | e2e/site/* | .agent/* | assets/*) ;;
+              # The patterns below this one only see files at the root.
+              */*) reason=$file; server=true ;;
+              *.md) ;;
+              *) reason=$file; server=true ;;
+            esac
+          done < "${RUNNER_TEMP}/files"
+          echo "server=${server}" >> "$GITHUB_OUTPUT"
+          if [[ "$server" == true ]]; then
+            echo "docker-build and e2e run: the pull request changes ${reason:-no file}"
+          else
+            echo "::notice::only the site, the docs or Markdown changed, so docker-build and e2e are skipped"
+            echo "Only the site, the docs or Markdown changed, so docker-build and e2e were skipped." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   lint:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -51,9 +100,16 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm typecheck
 
-  test:
+  # The unit tests, split over three runners with Vitest's --shard, which deals the test files out by their
+  # paths. Every shard gets its own Postgres. The job named test below reports for all three.
+  test-shard:
+    name: test ${{ matrix.shard }}/3
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     services:
       postgres:
         image: postgres:18
@@ -84,7 +140,25 @@ jobs:
       - uses: ./.github/actions/setup
       # The web build lets the startup tests spawn the built server (PM-1); without it they are skipped.
       - run: pnpm --filter web build
-      - run: pnpm test
+      - run: pnpm test --shard=${{ matrix.shard }}/3
+
+  # The required check. It passes only when every shard passed: always() makes it report after a failed or
+  # cancelled shard too, where a skipped job would count as passed.
+  test:
+    needs: test-shard
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check the shards
+        env:
+          RESULT: ${{ needs.test-shard.result }}
+        run: |
+          if [[ "$RESULT" != success ]]; then
+            echo "::error::the test shards ended as ${RESULT}"
+            exit 1
+          fi
+          echo "every test shard passed"
 
   # zamu.dev: builds apps/site and checks that every link between the built pages, every anchor and every image has
   # a target, so a pull request that renames a heading in docs/ but not the links to it fails here. The build itself
@@ -149,7 +223,10 @@ jobs:
   # Builds the image, starts the self-hosting stack with docker compose and waits for /api/healthz. Then does the
   # same from the compose file a release carries (apps/cli/scripts/compose-file.ts), written for the image just
   # built and started in an empty directory the way the quick start does, with nothing but that file and .env.
+  # Skipped, which counts as passed, when the pull request cannot change the image (see changes).
   docker-build:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -214,32 +291,93 @@ jobs:
           docker compose -f "$file" down -v --remove-orphans
 
   # End-to-end tests: Playwright against the docker compose stack on the runner's Docker (see e2e/stack.ts), at
-  # http://localhost:3100. Runs after docker-build, so a broken image fails fast and cheap.
-  # The upgrade spec builds the older releases (0.1.1, 0.3.0, 0.6.0) from their git tags with git archive, so
-  # the checkout needs the full history and tags. That takes a few minutes per image.
-  e2e:
-    needs: docker-build
+  # http://localhost:3100. The suite runs in one worker, so it is split over seven runners, each with a stack and
+  # a database of its own: six shards of the spec files (Playwright's --shard, which deals the files out in
+  # order), and the upgrade spec alone, because it takes longer than a shard. Every shard builds the image
+  # itself, so none of them waits for docker-build. The job named e2e below reports for all seven.
+  e2e-shard:
+    name: e2e ${{ matrix.name }}
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 1/6, id: "1", args: --shard=1/6 }
+          - { name: 2/6, id: "2", args: --shard=2/6 }
+          - { name: 3/6, id: "3", args: --shard=3/6 }
+          - { name: 4/6, id: "4", args: --shard=4/6 }
+          - { name: 5/6, id: "5", args: --shard=5/6 }
+          - { name: 6/6, id: "6", args: --shard=6/6 }
+          - { name: upgrade, id: upgrade, args: e2e/upgrade.spec.ts, upgrade: true }
+    env:
+      # Where the upgrade job keeps the images it built from git, between runs.
+      OLD_IMAGES: ${{ github.workspace }}/.e2e-old-images.tar
     steps:
+      # The upgrade spec builds the releases GHCR does not have from git, with git archive, so that job's
+      # checkout needs the full history and the tags.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
-          fetch-depth: 0
+          fetch-depth: ${{ matrix.upgrade && '0' || '1' }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       # The version matches @playwright/test from the lockfile.
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
+      # The releases from 0.8.0 on are public on GHCR, and the spec pulls an image it is given by name. The
+      # three before them (0.1.1, the M2.1 commit and 0.6.0) are built from git once and kept in the Actions
+      # cache: the key follows the spec, and a run that finds only an older cache loads it, builds what is
+      # missing and saves the set again.
+      - name: Use the published images of 0.8.0 to 0.11.0
+        if: matrix.upgrade
+        run: |
+          for minor in 8 9 10 11; do
+            echo "E2E_0_${minor}_IMAGE=ghcr.io/reddevsdotio/zamu:0.${minor}.0" >> "$GITHUB_ENV"
+          done
+      - name: Restore the images built from git
+        id: old-images
+        if: matrix.upgrade
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.OLD_IMAGES }}
+          key: e2e-old-images-${{ hashFiles('e2e/upgrade.spec.ts') }}
+          restore-keys: e2e-old-images-
+      - name: Load them
+        if: matrix.upgrade && steps.old-images.outputs.cache-matched-key != ''
+        run: |
+          docker load --input "$OLD_IMAGES"
+          rm "$OLD_IMAGES"
       # The desktop spec stays out of the required job until it has run green on GitHub runners for a release.
-      - run: pnpm e2e
+      # Each shard skips the upgrade spec, which has a job of its own.
+      - run: pnpm e2e ${{ matrix.args }}
         env:
           E2E_SKIP_DESKTOP: "1"
+          E2E_SKIP_UPGRADE: ${{ matrix.upgrade && '0' || '1' }}
+      - name: Save the images built from git
+        id: save-old-images
+        if: matrix.upgrade && steps.old-images.outputs.cache-hit != 'true'
+        run: |
+          mapfile -t images < <(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '^zamu:(m1|m2\.1|release)-' | sort)
+          if (( ${#images[@]} == 0 )); then
+            echo "no image was built from git"
+            exit 0
+          fi
+          printf 'saving %s\n' "${images[@]}"
+          docker save --output "$OLD_IMAGES" "${images[@]}"
+          echo "saved=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.save-old-images.outputs.saved == 'true'
+        with:
+          path: ${{ env.OLD_IMAGES }}
+          key: ${{ steps.old-images.outputs.cache-primary-key }}
       - name: Upload the Playwright report and test results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-report
+          name: e2e-report-${{ matrix.id }}
           path: |
             playwright-report/
             test-results/
@@ -253,3 +391,27 @@ jobs:
           report_paths: test-results/junit.xml
           annotate_only: true
           detailed_summary: true
+
+  # The required check. It passes when every shard passed, and when changes found that the pull request cannot
+  # change the server and the shards were skipped for that reason. always() makes it report after a failed or
+  # cancelled shard too, where a skipped job would count as passed.
+  e2e:
+    needs: [changes, e2e-shard]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check the shards
+        env:
+          RESULT: ${{ needs.e2e-shard.result }}
+          CHANGES: ${{ needs.changes.result }}
+          SERVER: ${{ needs.changes.outputs.server }}
+        run: |
+          if [[ "$RESULT" == success ]]; then
+            echo "every e2e shard passed"
+          elif [[ "$RESULT" == skipped && "$CHANGES" == success && "$SERVER" == false ]]; then
+            echo "the pull request cannot change the server, so the e2e shards were skipped"
+          else
+            echo "::error::the e2e shards ended as ${RESULT} (changes: ${CHANGES}, server: ${SERVER:-unknown})"
+            exit 1
+          fi

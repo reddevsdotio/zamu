@@ -1,4 +1,5 @@
-# Releases: an X.Y.Z tag runs CI on the tag, then:
+# Releases: an X.Y.Z tag runs CI on the tag. The desktop builds start next to it, into a draft release nobody
+# sees, and everything that publishes waits for CI:
 # - release-image pushes the image to ghcr.io/reddevsdotio/zamu (:<tag> and :latest);
 # - publish-cli publishes the CLI to npm as @reddevs/zamu with trusted publishing (OIDC, no token), unless that
 #   version is already on npm: the first publish of the package is made by hand, and a re-run skips it;
@@ -10,9 +11,11 @@
 # - github-release creates the GitHub release for the tag as a draft (unless it exists), desktop builds Zamu for
 #   desktop on macOS, Windows and Linux and uploads the packages and electron-updater's latest*.yml files to it,
 #   flatpak adds the .flatpak (allowed to fail), compose-file adds compose.yaml, which starts a server from the
-#   image release-image pushed, and publish-release publishes the draft once every desktop build and
-#   compose.yaml are in, so the apps' updaters and releases/latest/download/compose.yaml only ever see a
-#   complete release;
+#   image release-image pushed, and publish-release publishes the draft once CI has passed and every desktop
+#   build and compose.yaml are in, so the apps' updaters and releases/latest/download/compose.yaml only ever
+#   see a complete release. github-release, desktop and flatpak don't wait for CI, because the Mac build takes
+#   longer than CI does. When CI fails, nothing is published and the draft stays: delete it, or leave it for
+#   the next run of the same tag;
 # - update-cask writes Casks/zamu-desktop.rb in the tap for the release's dmgs, when they are notarized;
 # - update-winget opens a pull request in microsoft/winget-pkgs for the Windows installer, with the WINGET_TOKEN
 #   secret, once winget-pkgs has the package;
@@ -438,9 +441,10 @@ jobs:
           echo "${message}." >> "$GITHUB_STEP_SUMMARY"
 
   # Creates the GitHub release for the tag as a draft (a pre-release for X.Y.Z-rc.N) unless it exists, so the three
-  # desktop builds upload to one release instead of racing to create it.
+  # desktop builds upload to one release instead of racing to create it. It doesn't wait for ci: a draft is
+  # visible to maintainers only, and publish-release is the job that waits.
   github-release:
-    needs: [meta, ci]
+    needs: meta
     if: needs.meta.outputs.desktop == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -488,7 +492,10 @@ jobs:
         with:
           ref: refs/tags/${{ needs.meta.outputs.tag }}
           persist-credentials: false
+      # Only the Linux job finds a pnpm cache, the one CI saved on main (see the setup action).
       - uses: ./.github/actions/setup
+        with:
+          cache: ${{ runner.os == 'Linux' }}
       - run: pnpm --filter zamu-desktop build
       # Decides from the secrets whether the Mac app is signed and notarized, and says so in the summary.
       - name: Check the Mac signing secrets
@@ -655,11 +662,11 @@ jobs:
           gh release upload "$TAG" "$file" --repo "$REPOSITORY" --clobber
           echo "Added compose.yaml for ${IMAGE}:${TAG} to the release ${TAG}." >> "$GITHUB_STEP_SUMMARY"
 
-  # Publishes the draft once every desktop build and compose.yaml are in. GitHub's "latest" release (what the
-  # apps' updaters and the quick start read) moves only for an X.Y.Z tag newer than every published release, so
-  # a patch on an older line can't take it.
+  # Publishes the draft once CI has passed and every desktop build and compose.yaml are in. GitHub's "latest"
+  # release (what the apps' updaters and the quick start read) moves only for an X.Y.Z tag newer than every
+  # published release, so a patch on an older line can't take it.
   publish-release:
-    needs: [meta, desktop, compose-file]
+    needs: [meta, ci, desktop, compose-file]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
