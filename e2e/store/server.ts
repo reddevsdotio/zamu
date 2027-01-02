@@ -3,7 +3,8 @@
 // (the Northwind workspace, without the second one), gives PAY-120 a work record through the agent's key, and
 // starts the built web server on a free port. The returned teardown stops the server and removes the container.
 //
-// The spec reads the server's address from STORE_BASE_URL. E2E_SKIP_BUILD=1 reuses the web and desktop builds;
+// The spec reads the server's address from STORE_BASE_URL, and STORE_AGENT_KEY has the key of claude-dev, for
+// the demo recording (e2e/demo). E2E_SKIP_BUILD=1 reuses the web and desktop builds;
 // otherwise both are built first. No worker runs: the seed writes everything the screens show.
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -167,6 +168,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     });
     const agentKey = /^export ZAMU_API_KEY=(\S+)$/m.exec(seeded)?.[1];
     if (!agentKey) throw new Error('the seed printed no ZAMU_API_KEY');
+    process.env.STORE_AGENT_KEY = agentKey;
 
     mkdirSync(logDir, { recursive: true });
     const serverLog = createWriteStream(join(logDir, 'store-server.log'));

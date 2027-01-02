@@ -1,0 +1,35 @@
+---
+// The demo recording under the hero: an agent works a task with the zamu CLI while the task page fills in. The
+// files are the ones the README shows, written to docs/images by `pnpm demo:recording`, one per theme.
+// landing.css shows the one that fits the page's theme, and a browser skips a lazy picture that is not displayed,
+// so a visit loads one recording. A visitor who asked for reduced motion gets its last frame, which stands still.
+
+import dark from '../../../../../docs/images/demo-dark.gif';
+import darkStill from '../../../../../docs/images/demo-dark.png';
+import light from '../../../../../docs/images/demo-light.gif';
+import lightStill from '../../../../../docs/images/demo-light.png';
+
+const themes = [
+  { name: 'on-light', recording: light, still: lightStill },
+  { name: 'on-dark', recording: dark, still: darkStill },
+];
+const alt =
+  'A recording. In a terminal, claude-dev starts PAY-143 with a plan, adds a note, checks the criteria and the ' +
+  'done items and moves the task to In review with a summary. After each command the task page in the web ' +
+  'app shows the change.';
+---
+
+<figure class="c-shot c-demo">
+  <div class="c-frame">
+    {themes.map(({ name, recording, still }) => (
+      <picture class={name}>
+        <source media="(prefers-reduced-motion: reduce)" srcset={still.src} />
+        <img src={recording.src} width={recording.width} height={recording.height} loading="lazy" alt={alt} />
+      </picture>
+    ))}
+  </div>
+  <figcaption class="z-cap">
+    claude-dev works PAY-143 with the <code>zamu</code> CLI: a plan, a note, the criteria, a summary. The task
+    page shows each change as claude-dev for Ana.
+  </figcaption>
+</figure>

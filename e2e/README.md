@@ -285,6 +285,43 @@ Run it again when one of the five screens changes, or when a change to the dev s
 landing page crops the pictures at fixed offsets, so check the page after a run. Don't run it at the same time as
 `pnpm store:screenshots`: it stops with a message when it finds two new store containers.
 
+## Demo recording
+
+`e2e/demo/` takes the recording at the top of the README and on the landing page of zamu.dev. Like the
+screenshots, it is not part of `pnpm e2e`:
+
+```sh
+pnpm demo:recording
+```
+
+It writes four files over the ones in `docs/images`, or to `DEMO_OUT_DIR`: `demo-light.gif` and `demo-dark.gif`,
+and the last frame of each as `demo-light.png` and `demo-dark.png`. The landing page shows the PNG to a visitor
+who asked for reduced motion. Commit the four files with the change that made them differ.
+
+The recording is 1040 × 800 and shows the task page of the web app above a terminal. Ana creates PAY-143 for
+claude-dev, and the spec runs four commands with the built CLI and claude-dev's key:
+
+| Command                                                          | What the task page then shows             |
+| ---------------------------------------------------------------- | ----------------------------------------- |
+| `zamu tasks update PAY-143 --status in_progress --plan -`        | In progress, and the plan                 |
+| `zamu notes add PAY-143 "..."`                                   | The note in the activity                  |
+| `zamu tasks update PAY-143 --check-ac ... --check-dod ...`       | Three criteria and two done items checked |
+| `zamu tasks update PAY-143 --status in_review --final-summary -` | In review, and the summary                |
+
+The terminal prints what the CLI answered. The spec does not film the screen. It sets a state, takes a picture of
+it in a light and a dark browser, and gives the frame a duration, so the recording is as long as the durations add
+up to, whatever the speed of the machine. It fails when a recording passes 60 seconds or 10 MB. Today each is
+about 28 seconds and 0.9 MB.
+
+It needs Docker and Playwright's Chromium. `server.ts` starts the server of the site screenshots, with the data
+`story.ts` adds, but dated today and with a clock that runs: the commands write at the time of the run, and the
+rest of the data has to fit that. So the dates in the recording are those of the day it was taken, and a second
+run writes other bytes. The server and the container are removed at the end. `E2E_SKIP_BUILD=1` reuses the web
+and CLI builds.
+
+Run it again when the task page or the output of one of the four commands changes. Don't run it at the same time
+as the store or site screenshots.
+
 ## The upgrade spec
 
 `upgrade.spec.ts` starts a second stack (`zamu-e2e-upgrade`, port 3101) and moves it through these steps,

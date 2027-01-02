@@ -4,6 +4,7 @@
 import { getImage } from 'astro:assets';
 import taskShot from '../assets/shots/task-light.webp';
 import Footer from '../components/Footer.astro';
+import Demo from '../components/landing/Demo.astro';
 import GetIt from '../components/landing/GetIt.astro';
 import Hero from '../components/landing/Hero.astro';
 import TaskShot from '../components/landing/TaskShot.astro';
@@ -43,6 +44,7 @@ const preview = await getImage({ src: taskShot, format: 'jpeg', width: 1440, hei
   <Nav />
   <main>
     <Hero {release} />
+    <Demo />
     <TaskShot />
     <WhatYouGet />
     <GetIt {release} />

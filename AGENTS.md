@@ -111,6 +111,9 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   sends nothing to PostHog. See `e2e/README.md`.
 - `pnpm site:screenshots` takes the ten screenshots of the landing page (five screens at 1440 × 900, light and
   dark) on a seeded server of its own and writes them to `apps/site/src/assets/shots`. See `e2e/README.md`.
+- `pnpm demo:recording` takes the recording at the top of the README and on the landing page, on a seeded server
+  of its own, and writes `demo-<theme>.gif` and a still of each to `docs/images`. It runs the built CLI and
+  draws its output under the task page, frame by frame. See `e2e/README.md`.
 - The upgrade spec builds older releases from git tags. Each step from 0.8.0 to 0.11.0 runs only when its
   tag exists (`0.8.0` to `0.11.0`), or `E2E_0_<minor>_IMAGE` or `E2E_0_<minor>_REF` points at a build;
   otherwise it is skipped with a message.
