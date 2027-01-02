@@ -79,8 +79,10 @@ the slow ones.
   `feat(worker): schedule the repository checks and the nightly archive`. AGENTS.md lists the types and
   scopes in use.
 - Add a line under the Unreleased heading in [CHANGELOG.md](CHANGELOG.md) for a change users can see.
-- Open the pull request against `main`. Five CI jobs must pass: `lint`, `typecheck`, `test`, `docker-build`
-  and `e2e`.
+- Open the pull request against `main`. Six CI checks must pass: `lint`, `typecheck`, `test`, `docker-build`,
+  `e2e` and `site`. `test` and `e2e` run as several jobs, such as `test 2/3` and `e2e upgrade`, and the check
+  with the plain name reports for all of them. A pull request that changes only the site or the docs skips
+  `docker-build` and the end-to-end jobs.
 
 ## Query plans on a large workspace
 
