@@ -142,20 +142,24 @@
 }
 
 /* One picture of each pair shows. Without the script that marks <html>, the system decides, as it does in tokens.css. */
-.z-crop .on-dark,
-.dark .z-crop .on-light {
+:is(.z-crop, .c-demo) .on-dark,
+.dark :is(.z-crop, .c-demo) .on-light {
   display: none;
 }
-.dark .z-crop .on-dark {
+.dark :is(.z-crop, .c-demo) .on-dark {
   display: block;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not(.light) .z-crop .on-light {
+  :root:not(.light) :is(.z-crop, .c-demo) .on-light {
     display: none;
   }
-  :root:not(.light) .z-crop .on-dark {
+  :root:not(.light) :is(.z-crop, .c-demo) .on-dark {
     display: block;
   }
+}
+
+.c-shot {
+  margin-top: 64px;
 }
 
 .c-shot {
@@ -203,7 +207,16 @@
   text-wrap: pretty;
 }
 
-/* ---------- what you get ---------- */
+/* ---------- the demo recording ---------- */
+.c-demo picture {
+  display: block;
+}
+.c-demo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.c-demo + /* ---------- what you get ---------- */
 .c-what {
   padding: 96px var(--pad) 0;
 }

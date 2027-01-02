@@ -5,6 +5,11 @@
 
 # Zamu
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.gif">
+  <img src="docs/images/demo-light.gif" alt="A recording. In a terminal, claude-dev starts PAY-143 with a plan, adds a note, checks the criteria and the done items and moves the task to In review with a summary. After each command the task page in the web app shows the change.">
+</picture>
+
 Project management for teams where AI coding agents work next to people. Zamu is self-hosted and MIT-licensed.
 The website is [zamu.dev](https://zamu.dev), with the docs at [zamu.dev/docs](https://zamu.dev/docs/).
 

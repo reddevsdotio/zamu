@@ -44,7 +44,12 @@ function freePort(): Promise<number> {
   });
 }
 
-export default async function globalSetup(): Promise<() => Promise<void>> {
+/**
+ * The server of the store screenshots with what story.ts adds, written as if the seed ran at `clock`. Builds the
+ * web app first unless E2E_SKIP_BUILD=1. The demo recording (e2e/demo) starts from here too, with the clock at
+ * the present. STORE_BASE_URL has the address of the server, and `stop` removes it with its database.
+ */
+export async function startStory(clock: string): Promise<{ databaseUrl: string; stop: () => Promise<void> }> {
   if (process.env.E2E_SKIP_BUILD !== '1') {
     log('building web');
     execFileSync('pnpm', ['--filter', 'web', 'build'], {
@@ -56,7 +61,31 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   }
 
   const before = new Set(storeContainers());
-  const stopStoreServer = await startStoreServer();
+  const stop = await startStoreServer();
+  try {
+    const [container, ...others] = storeContainers().filter((name) => !before.has(name));
+    if (!container || others.length > 0) {
+      throw new Error(
+        'another run of the store or site screenshots or the demo recording started at the same time: run them in turn',
+      );
+    }
+    const dbPort = docker(['port', container, '5432/tcp']).split('\n')[0]?.split(':').pop();
+    const databaseUrl = `postgres://postgres:postgres@127.0.0.1:${dbPort}/zamu`;
+    log(`moving the demo data to ${clock}`);
+    execFileSync(tsx, [join(repoRoot, 'e2e', 'site', 'story.ts')], {
+      cwd: repoRoot,
+      env: { ...process.env, SITE_DATABASE_URL: databaseUrl, SITE_CLOCK: clock },
+      stdio: ['ignore', 'inherit', 'inherit'],
+    });
+    return { databaseUrl, stop };
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+}
+
+export default async function globalSetup(): Promise<() => Promise<void>> {
+  const { databaseUrl, stop: stopStoreServer } = await startStory(SITE_CLOCK);
   let web: ChildProcess | undefined;
   const teardown = async () => {
     if (web && web.exitCode === null) {
@@ -67,21 +96,6 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   };
 
   try {
-    const [container, ...others] = storeContainers().filter((name) => !before.has(name));
-    if (!container || others.length > 0) {
-      throw new Error(
-        'another run of the store or site screenshots started at the same time: run them in turn',
-      );
-    }
-    const dbPort = docker(['port', container, '5432/tcp']).split('\n')[0]?.split(':').pop();
-    const databaseUrl = `postgres://postgres:postgres@127.0.0.1:${dbPort}/zamu`;
-    log(`moving the demo data to ${SITE_CLOCK}`);
-    execFileSync(tsx, [join(repoRoot, 'e2e', 'site', 'story.ts')], {
-      cwd: repoRoot,
-      env: { ...process.env, SITE_DATABASE_URL: databaseUrl, SITE_CLOCK },
-      stdio: ['ignore', 'inherit', 'inherit'],
-    });
-
     const port = await freePort();
     const baseURL = `http://localhost:${port}`;
     process.env.SITE_BASE_URL = baseURL;
