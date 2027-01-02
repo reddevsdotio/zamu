@@ -291,10 +291,10 @@ jobs:
           docker compose -f "$file" down -v --remove-orphans
 
   # End-to-end tests: Playwright against the docker compose stack on the runner's Docker (see e2e/stack.ts), at
-  # http://localhost:3100. The suite runs in one worker, so it is split over six runners, each with a stack and a
-  # database of its own: five shards of the spec files (Playwright's --shard, which deals the files out in
-  # order), and the upgrade spec alone, because it takes as long as a shard. Every shard builds the image
-  # itself, so none of them waits for docker-build. The job named e2e below reports for all six.
+  # http://localhost:3100. The suite runs in one worker, so it is split over seven runners, each with a stack and
+  # a database of its own: six shards of the spec files (Playwright's --shard, which deals the files out in
+  # order), and the upgrade spec alone, because it takes longer than a shard. Every shard builds the image
+  # itself, so none of them waits for docker-build. The job named e2e below reports for all seven.
   e2e-shard:
     name: e2e ${{ matrix.name }}
     needs: changes
@@ -305,11 +305,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: 1/5, id: "1", args: --shard=1/5 }
-          - { name: 2/5, id: "2", args: --shard=2/5 }
-          - { name: 3/5, id: "3", args: --shard=3/5 }
-          - { name: 4/5, id: "4", args: --shard=4/5 }
-          - { name: 5/5, id: "5", args: --shard=5/5 }
+          - { name: 1/6, id: "1", args: --shard=1/6 }
+          - { name: 2/6, id: "2", args: --shard=2/6 }
+          - { name: 3/6, id: "3", args: --shard=3/6 }
+          - { name: 4/6, id: "4", args: --shard=4/6 }
+          - { name: 5/6, id: "5", args: --shard=5/6 }
+          - { name: 6/6, id: "6", args: --shard=6/6 }
           - { name: upgrade, id: upgrade, args: e2e/upgrade.spec.ts, upgrade: true }
     env:
       # Where the upgrade job keeps the images it built from git, between runs.

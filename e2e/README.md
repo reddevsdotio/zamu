@@ -21,15 +21,15 @@ on another Docker host) it runs full Chromium, which needs more system libraries
 
 ## In CI
 
-The suite runs in one worker, so CI splits it over six runners, each with a stack and a database of its own
+The suite runs in one worker, so CI splits it over seven runners, each with a stack and a database of its own
 (`e2e-shard` in `.github/workflows/ci.yml`):
-- `e2e 1/5` to `e2e 5/5` run `pnpm e2e --shard=N/5` with `E2E_SKIP_UPGRADE=1`. Playwright deals the spec
+- `e2e 1/6` to `e2e 6/6` run `pnpm e2e --shard=N/6` with `E2E_SKIP_UPGRADE=1`. Playwright deals the spec
   files out in order, so a new spec lands in a shard without a change to the workflow.
 - `e2e upgrade` runs `pnpm e2e e2e/upgrade.spec.ts`. It pulls 0.8.0 to 0.11.0 from GHCR through the
   `E2E_0_<minor>_IMAGE` variables and keeps the three images it builds from git in the Actions cache.
 
-The check named `e2e` passes when all six passed. Each job uploads its Playwright report as `e2e-report-<shard>`.
-To run what a shard ran, use the same command: `E2E_SKIP_UPGRADE=1 pnpm e2e --shard=3/5`.
+The check named `e2e` passes when all seven passed. Each job uploads its Playwright report as `e2e-report-<shard>`.
+To run what a shard ran, use the same command: `E2E_SKIP_UPGRADE=1 pnpm e2e --shard=3/6`.
 
 A spec file can't use data another spec file made: in CI the two may run on different servers. Inside one
 file the tests still run in order on the same server.

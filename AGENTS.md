@@ -275,7 +275,7 @@ pnpm e2e                      # Playwright against a fresh Docker Compose stack
   runs its link check and `pnpm site:visit`). The seventh, `desktop`, packs the Linux desktop app. Keep it
   green too.
 - `test` and `e2e` run as shards on runners of their own: `test 1/3` to `test 3/3`, each with a Postgres
-  service, and `e2e 1/5` to `e2e 5/5` plus `e2e upgrade`, which runs only the upgrade spec. The jobs named
+  service, and `e2e 1/6` to `e2e 6/6` plus `e2e upgrade`, which runs only the upgrade spec. The jobs named
   `test` and `e2e` report for their shards. Vitest and Playwright deal the files out, so a new test file needs
   no change to the workflow. Every e2e shard starts a stack of its own on an empty database, so a spec file
   can't use data another spec file made.
