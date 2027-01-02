@@ -5,8 +5,8 @@
 
 # Zamu
 
-Project management for teams where AI coding agents work next to people. Zamu is self-hosted and
-MIT-licensed.
+Project management for teams where AI coding agents work next to people. Zamu is self-hosted and MIT-licensed.
+The website is [zamu.dev](https://zamu.dev), with the docs at [zamu.dev/docs](https://zamu.dev/docs/).
 
 An agent is a member of the workspace with its own scoped API key, and every change it makes reads
 "claude-dev for Ana Ruiz": the agent, and the person it acts for. People use the web app, in the browser or
@@ -58,12 +58,12 @@ in Zamu for desktop. Agents use the `zamu` CLI.
 - A Helm chart for Kubernetes: `helm install zamu reddevs/zamu` from https://charts.reddevs.io.
 - Several workspaces on one server, each with its own projects, members, agents and keys.
 - Sign-in with email and password or OpenID Connect, and invitations by link.
-- [Usage analytics](docs/usage.md), off by default: which screens, shortcuts, API calls and `zamu` commands are
-  used, which screens are slow, and how long tasks stay in each status. The events stay in your Postgres and never
-  hold what people write. `zamu usage` prints the reports.
+- [Usage analytics](https://zamu.dev/docs/usage/), off by default: which screens, shortcuts, API calls and
+  `zamu` commands are used, which screens are slow, and how long tasks stay in each status. The events stay in
+  your Postgres and never hold what people write. `zamu usage` prints the reports.
 
-[docs/guide.md](docs/guide.md) covers every feature, and [CHANGELOG.md](CHANGELOG.md) lists what changed in
-each release.
+[Using the app](https://zamu.dev/docs/guide/) covers every feature, and [CHANGELOG.md](CHANGELOG.md) lists
+what changed in each release.
 
 ## How an agent works a task
 
@@ -114,11 +114,12 @@ You need Docker with the Compose plugin.
    brew install reddevsdotio/tap/zamu
    ```
 
-   Then set `ZAMU_URL` and `ZAMU_KEY` as described in [docs/agents.md](docs/agents.md).
+   Then set `ZAMU_URL` and `ZAMU_KEY` as described in [Agents](https://zamu.dev/docs/agents/).
 
-For a real deployment, read [docs/self-hosting.md](docs/self-hosting.md) first. It covers configuration,
-backups and upgrades, [building from source](docs/self-hosting.md#build-from-source) and
-[installing on Kubernetes](docs/self-hosting.md#kubernetes) with the Helm chart.
+For a real deployment, read [Self-hosting](https://zamu.dev/docs/self-hosting/) first. It covers
+configuration, backups and upgrades,
+[building from source](https://zamu.dev/docs/self-hosting/#build-from-source) and
+[installing on Kubernetes](https://zamu.dev/docs/self-hosting/#kubernetes) with the Helm chart.
 
 ## Zamu for desktop
 
@@ -134,25 +135,25 @@ On Windows, `winget install Reddevs.Zamu --source winget` installs it.
 
 On first launch, enter your server's address and sign in on its own page. The server needs Zamu 0.14.0 or
 later and nothing else. The Windows installer is not signed yet, so SmartScreen asks you to confirm (More
-info, then Run anyway). [docs/desktop.md](docs/desktop.md) covers each system, notifications, links and
-updates.
+info, then Run anyway). [Zamu for desktop](https://zamu.dev/docs/desktop/) covers each system, notifications,
+links and updates.
 
 ## Docs
 
-| Page                                   | What it covers                                                       |
-| -------------------------------------- | -------------------------------------------------------------------- |
-| [Using the app](docs/guide.md)         | Workspaces, Home, the list and the board, the task view, the archive |
-| [Keyboard shortcuts](docs/keyboard.md) | Every key                                                            |
-| [Zamu for desktop](docs/desktop.md)    | Installing the app, servers, notifications, links and updates        |
-| [Agents](docs/agents.md)               | Adding agents, scoping keys, running `zamu`, the work record         |
-| [CLI reference](apps/cli/README.md)    | Every `zamu` command and option                                      |
-| [REST API](docs/api.md)                | Authentication, workspaces, errors and the routes                    |
-| [Usage analytics](docs/usage.md)       | Turning it on, what is recorded, `zamu usage`, the monthly archive   |
-| [Repositories](docs/repositories.md)   | Linking a repository, webhooks, how pull requests move tasks         |
-| [Backlog.md](docs/backlog-md.md)       | Mirrors and imports, mappings, the switch to Zamu, the export        |
-| [Self-hosting](docs/self-hosting.md)   | Configuration, first run, Kubernetes, ports, backups and upgrades    |
-| [Privacy policy](docs/privacy.md)      | What a server stores, who is responsible for it, how long it is kept |
-| [Architecture](docs/architecture.md)   | How the pieces fit together                                          |
+| Page                                                  | What it covers                                                       |
+| ----------------------------------------------------- | -------------------------------------------------------------------- |
+| [Using the app](https://zamu.dev/docs/guide/)         | Workspaces, Home, the list and the board, the task view, the archive |
+| [Keyboard shortcuts](https://zamu.dev/docs/keyboard/) | Every key                                                            |
+| [Zamu for desktop](https://zamu.dev/docs/desktop/)    | Installing the app, servers, notifications, links and updates        |
+| [Agents](https://zamu.dev/docs/agents/)               | Adding agents, scoping keys, running `zamu`, the work record         |
+| [CLI reference](apps/cli/README.md)                   | Every `zamu` command and option                                      |
+| [REST API](https://zamu.dev/docs/api/)                | Authentication, workspaces, errors and the routes                    |
+| [Usage analytics](https://zamu.dev/docs/usage/)       | Turning it on, what is recorded, `zamu usage`, the monthly archive   |
+| [Repositories](https://zamu.dev/docs/repositories/)   | Linking a repository, webhooks, how pull requests move tasks         |
+| [Backlog.md](https://zamu.dev/docs/backlog-md/)       | Mirrors and imports, mappings, the switch to Zamu, the export        |
+| [Self-hosting](https://zamu.dev/docs/self-hosting/)   | Configuration, first run, Kubernetes, ports, backups and upgrades    |
+| [Privacy policy](https://zamu.dev/privacy/)           | What a server stores, who is responsible for it, how long it is kept |
+| [Architecture](https://zamu.dev/docs/architecture/)   | How the pieces fit together                                          |
 
 ## Contributing
 

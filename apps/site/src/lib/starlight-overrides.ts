@@ -1,12 +1,5 @@
-// Two Starlight defaults that the site switches off and that have no option of their own: the sitemap, and the
-// script that writes the sidebar state to sessionStorage.
-import type { AstroIntegration } from 'astro';
-
-/** Starlight adds @astrojs/sitemap unless an integration of that name is there, so this empty one stands in. */
-export function noSitemap(): AstroIntegration {
-  return { name: '@astrojs/sitemap', hooks: {} };
-}
-
+// A Starlight default that the site switches off and that has no option of its own: the script that writes the
+// sidebar state to sessionStorage.
 export const SIDEBAR_SCRIPT = /@astrojs\/starlight\/dist\/components-internals\/SidebarPersistState(\.js)?$/;
 
 /**

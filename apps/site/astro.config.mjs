@@ -3,7 +3,7 @@ import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import { docsSidebar } from './src/docs/pages.ts';
 import { sharedHead } from './src/lib/head.ts';
-import { noSidebarStorage, noSitemap } from './src/lib/starlight-overrides.ts';
+import { noSidebarStorage } from './src/lib/starlight-overrides.ts';
 
 export default defineConfig({
   site: 'https://zamu.dev',
@@ -19,12 +19,11 @@ export default defineConfig({
     syntaxHighlight: false,
   },
   integrations: [
-    noSitemap(),
     starlight({
       title: 'Zamu',
       customCss: ['./src/styles/site.css', './src/styles/docs.css'],
       head: sharedHead,
-      routeMiddleware: ['./src/lib/starlight-route-data.ts', './src/docs/route-data.ts'],
+      routeMiddleware: ['./src/docs/route-data.ts'],
       sidebar: docsSidebar,
       tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 2 },
       // Starlight's links to headings reach only the files in the folders named here.

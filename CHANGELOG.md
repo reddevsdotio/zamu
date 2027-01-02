@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Zamu has a website, https://zamu.dev. It carries the quick start, the desktop downloads and the docs, which are
+  the files in `docs/` at https://zamu.dev/docs. Each docs page has a search and a Markdown copy, and
+  https://zamu.dev/llms.txt lists the copies for agents. The site counts visits without cookies; the
+  [privacy policy](docs/privacy.md#the-website-zamudev) says what it records.
+
+### Changed
+
+- Links to the docs open zamu.dev: "What is recorded" in the usage settings, the links in the README and in the
+  CLI's README, and the comment at the top of a release's `compose.yaml`.
+- The homepage of the npm package, the Homebrew formula and cask, and the desktop packages is https://zamu.dev.
+
 ## 0.19.0
 
 A Projects page and a quick start from the published image. Owners and admins rank the projects of a workspace by

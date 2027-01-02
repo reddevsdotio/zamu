@@ -25,7 +25,7 @@ export const SETTINGS_PATHS = {
   notifications: '/settings/notifications',
 } as const;
 
-export const USAGE_DOCS_URL = 'https://github.com/reddevsdotio/zamu/blob/main/docs/usage.md';
+export const USAGE_DOCS_URL = 'https://zamu.dev/docs/usage/';
 
 export function settingsSections(
   workspace: WorkspaceUrlSlug,

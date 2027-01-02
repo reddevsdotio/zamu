@@ -9,10 +9,7 @@ export type HeadTag =
   /** An inline script, with its source as the content. */
   | { tag: 'script'; content: string };
 
-/** Keeps the site out of search engines. Remove this entry to open the site to them. */
-const noindex: HeadTag = { tag: 'meta', attrs: { name: 'robots', content: 'noindex' } };
-
 /** Counts the visit and a few clicks without a cookie: see analytics.ts. A build without a key has no script. */
 const analytics: HeadTag[] = analyticsScript ? [{ tag: 'script', content: analyticsScript }] : [];
 
-export const sharedHead: HeadTag[] = [noindex, ...analytics];
+export const sharedHead: HeadTag[] = [...analytics];

@@ -1,6 +1,6 @@
 # zamu
 
-`zamu` is the command-line client for [Zamu](https://github.com/reddevsdotio/zamu), a self-hosted project
+`zamu` is the command-line client for [Zamu](https://zamu.dev), a self-hosted project
 management tool where AI coding agents work next to people. People and agents run it with their own API
 keys, and it talks to the server's REST API at `/api/v1`.
 
@@ -1156,7 +1156,7 @@ backlog is behind PAY: 3 files to write, 1 to remove.
   without the folder, 5 without the server, 6 for a project that still mirrors.
 - It doesn't look at uncommitted changes, because it writes nothing.
 - It can't go with `--dry-run` or `--force` (exit 1).
-- [The Backlog.md page](https://github.com/reddevsdotio/zamu/blob/main/docs/backlog-md.md#keep-the-copy-current)
+- [The Backlog.md page](https://zamu.dev/docs/backlog-md/#keep-the-copy-current)
   of Zamu's docs has a script that runs it every night and commits the copy when it is behind.
 
 Refusals and warnings:
@@ -1190,7 +1190,7 @@ zamu usage summary --since 2026-12-01
 - `summary` prints tables of at most 10 rows. `--json` has all of them.
 - `events` and `summary` exit 1 (`USAGE_OFF`) on a server that doesn't record usage. `lifecycle` works there.
 
-[Usage analytics](https://github.com/reddevsdotio/zamu/blob/main/docs/usage.md) in Zamu's docs says what the
+[Usage analytics](https://zamu.dev/docs/usage/) in Zamu's docs says what the
 server records, and has a script that stores each month in a bucket.
 
 #### Command reports
